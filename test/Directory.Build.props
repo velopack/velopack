@@ -36,6 +36,12 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- Microsoft.CSharp (the dynamic binder) is part of the shared framework on net5+, where the package is unnecessary
+       and NuGet prunes it (NU1510): reference it for net4x targets only. -->
+  <ItemGroup Condition=" $(MSBuildProjectName.EndsWith('Tests')) and $(TargetFramework.StartsWith('net4')) ">
+    <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
+  </ItemGroup>
+
   <!-- StrongNamer re-signs unsigned third-party deps; only needed for net4x targets.
        On net8.0 it breaks references to types deriving from unsigned packages (e.g. Markdig). -->
   <ItemGroup Condition=" $(MSBuildProjectName.EndsWith('Tests')) and $(TargetFramework.StartsWith('net4')) ">
