@@ -53,7 +53,7 @@ fn main() -> Result<()> {
         }
 
         if args[0] == "check" {
-            let source = sources::FileSource::new(&args[1]);
+            let source = sources::AutoSource::new(&args[1]);
             let um = UpdateManager::new(source, None, None)?;
             match um.check_for_updates()? {
                 UpdateCheck::UpdateAvailable(info) => {
@@ -65,7 +65,7 @@ fn main() -> Result<()> {
         }
 
         if args[0] == "download" {
-            let source = sources::FileSource::new(&args[1]);
+            let source = sources::AutoSource::new(&args[1]);
             let um = UpdateManager::new(source, None, None)?;
             match um.check_for_updates()? {
                 UpdateCheck::UpdateAvailable(info) => {
@@ -80,7 +80,7 @@ fn main() -> Result<()> {
         }
 
         if args[0] == "apply" {
-            let source = sources::FileSource::new(&args[1]);
+            let source = sources::AutoSource::new(&args[1]);
             let um = UpdateManager::new(source, None, None)?;
             match um.get_update_pending_restart() {
                 Some(asset) => {
