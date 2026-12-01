@@ -90,6 +90,16 @@ public class EnvironmentConfigTests : TempFileTestBase
     }
 
     [Fact]
+    public void LegacyAzureTrustedSignFileEnvVar_SetsAzureArtifactSignFile()
+    {
+        string metadataPath = Path.GetFullPath("metadata.json");
+        var command = new WindowsPackCommand();
+        command.ParseAndApply("", Config(new Dictionary<string, string?> { ["AZURE_TRUSTED_SIGN_FILE"] = metadataPath }));
+
+        Assert.Equal(metadataPath, command.AzureArtifactSignFile);
+    }
+
+    [Fact]
     public void GetExplicitOptionNames_ReturnsOnlyUserProvidedOptions()
     {
         var command = new WindowsPackCommand();

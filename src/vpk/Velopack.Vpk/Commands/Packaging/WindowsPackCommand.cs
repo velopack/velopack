@@ -20,7 +20,7 @@ public class WindowsPackCommand : PackCommand
 
     public string SignTemplate { get; private set; }
 
-    public string AzureTrustedSignFile { get; private set; }
+    public string AzureArtifactSignFile { get; private set; }
 
     public string Shortcuts { get; private set; }
 
@@ -70,9 +70,16 @@ public class WindowsPackCommand : PackCommand
             .SetDescription("Use a custom signing command. {{file}} will be substituted.")
             .SetArgumentHelpName("COMMAND");
 
-        AddOption<FileInfo>((v) => AzureTrustedSignFile = v.ToFullNameOrNull(), ["--azureTrustedSignFile"])
-            .SetDescription("Path to Azure Trusted Signing metadata.json.")
+        AddOption<FileInfo>((v) => AzureArtifactSignFile = v.ToFullNameOrNull(), ["--azureArtifactSignFile"])
+            .SetDescription("Path to Azure Artifact Signing metadata.json.")
             .SetArgumentHelpName("PATH");
+
+        // legacy name (Azure Trusted Signing was renamed to Artifact Signing). a separate hidden option rather than an alias,
+        // so it stays out of the help text. registered after the new option, which wins if both are given.
+        AddOption<FileInfo>((v) => AzureArtifactSignFile ??= v.ToFullNameOrNull(), ["--azureTrustedSignFile"])
+            .SetDescription("Legacy name for --azureArtifactSignFile.")
+            .SetArgumentHelpName("PATH")
+            .SetHidden();
 
         AddOption<string>((v) => SignExclude = v, ["--signExclude"])
             .SetDescription("A regex which excludes matched files from signing.")

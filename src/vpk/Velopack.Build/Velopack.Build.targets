@@ -25,6 +25,8 @@
       <VelopackShortcuts Condition="'$(VelopackShortcuts)' == ''">Desktop,StartMenuRoot</VelopackShortcuts>
       <VelopackHttpTimeout Condition="'$(VelopackHttpTimeout)' == ''">30</VelopackHttpTimeout>
       <VelopackWaitForLive Condition="'$(VelopackWaitForLive)' == ''">false</VelopackWaitForLive>
+      <!-- legacy name, from before Azure Trusted Signing was renamed to Artifact Signing -->
+      <VelopackAzureArtifactSignFile Condition="'$(VelopackAzureArtifactSignFile)' == ''">$(VelopackAzureTrustedSignFile)</VelopackAzureArtifactSignFile>
 
       <!-- Allows a cross platform app (eg. Avalonia) to specify all three via csproj and have them applied correctly -->
       <!-- TODO: this should probably switch based on the target RID and not the current OS, but we currently don't 
@@ -90,7 +92,7 @@
       SignExclude="$(VelopackSignExclude)"
       SignParallel="$(VelopackSignParallel)"
       SignTemplate="$(VelopackSignTemplate)"
-      AzureTrustedSignFile="$(VelopackAzureTrustedSignFile)"
+      AzureArtifactSignFile="$(VelopackAzureArtifactSignFile)"
       Categories="$(VelopackCategories)"
       Shortcuts="$(VelopackShortcuts)"
       Compression="$(VelopackAppImageCompression)"

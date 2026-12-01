@@ -166,7 +166,7 @@ public static class TestApp
     }
 
     public static void PackTestApp(string id, string version, string testString, string releaseDir, ILogger logger,
-        string? releaseNotes = null, string? channel = null, RID? targetRid = null, string? packTitle = null, string? azureTrustedSignFile = null,
+        string? releaseNotes = null, string? channel = null, RID? targetRid = null, string? packTitle = null, string? azureArtifactSignFile = null,
         bool buildMsi = false)
     {
         targetRid ??= RID.Parse(VelopackRuntimeInfo.SystemRid);
@@ -190,7 +190,7 @@ public static class TestApp
                     PackDirectory = publishDir,
                     ReleaseNotes = releaseNotes,
                     Channel = channel,
-                    AzureTrustedSignFile = azureTrustedSignFile,
+                    AzureArtifactSignFile = azureArtifactSignFile,
                     BuildMsi = buildMsi,
                 };
                 var runner = new WindowsPackCommandRunner(logger, console);

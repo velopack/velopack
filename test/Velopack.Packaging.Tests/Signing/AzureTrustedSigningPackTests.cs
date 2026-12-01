@@ -13,7 +13,7 @@ using Velopack.Vpk.Logging;
 namespace Velopack.Packaging.Tests.Signing;
 
 /// <summary>
-/// Packs the TestApp with --azureTrustedSignFile, swapping only the Azure service for an in-memory key, so the whole
+/// Packs the TestApp with --azureArtifactSignFile, swapping only the Azure service for an in-memory key, so the whole
 /// pack-time signing path (pack dir, Setup.exe, MSI) runs on every OS without Azure credentials.
 /// </summary>
 public class AzureTrustedSigningPackTests
@@ -30,7 +30,7 @@ public class AzureTrustedSigningPackTests
     internal const string WindowsBinariesMissing = "Windows rust binaries not built (cross-OS packing needs the CI vendored binaries)";
 
     [Fact]
-    public async Task Pack_WithAzureTrustedSignFile_SignsPackageAndSetup()
+    public async Task Pack_WithAzureArtifactSignFile_SignsPackageAndSetup()
     {
         Assert.SkipUnless(TestApp.CanPackWindowsTarget(RID.Parse("win-x64")), WindowsBinariesMissing);
         using var logger = _output.BuildLoggerFor<AzureTrustedSigningPackTests>();
@@ -74,7 +74,7 @@ public class AzureTrustedSigningPackTests
 
     [Fact]
     [SupportedOSPlatform("windows")]
-    public async Task Pack_WithAzureTrustedSignFile_SignsMsi()
+    public async Task Pack_WithAzureArtifactSignFile_SignsMsi()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "MSI packages are only built on Windows");
         using var logger = _output.BuildLoggerFor<AzureTrustedSigningPackTests>();
@@ -114,7 +114,7 @@ public class AzureTrustedSigningPackTests
             TargetRuntime = RID.Parse("win-x64"),
             PackDirectory = publishDir,
             BuildMsi = buildMsi,
-            AzureTrustedSignFile = metadataFile,
+            AzureArtifactSignFile = metadataFile,
         };
 
         var console = new BasicConsole(logger, new VelopackDefaults(false));

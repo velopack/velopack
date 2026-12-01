@@ -341,7 +341,7 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
         var signParams = Options.SignParameters;
         var signTemplate = Options.SignTemplate;
         var signParallel = Options.SignParallel;
-        var trustedSignMetadataPath = Options.AzureTrustedSignFile;
+        var trustedSignMetadataPath = Options.AzureArtifactSignFile;
         var helper = new CodeSign(Log, Console);
 
         if (string.IsNullOrEmpty(signParams) && string.IsNullOrEmpty(signTemplate) && string.IsNullOrEmpty(trustedSignMetadataPath)) {

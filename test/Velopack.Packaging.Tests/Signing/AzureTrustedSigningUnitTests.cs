@@ -428,7 +428,7 @@ public class AzureTrustedSigningUnitTests
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // AzureTrustedSigner over a mocked CertificateProfileClient (the path vpk runs for --azureTrustedSignFile)
+    // AzureTrustedSigner over a mocked CertificateProfileClient (the path vpk runs for --azureArtifactSignFile)
 
     private static string WriteMetadataFile(string dir)
     {

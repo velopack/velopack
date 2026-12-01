@@ -175,6 +175,17 @@ public class JsonDirectiveTests : TempFileTestBase
     }
 
     [Fact]
+    public void JsonOverlay_LegacyAzureTrustedSignFileKey_SetsAzureArtifactSignFile()
+    {
+        var jsonFile = WriteJsonFile("""{ "azureTrustedSignFile": "metadata.json" }""");
+        var options = MapEmptyCommand();
+
+        JsonConfigLoader.Populate(jsonFile.FullName, options);
+
+        Assert.Equal("metadata.json", options.AzureArtifactSignFile);
+    }
+
+    [Fact]
     public void JsonOverlay_UnknownKey_ThrowsUserInfoException()
     {
         var jsonFile = WriteJsonFile("""{ "packIdd": "My.App" }""");

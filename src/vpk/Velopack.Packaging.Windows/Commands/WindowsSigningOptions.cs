@@ -1,4 +1,6 @@
-﻿namespace Velopack.Packaging.Windows.Commands;
+﻿using Newtonsoft.Json;
+
+namespace Velopack.Packaging.Windows.Commands;
 
 public class WindowsSigningOptions
 {
@@ -14,5 +16,11 @@ public class WindowsSigningOptions
 
     public string SignTemplate { get; set; }
 
-    public string AzureTrustedSignFile { get; set; }
+    public string AzureArtifactSignFile { get; set; }
+
+    /// <summary>Legacy JSON config key for <see cref="AzureArtifactSignFile"/>.</summary>
+    [JsonProperty("azureTrustedSignFile")]
+    private string LegacyAzureTrustedSignFile {
+        set => AzureArtifactSignFile = value;
+    }
 }

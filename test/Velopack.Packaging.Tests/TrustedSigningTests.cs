@@ -73,7 +73,7 @@ public class TrustedSigningTests
             releaseDir,
             logger,
             targetRid: RID.Parse("win-x64"),
-            azureTrustedSignFile: metadataFile,
+            azureArtifactSignFile: metadataFile,
             buildMsi: buildMsi);
 
         var files = Directory.EnumerateFiles(releaseDir)

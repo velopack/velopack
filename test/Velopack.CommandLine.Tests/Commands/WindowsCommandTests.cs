@@ -250,7 +250,20 @@ public class PackWindowsCommandTests : ReleaseCommandTests<WindowsPackCommand>
     }
 
     [Fact]
-    public void AzureTrustedSignFile_ParsesOnAllPlatforms()
+    public void AzureArtifactSignFile_ParsesOnAllPlatforms()
+    {
+        var command = new WindowsPackCommand();
+
+        string metadataPath = Path.GetFullPath("metadata.json");
+        string cli = GetRequiredDefaultOptions() + $"--azureArtifactSignFile \"{metadataPath}\"";
+        ParseResult parseResult = command.ParseAndApply(cli);
+
+        Assert.Empty(parseResult.Errors);
+        Assert.Equal(metadataPath, command.AzureArtifactSignFile);
+    }
+
+    [Fact]
+    public void AzureTrustedSignFile_LegacyOption_SetsAzureArtifactSignFile()
     {
         var command = new WindowsPackCommand();
 
@@ -259,15 +272,29 @@ public class PackWindowsCommandTests : ReleaseCommandTests<WindowsPackCommand>
         ParseResult parseResult = command.ParseAndApply(cli);
 
         Assert.Empty(parseResult.Errors);
-        Assert.Equal(metadataPath, command.AzureTrustedSignFile);
+        Assert.Equal(metadataPath, command.AzureArtifactSignFile);
+        Assert.Contains(command.Options, o => o.Name == "--azureTrustedSignFile" && o.Hidden);
+        Assert.Contains(command.Options, o => o.Name == "--azureArtifactSignFile" && !o.Hidden);
     }
 
     [Fact]
-    public void AzureTrustedSignFile_WithSignTemplate_FailsValidation()
+    public void AzureTrustedSignFile_LegacyOption_LosesToNewOption()
+    {
+        var command = new WindowsPackCommand();
+
+        string newPath = Path.GetFullPath("new.json");
+        string cli = GetRequiredDefaultOptions() + $"--azureTrustedSignFile \"{Path.GetFullPath("old.json")}\" --azureArtifactSignFile \"{newPath}\"";
+        command.ParseAndApply(cli);
+
+        Assert.Equal(newPath, command.AzureArtifactSignFile);
+    }
+
+    [Fact]
+    public void AzureArtifactSignFile_WithSignTemplate_FailsValidation()
     {
         string metadataPath = CreateTempFile(name: "metadata.json").FullName;
 
-        string cli = GetRequiredDefaultOptions() + $"--signTemplate \"signtool {{{{file}}}}\" --azureTrustedSignFile \"{metadataPath}\"";
+        string cli = GetRequiredDefaultOptions() + $"--signTemplate \"signtool {{{{file}}}}\" --azureArtifactSignFile \"{metadataPath}\"";
         var result = Validate(ParseAndMap(cli));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("Cannot use more than one of 'signTemplate', 'signParams'"));
@@ -290,7 +317,7 @@ public class PackWindowsCommandTests : ReleaseCommandTests<WindowsPackCommand>
         var options = ParseAndMap(GetRequiredDefaultOptions() + "--signTemplate \"signtool {{file}}\" --signParams \"param1 param2\"");
         var result = Validate(options);
 
-        Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("Cannot use more than one of 'signTemplate', 'signParams' and 'azureTrustedSignFile'"));
+        Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("Cannot use more than one of 'signTemplate', 'signParams' and 'azureArtifactSignFile'"));
     }
 
     [WindowsOnlyFact]
