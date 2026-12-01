@@ -141,7 +141,7 @@ public class CrossCompile
             "VELOPACK_CROSS_ARTIFACTS not set");
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "PE files can only run on Windows");
 
-        InstallUpdateUninstall(new LocalWindowsHost(), artifactId, logger);
+        InstallUpdateUninstall(new LocalWindowsHost(), artifactId, logger, expectSelfDelete: true);
     }
 
     /// <summary>
@@ -162,10 +162,11 @@ public class CrossCompile
         var connection = Environment.GetEnvironmentVariable("VELOPACK_WIN7_SSH");
         Assert.SkipWhen(String.IsNullOrWhiteSpace(connection), "VELOPACK_WIN7_SSH not set");
 
-        InstallUpdateUninstall(new SshWindowsHost(connection!, logger), artifactId, logger);
+        // the uninstaller's self-delete is not supported on Windows 7, so the install directory is left behind
+        InstallUpdateUninstall(new SshWindowsHost(connection!, logger), artifactId, logger, expectSelfDelete: false);
     }
 
-    private static void InstallUpdateUninstall(IWindowsHost host, string artifactId, ILogger logger)
+    private static void InstallUpdateUninstall(IWindowsHost host, string artifactId, ILogger logger, bool expectSelfDelete)
     {
         var artifactsDir = PathHelper.GetTestRootPath("artifacts");
         var artifactPath = Path.Combine(artifactsDir, artifactId + ".exe");
@@ -206,6 +207,8 @@ public class CrossCompile
         host.Run(appUpdate, "--uninstall", "--silent");
 
         // the uninstaller schedules the rmdir of its own directory ~3s after it exits; poll for it
-        TestHelper.WaitUntil(() => Assert.False(host.Exists(appRoot)), timeoutMs: 30_000, pollDelayMs: 1000);
+        if (expectSelfDelete) {
+            TestHelper.WaitUntil(() => Assert.False(host.Exists(appRoot)), timeoutMs: 30_000, pollDelayMs: 1000);
+        }
     }
 }
