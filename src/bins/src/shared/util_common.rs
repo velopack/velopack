@@ -62,14 +62,22 @@ pub fn is_error_permission_denied(e: &anyhow::Error) -> bool {
     false
 }
 
+/// Returns true if the directory does not exist, is marked dead, or is effectively empty: it holds nothing but a
+/// leftover `Update.exe` and/or `.dead` marker (e.g. the uninstaller exited before its self-delete was scheduled).
 pub fn is_dir_empty<P: AsRef<Path>>(path: P) -> bool {
     let path = path.as_ref();
-    if !path.exists() {
+    if !path.exists() || path.join(".dead").exists() {
         return true;
     }
-    let is_empty = path.read_dir().map(|mut i| i.next().is_none()).unwrap_or(false);
-    let is_dead = path.join(".dead").exists();
-    is_dead || is_empty
+    let Ok(mut entries) = path.read_dir() else {
+        return false;
+    };
+    entries.all(|entry| {
+        entry.is_ok_and(|e| {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            (name == "update.exe" || name == ".dead") && e.file_type().is_ok_and(|t| t.is_file())
+        })
+    })
 }
 
 lazy_static! {
@@ -144,4 +152,28 @@ pub fn utf8_safe_substring(s: &str, start_char_idx: usize) -> Option<&str> {
     let mut char_iter = s.char_indices();
     let start_byte_idx = char_iter.nth(start_char_idx)?.0;
     s.get(start_byte_idx..)
+}
+
+#[test]
+fn test_is_dir_empty_ignores_leftover_update_exe_and_dead_marker() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("app");
+    assert!(is_dir_empty(&dir));
+
+    std::fs::create_dir(&dir).unwrap();
+    assert!(is_dir_empty(&dir));
+
+    std::fs::write(dir.join("Update.exe"), b"").unwrap();
+    assert!(is_dir_empty(&dir));
+
+    std::fs::write(dir.join("app.exe"), b"").unwrap();
+    assert!(!is_dir_empty(&dir));
+
+    std::fs::write(dir.join(".dead"), b"").unwrap();
+    assert!(is_dir_empty(&dir));
+
+    std::fs::remove_file(dir.join("app.exe")).unwrap();
+    std::fs::remove_file(dir.join(".dead")).unwrap();
+    std::fs::create_dir(dir.join("current")).unwrap();
+    assert!(!is_dir_empty(&dir));
 }
