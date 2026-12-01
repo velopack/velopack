@@ -9,6 +9,7 @@ use std::{
 use velopack::{bundle::load_bundle_from_file, constants, locator::VelopackLocator, process};
 
 fn remove_temp_dir(path: &Path) -> io::Result<()> {
+    // The crate requests FILE_READ_DATA for regular files, which can trigger antivirus scans during deletion.
     match fs::remove_dir_all(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
