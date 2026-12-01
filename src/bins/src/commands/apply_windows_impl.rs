@@ -12,7 +12,7 @@ fn remove_temp_dir(path: &Path) -> io::Result<()> {
     match fs::remove_dir_all(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
-            warn!("Standard cleanup refused {:?}: {}; retrying with readonly-file handling", path, e);
+            warn!("Standard cleanup refused {:?}: {}; retrying with compatibility fallback", path, e);
             remove_dir_all::remove_dir_all(path)
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
