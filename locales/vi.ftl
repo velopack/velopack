@@ -112,7 +112,7 @@ msi-prepare-description = Vui lòng đợi trong khi Trình hướng dẫn chu�
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Thỏa thuận cấp phép người dùng cuối
 msi-license-description = Vui lòng đọc kỹ thỏa thuận cấp phép sau.
-msi-license-checkbox = &Tôi đồng ý với các điều khoản trong Thỏa thuận cấp phép
+msi-license-checkbox = Tôi đồ&ng ý với các điều khoản trong Thỏa thuận cấp phép
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Thông tin cần đọc
@@ -122,7 +122,7 @@ msi-readme-description = Vui lòng đọc thông tin sau trước khi tiếp t�
 msi-scope-title = Phạm vi cài đặt
 msi-scope-description = Chọn phạm vi cài đặt.
 msi-scope-per-user = Chỉ cài đặt cho &bạn
-msi-scope-per-machine = Cài đặt cho &tất cả người dùng
+msi-scope-per-machine = Cài đặt cho tất cả &người dùng
 msi-scope-per-user-description = Chỉ cài đặt cho người dùng hiện tại
 msi-scope-no-per-user-description = Cần quyền quản trị viên
 msi-scope-per-machine-description = Cần quyền quản trị viên
@@ -146,7 +146,7 @@ msi-ready-btn-update = &Cập nhật
 
 # MSI Installer UI - Progress Dialog
 msi-progress-installing-title = Đang cài đặt { $app_title }
-msi-progress-installing-text = Vui lòng đợi trong khi Trình hướng dẫn cài đặt { $app_title }.
+msi-progress-installing-text = Vui lòng đợi trong khi Trình hướng dẫn đang cài đặt { $app_title }.
 msi-progress-changing-title = Đang thay đổi { $app_title }
 msi-progress-changing-text = Vui lòng đợi trong khi Trình hướng dẫn thay đổi { $app_title }.
 msi-progress-repairing-title = Đang sửa chữa { $app_title }
@@ -170,7 +170,7 @@ msi-maint-change-text = Cho phép thay đổi những tính năng được cài 
 msi-maint-change-disabled = Tính năng Thay đổi hiện đang bị tắt.
 msi-maint-repair-button = &Sửa chữa
 msi-maint-repair-tooltip = Sửa chữa
-msi-maint-repair-text = Sửa lỗi trong lần cài đặt gần nhất: khôi phục các tệp, lối tắt và mục đăng ký bị thiếu hoặc bị hỏng.
+msi-maint-repair-text = Sửa lỗi trong lần cài đặt gần nhất: khôi phục các tệp, lối tắt và mục sổ đăng ký bị thiếu hoặc bị hỏng.
 msi-maint-repair-disabled = Tính năng Sửa chữa hiện đang bị tắt.
 msi-maint-remove-button = &Gỡ
 msi-maint-remove-tooltip = Gỡ
