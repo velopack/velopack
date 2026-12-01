@@ -9,7 +9,10 @@ use std::{
 use velopack::{bundle::load_bundle_from_file, constants, locator::VelopackLocator, process};
 
 fn remove_temp_dir(path: &Path) -> io::Result<()> {
-    // The crate requests FILE_READ_DATA for regular files, which can trigger antivirus scans during deletion.
+    // Prefer the standard library remover because the remove_dir_all crate requests
+    // FILE_READ_DATA for regular files, which can trigger antivirus scans during deletion.
+    // Retain the crate as a compatibility fallback for permission-related failures.
+    // See #1129 and XAMPPRocky/remove_dir_all#92.
     match fs::remove_dir_all(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
