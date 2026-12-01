@@ -579,6 +579,14 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
         _ => {}
     }
 
+    // If the app was started through a symlink which is outside of the bundle (eg. from a directory on PATH),
+    // the bundle can only be found in the path which that link resolves to.
+    if !search_path.to_string_lossy().contains(".app/") {
+        if let Ok(resolved_path) = std::fs::canonicalize(&search_path) {
+            search_path = resolved_path;
+        }
+    }
+
     let search_string = search_path.to_string_lossy();
     let idx = search_string.find(".app/");
     if idx.is_none() {
@@ -743,4 +751,30 @@ fn test_locator_release_notes_are_trimmed_and_none_when_absent() {
     let locator = VelopackLocator::new_with_manifest(VelopackLocatorConfig::default(), manifest);
     assert_eq!(locator.get_manifest_release_notes().as_deref(), Some("# Notes\n\n- one"));
     assert_eq!(locator.get_manifest_release_notes_html(), None);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_locator_finds_bundle_when_started_through_symlink() {
+    let tmp_dir = tempfile::TempDir::new().unwrap();
+    let bundle_dir = tmp_dir.path().join("MyApp.app");
+    let macos_dir = bundle_dir.join("Contents").join("MacOS");
+    std::fs::create_dir_all(&macos_dir).unwrap();
+    std::fs::write(macos_dir.join("UpdateMac"), "").unwrap();
+    std::fs::write(
+        macos_dir.join("sq.version"),
+        "<package><metadata><id>MyApp</id><version>1.2.3</version></metadata></package>",
+    )
+    .unwrap();
+    let exe_path = macos_dir.join("MyApp");
+    std::fs::write(&exe_path, "").unwrap();
+
+    // a link to the main executable from outside of the bundle, like one placed in a directory on PATH
+    let link_path = tmp_dir.path().join("myapp");
+    std::os::unix::fs::symlink(&exe_path, &link_path).unwrap();
+
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedAppExecutable(link_path)).unwrap();
+    assert_eq!(locator.get_manifest_id(), "MyApp");
+    assert_eq!(locator.get_manifest_version(), Version::parse("1.2.3").unwrap());
+    assert_eq!(locator.get_root_dir(), std::fs::canonicalize(&bundle_dir).unwrap());
 }
