@@ -196,7 +196,8 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - Never portable
 
 **macOS** (`OsxVelopackLocator` / `locator.rs`):
-- Discovers install by finding `.app/` in the current exe path, extracting the bundle root
+- Discovers install by finding `.app/` in the current exe path, extracting the bundle root. If the path has no `.app/` (the app was
+  started through a symlink outside of the bundle, e.g. a command on PATH), symlinks are resolved and the resolved path is searched instead.
 - Layout: `{App}.app/Contents/MacOS/UpdateMac`, `{App}.app/Contents/MacOS/sq.version`
 - Packages: `~/Library/Caches/velopack/{AppId}/packages/`
 - Never portable

@@ -579,6 +579,14 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
         _ => {}
     }
 
+    // If the app was started through a symlink which is outside of the bundle (eg. from a directory on PATH),
+    // the bundle can only be found in the path which that link resolves to.
+    if !search_path.to_string_lossy().contains(".app/") {
+        if let Ok(resolved_path) = std::fs::canonicalize(&search_path) {
+            search_path = resolved_path;
+        }
+    }
+
     let search_string = search_path.to_string_lossy();
     let idx = search_string.find(".app/");
     if idx.is_none() {
