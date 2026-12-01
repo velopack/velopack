@@ -90,6 +90,30 @@ public class LocatorTests
         Assert.Null(locator.CurrentReleaseNotesHtml);
     }
 
+    [Fact]
+    public void OsxLocatorFindsBundleWhenStartedThroughSymlink()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsOSX, "macOS only");
+        using var logger = _output.BuildLoggerFor<LocatorTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var tempDir);
+        var bundleDir = Path.Combine(tempDir, "MyCoolApp.app");
+        var macosDir = Directory.CreateDirectory(Path.Combine(bundleDir, "Contents", "MacOS"));
+        File.WriteAllText(Path.Combine(macosDir.FullName, "UpdateMac"), "");
+        File.WriteAllText(Path.Combine(macosDir.FullName, CoreUtil.SpecVersionFileName), ManifestWithoutNotes);
+        var exePath = Path.Combine(macosDir.FullName, "MyCoolApp");
+        File.WriteAllText(exePath, "");
+
+        // a link to the main executable from outside of the bundle, like one placed in a directory on PATH
+        var linkPath = Path.Combine(tempDir, "mycoolapp");
+        SymbolicLink.Create(linkPath, exePath);
+
+        var locator = new OsxVelopackLocator(new FakeProcess(linkPath), logger.ToVelopackLogger());
+
+        Assert.Equal("MyCoolApp", locator.AppId);
+        Assert.Equal(new SemanticVersion(1, 2, 3), locator.CurrentlyInstalledVersion);
+        Assert.Equal(bundleDir, locator.RootAppDir);
+    }
+
     /// <summary>Lays out {root}/Update.exe and {root}/current/sq.version, returning the path of the (fake) main exe.</summary>
     private static string WriteInstall(string rootDir, string manifest)
     {
