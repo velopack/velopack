@@ -161,15 +161,12 @@ msi-maint-welcome-description = セットアップ ウィザードでは、{ $ap
 msi-maint-type-title = インストールの変更、修復、または削除
 msi-maint-type-description = 実行する操作を選択してください。
 msi-maint-change-button = 変更(&C)...
-msi-maint-change-tooltip = 変更...
 msi-maint-change-text = インストールするプログラム機能や個々の機能を変更できます。
 msi-maint-change-disabled = 変更は現在無効になっています。
 msi-maint-repair-button = 修復(&R)
-msi-maint-repair-tooltip = 修復
 msi-maint-repair-text = 直近のインストールのエラーを修復します - 見つからないか壊れたファイル、ショートカット、レジストリ エントリを修正します。
 msi-maint-repair-disabled = 修復は現在無効になっています。
 msi-maint-remove-button = 削除(&M)
-msi-maint-remove-tooltip = 削除
 msi-maint-remove-text = { $app_title } をコンピューターから削除します。
 msi-maint-remove-disabled = 削除は現在無効になっています。
 
@@ -181,8 +178,6 @@ msi-browse-title = インストール先フォルダーの変更
 msi-browse-description = インストール先フォルダーを参照します。
 msi-browse-combo-label = 場所(&L):
 msi-browse-path-label = フォルダー名(&D):
-msi-browse-up-tooltip = 1 つ上のフォルダーへ移動
-msi-browse-new-folder-tooltip = 新しいフォルダーの作成
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = 指定されたインストール先ディレクトリが無効か、サポートされていないドライブ タイプにあります。
@@ -223,9 +218,6 @@ msi-resume-title = { $app_title } セットアップ ウィザードの再開
 msi-resume-description = セットアップ ウィザードは { $app_title } のインストールをコンピューター上で完了します。続行するには [インストール] を、セットアップ ウィザードを終了するには [キャンセル] をクリックしてください。
 msi-resume-btn-install = インストール(&I)
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } のデスクトップ ショートカット
-msi-start-menu-shortcut-description = { $app_title } のスタート メニュー ショートカット
 # MSI Installer UI - Readme Dialog
 msi-readme-title = お読みください
 msi-readme-description = 続行する前に、以下の情報をお読みください。

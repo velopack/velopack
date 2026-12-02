@@ -187,15 +187,12 @@ define_locale_keys! {
     MSI_MAINT_TYPE_TITLE = "msi-maint-type-title",
     MSI_MAINT_TYPE_DESCRIPTION = "msi-maint-type-description",
     MSI_MAINT_CHANGE_BUTTON = "msi-maint-change-button",
-    MSI_MAINT_CHANGE_TOOLTIP = "msi-maint-change-tooltip",
     MSI_MAINT_CHANGE_TEXT = "msi-maint-change-text",
     MSI_MAINT_CHANGE_DISABLED = "msi-maint-change-disabled",
     MSI_MAINT_REPAIR_BUTTON = "msi-maint-repair-button",
-    MSI_MAINT_REPAIR_TOOLTIP = "msi-maint-repair-tooltip",
     MSI_MAINT_REPAIR_TEXT = "msi-maint-repair-text",
     MSI_MAINT_REPAIR_DISABLED = "msi-maint-repair-disabled",
     MSI_MAINT_REMOVE_BUTTON = "msi-maint-remove-button",
-    MSI_MAINT_REMOVE_TOOLTIP = "msi-maint-remove-tooltip",
     MSI_MAINT_REMOVE_TEXT = "msi-maint-remove-text",
     MSI_MAINT_REMOVE_DISABLED = "msi-maint-remove-disabled",
     // MSI Installer UI - Cancel
@@ -205,8 +202,6 @@ define_locale_keys! {
     MSI_BROWSE_DESCRIPTION = "msi-browse-description",
     MSI_BROWSE_COMBO_LABEL = "msi-browse-combo-label",
     MSI_BROWSE_PATH_LABEL = "msi-browse-path-label",
-    MSI_BROWSE_UP_TOOLTIP = "msi-browse-up-tooltip",
-    MSI_BROWSE_NEW_FOLDER_TOOLTIP = "msi-browse-new-folder-tooltip",
     // MSI Installer UI - Invalid Directory
     MSI_INVALID_DIR_TEXT = "msi-invalid-dir-text",
     // MSI Installer UI - Disk Cost
@@ -238,9 +233,6 @@ define_locale_keys! {
     MSI_RESUME_TITLE = "msi-resume-title",
     MSI_RESUME_DESCRIPTION = "msi-resume-description",
     MSI_RESUME_BTN_INSTALL = "msi-resume-btn-install",
-    // MSI Installer UI - Shortcut Descriptions
-    MSI_DESKTOP_SHORTCUT_DESCRIPTION = "msi-desktop-shortcut-description",
-    MSI_START_MENU_SHORTCUT_DESCRIPTION = "msi-start-menu-shortcut-description",
     // MSI Installer UI - Downgrade Error
     MSI_DOWNGRADE_ERROR = "msi-downgrade-error",
 }

@@ -214,6 +214,12 @@ public class MsiTests
         using Database db = new Database(msiPath);
         var msiVersion = db.ExecuteScalar("SELECT `Value` FROM `Property` WHERE `Property` = 'ProductVersion'") as string;
         Assert.Equal("1.2.3.0", msiVersion);
+
+        // these are plain Text columns, not Formatted: a [Property] reference is shown literally, never resolved (#1164)
+        var unformattedTexts = db.ExecuteStringQuery("SELECT `Help` FROM `Control`")
+            .Concat(db.ExecuteStringQuery("SELECT `Help` FROM `RadioButton`"))
+            .Concat(db.ExecuteStringQuery("SELECT `Description` FROM `Shortcut`"));
+        Assert.All(unformattedTexts, t => Assert.DoesNotContain("[", t ?? ""));
     }
 
     [Fact]
@@ -618,6 +624,10 @@ public class MsiTests
         // shortcut names are Filename columns (not Formatted), brackets must remain literal
         var shortcutNames = db.ExecuteStringQuery("SELECT `Name` FROM `Shortcut`");
         Assert.All(shortcutNames, n => Assert.Contains(title, n));
+
+        // shortcut descriptions are Text columns (not Formatted), brackets must remain literal
+        var shortcutDescriptions = db.ExecuteStringQuery("SELECT `Description` FROM `Shortcut`");
+        Assert.All(shortcutDescriptions, d => Assert.Equal(title, d));
 
         var displayName = db.ExecuteScalar("SELECT `Value` FROM `Registry` WHERE `Name` = 'DisplayName'") as string;
         Assert.Equal(@"BracketApp [\[]Staging[\]]", displayName);

@@ -161,15 +161,12 @@ msi-maint-welcome-description = Съветникът за инсталиране
 msi-maint-type-title = Промяна, поправяне или премахване на инсталация
 msi-maint-type-description = Изберете операцията, която желаете да изпълните.
 msi-maint-change-button = &Промени...
-msi-maint-change-tooltip = Промени...
 msi-maint-change-text = Позволява на потребителите да променят кои функции на програмата са инсталирани и да променят отделни функции.
 msi-maint-change-disabled = Промяната в момента е забранена.
 msi-maint-repair-button = Поп&рави
-msi-maint-repair-tooltip = Поправи
 msi-maint-repair-text = Поправя грешки в последната инсталация, като коригира липсващи и повредени файлове, преки пътища и записи в системния регистър.
 msi-maint-repair-disabled = Поправянето в момента е забранено.
 msi-maint-remove-button = &Премахни
-msi-maint-remove-tooltip = Премахни
 msi-maint-remove-text = Премахва { $app_title } от компютъра.
 msi-maint-remove-disabled = Премахването в момента е забранено.
 
@@ -181,8 +178,6 @@ msi-browse-title = Промяна на текущата папка местон�
 msi-browse-description = Отидете до папката местоназначение.
 msi-browse-combo-label = &Търси в:
 msi-browse-path-label = &Име на папката:
-msi-browse-up-tooltip = Едно ниво нагоре
-msi-browse-new-folder-tooltip = Създаване на нова папка
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Зададената директория местоназначение е невалидна или се намира на неподдържан тип устройство.
@@ -223,9 +218,6 @@ msi-resume-title = Възобновяване на съветника за ин�
 msi-resume-description = Съветникът за инсталиране ще завърши инсталирането на { $app_title } на компютъра. Щракнете върху "Инсталирай", за да продължите, или върху "Отказ", за изход от съветника за инсталиране.
 msi-resume-btn-install = &Инсталирай
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Пряк път на работния плот за { $app_title }
-msi-start-menu-shortcut-description = Пряк път в менюто "Старт" за { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Информация за прочит
 msi-readme-description = Моля, прочетете следната информация, преди да продължите.

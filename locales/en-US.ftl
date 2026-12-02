@@ -165,15 +165,12 @@ msi-maint-welcome-description = The Setup Wizard will allow you to repair or rem
 msi-maint-type-title = Modify, Repair, or Remove installation
 msi-maint-type-description = Select the operation you wish to perform.
 msi-maint-change-button = &Change...
-msi-maint-change-tooltip = Change...
 msi-maint-change-text = Allows users to change which program features are installed and to change individual features.
 msi-maint-change-disabled = Change is currently disabled.
 msi-maint-repair-button = &Repair
-msi-maint-repair-tooltip = Repair
 msi-maint-repair-text = Repairs errors in the most recent installation - fixes missing or corrupt files, shortcuts, and registry entries.
 msi-maint-repair-disabled = Repair is currently disabled.
 msi-maint-remove-button = Re&move
-msi-maint-remove-tooltip = Remove
 msi-maint-remove-text = Removes { $app_title } from your computer.
 msi-maint-remove-disabled = Remove is currently disabled.
 
@@ -185,8 +182,6 @@ msi-browse-title = Change current destination folder
 msi-browse-description = Browse to the destination folder.
 msi-browse-combo-label = &Look in:
 msi-browse-path-label = Fol&der name:
-msi-browse-up-tooltip = Up One Level
-msi-browse-new-folder-tooltip = Create A New Folder
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = The specified destination directory is either invalid or on an unsupported drive type.
@@ -226,10 +221,6 @@ msi-rm-files-in-use-dont-use-rm = &Do not close applications. (A reboot will be 
 msi-resume-title = Resuming the { $app_title } Setup Wizard
 msi-resume-description = The Setup Wizard will complete the installation of { $app_title } on your computer. Click Install to continue or Cancel to exit the Setup Wizard.
 msi-resume-btn-install = &Install
-
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Desktop shortcut for { $app_title }
-msi-start-menu-shortcut-description = Start Menu shortcut for { $app_title }
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = A newer version of { $app_title } is already installed.

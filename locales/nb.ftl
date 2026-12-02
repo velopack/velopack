@@ -161,15 +161,12 @@ msi-maint-welcome-description = Installasjonsveiviseren lar deg reparere eller f
 msi-maint-type-title = Endre, reparer eller fjern installasjonen
 msi-maint-type-description = Angi operasjonen du vil utføre.
 msi-maint-change-button = &Endre
-msi-maint-change-tooltip = Endre installasjonen
 msi-maint-change-text = Lar brukere endre hvilke programfunksjoner som er installert og endre individuelle funksjoner.
 msi-maint-change-disabled = Endre er for øyeblikket deaktivert.
 msi-maint-repair-button = &Reparer
-msi-maint-repair-tooltip = Reparer installasjonen
 msi-maint-repair-text = Reparerer feil i den siste installasjonen - retter opp manglende eller skadede filer, snarveier og registeroppføringer.
 msi-maint-repair-disabled = Reparer er for øyeblikket deaktivert.
 msi-maint-remove-button = &Fjern
-msi-maint-remove-tooltip = Fjern installasjonen
 msi-maint-remove-text = Fjerner { $app_title } fra datamaskinen.
 msi-maint-remove-disabled = Fjern er for øyeblikket deaktivert.
 
@@ -181,8 +178,6 @@ msi-browse-title = Endre gjeldende målmappe
 msi-browse-description = Bla til målmappen.
 msi-browse-combo-label = &Søk i:
 msi-browse-path-label = &Mappenavn:
-msi-browse-up-tooltip = Opp ett nivå
-msi-browse-new-folder-tooltip = Opprett en ny mappe
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Den angitte målmappen er enten ugyldig eller på en stasjonstype som ikke støttes.
@@ -223,9 +218,6 @@ msi-resume-title = Gjenopptar installasjonsveiviseren for { $app_title }
 msi-resume-description = Installasjonsveiviseren vil fullføre installasjonen av { $app_title } på datamaskinen. Klikk Installer for å fortsette eller Avbryt for å avslutte installasjonsveiviseren.
 msi-resume-btn-install = &Installer
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Skrivebordssnarvei for { $app_title }
-msi-start-menu-shortcut-description = Startmeny-snarvei for { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Viktig informasjon
 msi-readme-description = Vennligst les følgende informasjon før du fortsetter.

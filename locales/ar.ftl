@@ -161,15 +161,12 @@ msi-maint-welcome-description = سيسمح لك معالج الإعداد بإص
 msi-maint-type-title = تغيير التثبيت أو إصلاحه أو إزالته
 msi-maint-type-description = حدد العملية التي ترغب في تنفيذها.
 msi-maint-change-button = &تغيير...
-msi-maint-change-tooltip = تغيير...
 msi-maint-change-text = يسمح للمستخدمين بتغيير ميزات البرنامج المثبتة وتغيير ميزات فردية.
 msi-maint-change-disabled = التغيير معطل حاليًا.
 msi-maint-repair-button = إ&صلاح
-msi-maint-repair-tooltip = إصلاح
 msi-maint-repair-text = إصلاح الأخطاء في آخر تثبيت - إصلاح الملفات والاختصارات وإدخالات السجل المفقودة أو التالفة.
 msi-maint-repair-disabled = الإصلاح معطل حاليًا.
 msi-maint-remove-button = إزا&لة
-msi-maint-remove-tooltip = إزالة
 msi-maint-remove-text = إزالة { $app_title } من الكمبيوتر.
 msi-maint-remove-disabled = الإزالة معطلة حاليًا.
 
@@ -181,8 +178,6 @@ msi-browse-title = تغيير المجلد الوجهة الحالي
 msi-browse-description = استعراض للوصول إلى المجلد الوجهة.
 msi-browse-combo-label = &البحث في:
 msi-browse-path-label = &اسم المجلد:
-msi-browse-up-tooltip = مستوى واحد لأعلى
-msi-browse-new-folder-tooltip = إنشاء مجلد جديد
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = دليل الوجهة المحدد إما غير صالح أو موجود على نوع محرك أقراص غير معتمد.
@@ -223,9 +218,6 @@ msi-resume-title = استئناف معالج إعداد { $app_title }
 msi-resume-description = سيقوم معالج الإعداد بإكمال تثبيت { $app_title } على الكمبيوتر. انقر فوق تثبيت للمتابعة، أو انقر فوق إلغاء الأمر لإنهاء معالج الإعداد.
 msi-resume-btn-install = ت&ثبيت
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = اختصار سطح المكتب لـ { $app_title }
-msi-start-menu-shortcut-description = اختصار قائمة ابدأ لـ { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = معلومات الملف التمهيدي
 msi-readme-description = يرجى قراءة المعلومات التالية قبل المتابعة.

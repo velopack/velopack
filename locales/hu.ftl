@@ -161,15 +161,12 @@ msi-maint-welcome-description = A telepítővarázslóval kijavíthatja vagy elt
 msi-maint-type-title = A telepítés módosítása, kijavítása vagy eltávolítása
 msi-maint-type-description = Válasszon a rendelkezésre álló lehetőségek közül.
 msi-maint-change-button = &Módosítás...
-msi-maint-change-tooltip = Módosítás...
 msi-maint-change-text = Lehetővé teszi a felhasználók számára a telepített programszolgáltatások és az egyes szolgáltatások módosítását.
 msi-maint-change-disabled = A módosítás jelenleg le van tiltva.
 msi-maint-repair-button = &Javítás
-msi-maint-repair-tooltip = Javítás
 msi-maint-repair-text = Kijavítja a legutóbbi telepítés hibáit úgy, hogy helyreállítja a hiányzó és sérült fájlokat, parancsikonokat és beállításjegyzékbeli bejegyzéseket.
 msi-maint-repair-disabled = A javítás jelenleg le van tiltva.
 msi-maint-remove-button = &Eltávolítás
-msi-maint-remove-tooltip = Eltávolítás
 msi-maint-remove-text = A(z) { $app_title } eltávolítása a számítógépről.
 msi-maint-remove-disabled = Az eltávolítás jelenleg le van tiltva.
 
@@ -181,8 +178,6 @@ msi-browse-title = Aktuális célmappa módosítása
 msi-browse-description = Tallózással keresse meg a célmappát.
 msi-browse-combo-label = &Hely:
 msi-browse-path-label = &Mappa neve:
-msi-browse-up-tooltip = Egy szinttel feljebb
-msi-browse-new-folder-tooltip = Új mappa létrehozása
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = A megadott célkönyvtár érvénytelen, vagy nem támogatott típusú meghajtón található.
@@ -223,9 +218,6 @@ msi-resume-title = A(z) { $app_title } telepítővarázsló folytatása
 msi-resume-description = A telepítővarázsló befejezi a(z) { $app_title } telepítését a számítógépre. A folytatáshoz kattintson a Telepítés gombra, a varázslóból való kilépéshez a Mégse gombra.
 msi-resume-btn-install = &Telepítés
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Asztali parancsikon a(z) { $app_title } alkalmazáshoz
-msi-start-menu-shortcut-description = Start menü parancsikon a(z) { $app_title } alkalmazáshoz
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Fontos információk
 msi-readme-description = Kérjük, olvassa el az alábbi információkat a folytatás előtt.

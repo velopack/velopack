@@ -161,15 +161,12 @@ msi-maint-welcome-description = Guiden Installation giver dig mulighed for at re
 msi-maint-type-title = Skift, reparer eller fjern installation
 msi-maint-type-description = Vælg den handling, som du vil udføre.
 msi-maint-change-button = &Skift
-msi-maint-change-tooltip = Skift installationen
 msi-maint-change-text = Giver brugere mulighed for at ændre, hvilke programfunktioner der er installeret, og at ændre individuelle funktioner.
 msi-maint-change-disabled = Skift er deaktiveret i øjeblikket.
 msi-maint-repair-button = Re&parer
-msi-maint-repair-tooltip = Reparer installationen
 msi-maint-repair-text = Reparerer fejl i den seneste installation ved at rette manglende eller fejlbehæftede filer, genveje og poster i registreringsdatabasen.
 msi-maint-repair-disabled = Reparer er deaktiveret i øjeblikket.
 msi-maint-remove-button = &Fjern
-msi-maint-remove-tooltip = Fjern installationen
 msi-maint-remove-text = Fjerner { $app_title } fra computeren.
 msi-maint-remove-disabled = Fjern er deaktiveret i øjeblikket.
 
@@ -181,8 +178,6 @@ msi-browse-title = Skift den aktuelle destinationsmappe
 msi-browse-description = Gå til destinationsmappen.
 msi-browse-combo-label = &Søg i:
 msi-browse-path-label = &Mappenavn:
-msi-browse-up-tooltip = Ét niveau op
-msi-browse-new-folder-tooltip = Opret en ny mappe
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Den angivne destinationsmappe er enten ugyldig eller på en drevtype, der ikke understøttes.
@@ -223,9 +218,6 @@ msi-resume-title = Fortsætter guiden { $app_title } Installation
 msi-resume-description = Guiden Installation fuldfører installationen af { $app_title } på computeren. Klik på Installer for at fortsætte, eller klik på Annuller for at afslutte guiden Installation.
 msi-resume-btn-install = &Installer
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Skrivebordsgenvej til { $app_title }
-msi-start-menu-shortcut-description = Genvej til { $app_title } i menuen Start
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Vigtig information
 msi-readme-description = Læs venligst følgende oplysninger, før du fortsætter.

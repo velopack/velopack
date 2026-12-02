@@ -161,15 +161,12 @@ msi-maint-welcome-description = Installationsguiden låter dig reparera eller ta
 msi-maint-type-title = Ändra, reparera eller ta bort installationen
 msi-maint-type-description = Välj den åtgärd du vill utföra.
 msi-maint-change-button = &Ändra
-msi-maint-change-tooltip = Ändra installationen
 msi-maint-change-text = Här kan du ändra hur olika programfunktioner är installerade.
 msi-maint-change-disabled = Ändra är inte tillgängligt för närvarande.
 msi-maint-repair-button = Re&parera
-msi-maint-repair-tooltip = Reparera installationen
 msi-maint-repair-text = Reparerar fel i den senaste installationen genom att åtgärda saknade eller skadade filer, genvägar och registerposter.
 msi-maint-repair-disabled = Reparera är inte tillgängligt för närvarande.
 msi-maint-remove-button = &Ta bort
-msi-maint-remove-tooltip = Ta bort installationen
 msi-maint-remove-text = Tar bort { $app_title } från din dator.
 msi-maint-remove-disabled = Ta bort är inte tillgängligt för närvarande.
 
@@ -181,8 +178,6 @@ msi-browse-title = Byt aktuell målmapp
 msi-browse-description = Bläddra till målmappen.
 msi-browse-combo-label = &Sök i:
 msi-browse-path-label = &Mappnamn:
-msi-browse-up-tooltip = Upp en nivå
-msi-browse-new-folder-tooltip = Skapa en ny mapp
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Den angivna målkatalogen är antingen ogiltig eller på en typ av enhet som inte stöds.
@@ -223,9 +218,6 @@ msi-resume-title = Återupptar installationsguiden för { $app_title }
 msi-resume-description = Installationsguiden slutför installationen av { $app_title } på din dator. Klicka på Installera för att fortsätta eller Avbryt för att avsluta installationsguiden.
 msi-resume-btn-install = &Installera
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Skrivbordsgenväg för { $app_title }
-msi-start-menu-shortcut-description = Startmenygenväg för { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Viktig information
 msi-readme-description = Läs följande information innan du fortsätter.

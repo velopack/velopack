@@ -161,15 +161,12 @@ msi-maint-welcome-description = Expertul de instalare vă permite să reparați 
 msi-maint-type-title = Modificați, reparați sau eliminați instalarea
 msi-maint-type-description = Selectați operația pe care doriți să o efectuați.
 msi-maint-change-button = &Modificare...
-msi-maint-change-tooltip = Modificare...
 msi-maint-change-text = Permite utilizatorilor să modifice caracteristicile de program instalate și să modifice caracteristici individuale.
 msi-maint-change-disabled = Modificarea este momentan dezactivată.
 msi-maint-repair-button = Re&parare
-msi-maint-repair-tooltip = Reparare
 msi-maint-repair-text = Repară erorile celei mai recente instalări, prin remedierea fișierelor, comenzilor rapide și intrărilor de registry care lipsesc sau sunt deteriorate.
 msi-maint-repair-disabled = Repararea este momentan dezactivată.
 msi-maint-remove-button = &Eliminare
-msi-maint-remove-tooltip = Eliminare
 msi-maint-remove-text = Elimină { $app_title } de pe computer.
 msi-maint-remove-disabled = Eliminarea este momentan dezactivată.
 
@@ -181,8 +178,6 @@ msi-browse-title = Modificați folderul curent de destinație
 msi-browse-description = Răsfoiți la folderul destinație.
 msi-browse-combo-label = &Privire în:
 msi-browse-path-label = &Nume folder:
-msi-browse-up-tooltip = Mai sus cu un nivel
-msi-browse-new-folder-tooltip = Creare folder nou
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Directorul destinație specificat este nevalid sau se află pe un tip de unitate neacceptat.
@@ -223,9 +218,6 @@ msi-resume-title = Se reia Expertul de instalare { $app_title }
 msi-resume-description = Expertul de instalare va finaliza instalarea { $app_title } pe computer. Faceți clic pe Instalare pentru a continua sau pe Revocare pentru a ieși din Expertul de instalare.
 msi-resume-btn-install = &Instalare
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Comandă rapidă pe desktop pentru { $app_title }
-msi-start-menu-shortcut-description = Comandă rapidă în meniul Start pentru { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Informații importante
 msi-readme-description = Vă rugăm să citiți următoarele informații înainte de a continua.

@@ -161,15 +161,12 @@ msi-maint-welcome-description = Ndihmësi i Rregullimit do t’ju lejojë të ri
 msi-maint-type-title = Ndryshoni, riparoni, ose hiqni një instalim
 msi-maint-type-description = Përzgjidhni veprimin që dëshironi të kryhet.
 msi-maint-change-button = &Ndryshoje...
-msi-maint-change-tooltip = Ndryshoje...
 msi-maint-change-text = Lejon përdoruesit të ndryshojnë cilat veçori programi instalohen dhe të ndryshojnë veçori individuale.
 msi-maint-change-disabled = Ndryshimi është aktualisht i çaktivizuar.
 msi-maint-repair-button = Ri&paroje
-msi-maint-repair-tooltip = Riparoje
 msi-maint-repair-text = Ndreq gabimet në instalimin më të freskët - rregullon skedarë, shkurtore dhe zëra regjistri që mungojnë ose janë të dëmtuar.
 msi-maint-repair-disabled = Riparimi është aktualisht i çaktivizuar.
 msi-maint-remove-button = &Hiqe
-msi-maint-remove-tooltip = Hiqe
 msi-maint-remove-text = E heq { $app_title } nga kompjuteri juaj.
 msi-maint-remove-disabled = Heqja është aktualisht e çaktivizuar.
 
@@ -181,8 +178,6 @@ msi-browse-title = Ndryshoni dosjen e tanishme destinacion
 msi-browse-description = Kaloni te dosja destinacion.
 msi-browse-combo-label = &Shih te:
 msi-browse-path-label = Emër &dosjeje:
-msi-browse-up-tooltip = Një nivel më sipër
-msi-browse-new-folder-tooltip = Krijo një dosje të re
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Drejtoria e specifikuar e destinacionit ose është e pavlefshme, ose është në një lloj disku të pambuluar.
@@ -223,9 +218,6 @@ msi-resume-title = Po rimerret Ndihmësi i Rregullimit të { $app_title }
 msi-resume-description = Ndihmësi i Rregullimit do të plotësojë instalimin e { $app_title } në kompjuterin tuaj. Klikoni mbi Instaloje që të vazhdohet ose mbi Anuloje që të dilet nga Ndihmësi i Rregullimit.
 msi-resume-btn-install = &Instaloje
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Shkurtore për { $app_title } në desktop
-msi-start-menu-shortcut-description = Shkurtore për { $app_title } në menynë Fillim
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Informacion i rëndësishëm
 msi-readme-description = Ju lutemi lexoni informacionin e mëposhtëm përpara se të vazhdoni.

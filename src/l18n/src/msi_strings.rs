@@ -90,15 +90,12 @@ pub fn locale_strings(app_title: &str) -> Vec<(&'static str, String)> {
         ("MsiMaintTypeTitle", MSI_MAINT_TYPE_TITLE, false, Title),
         ("MsiMaintTypeDescription", MSI_MAINT_TYPE_DESCRIPTION, false, Normal),
         ("MsiMaintChangeButton", MSI_MAINT_CHANGE_BUTTON, false, Normal),
-        ("MsiMaintChangeTooltip", MSI_MAINT_CHANGE_TOOLTIP, false, Normal),
         ("MsiMaintChangeText", MSI_MAINT_CHANGE_TEXT, false, Normal),
         ("MsiMaintChangeDisabled", MSI_MAINT_CHANGE_DISABLED, false, Normal),
         ("MsiMaintRepairButton", MSI_MAINT_REPAIR_BUTTON, false, Normal),
-        ("MsiMaintRepairTooltip", MSI_MAINT_REPAIR_TOOLTIP, false, Normal),
         ("MsiMaintRepairText", MSI_MAINT_REPAIR_TEXT, false, Normal),
         ("MsiMaintRepairDisabled", MSI_MAINT_REPAIR_DISABLED, false, Normal),
         ("MsiMaintRemoveButton", MSI_MAINT_REMOVE_BUTTON, false, Normal),
-        ("MsiMaintRemoveTooltip", MSI_MAINT_REMOVE_TOOLTIP, false, Normal),
         ("MsiMaintRemoveText", MSI_MAINT_REMOVE_TEXT, true, Normal),
         ("MsiMaintRemoveDisabled", MSI_MAINT_REMOVE_DISABLED, false, Normal),
         // Maintenance welcome dialog (full-page, uses Bigger)
@@ -109,8 +106,6 @@ pub fn locale_strings(app_title: &str) -> Vec<(&'static str, String)> {
         ("MsiBrowseDescription", MSI_BROWSE_DESCRIPTION, false, Normal),
         ("MsiBrowseComboLabel", MSI_BROWSE_COMBO_LABEL, false, Normal),
         ("MsiBrowsePathLabel", MSI_BROWSE_PATH_LABEL, false, Normal),
-        ("MsiBrowseUpTooltip", MSI_BROWSE_UP_TOOLTIP, false, Normal),
-        ("MsiBrowseNewFolderTooltip", MSI_BROWSE_NEW_FOLDER_TOOLTIP, false, Normal),
         ("MsiInvalidDirText", MSI_INVALID_DIR_TEXT, false, Normal),
         // Disk cost dialog
         ("MsiDiskCostTitle", MSI_DISK_COST_TITLE, false, Title),
@@ -155,9 +150,6 @@ pub fn locale_strings(app_title: &str) -> Vec<(&'static str, String)> {
         ("MsiErrorDlgTitle", MSI_ERROR_DLG_TITLE, true, Normal),
         // Dialog title bar (used in Title attribute of dialogs)
         ("MsiDlgTitle", MSI_DLG_TITLE, true, Normal),
-        // Shortcuts
-        ("MsiDesktopShortcutDescription", MSI_DESKTOP_SHORTCUT_DESCRIPTION, true, Normal),
-        ("MsiStartMenuShortcutDescription", MSI_START_MENU_SHORTCUT_DESCRIPTION, true, Normal),
         // Downgrade launch condition (MajorUpgrade/@DowngradeErrorMessage)
         ("MsiDowngradeError", MSI_DOWNGRADE_ERROR, true, Normal),
     ];

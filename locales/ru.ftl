@@ -161,15 +161,12 @@ msi-maint-welcome-description = Мастер установки позволит
 msi-maint-type-title = Изменение, восстановление или удаление
 msi-maint-type-description = Выберите нужную операцию.
 msi-maint-change-button = &Изменить...
-msi-maint-change-tooltip = Изменить...
 msi-maint-change-text = Позволяет изменить установленные компоненты программы.
 msi-maint-change-disabled = Изменение в настоящее время недоступно.
 msi-maint-repair-button = &Восстановить
-msi-maint-repair-tooltip = Восстановить
 msi-maint-repair-text = Исправляет ошибки установки — восстанавливает отсутствующие или повреждённые файлы, ярлыки и записи реестра.
 msi-maint-repair-disabled = Восстановление в настоящее время недоступно.
 msi-maint-remove-button = У&далить
-msi-maint-remove-tooltip = Удалить
 msi-maint-remove-text = Удаляет { $app_title } с вашего компьютера.
 msi-maint-remove-disabled = Удаление в настоящее время недоступно.
 
@@ -181,8 +178,6 @@ msi-browse-title = Изменение папки назначения
 msi-browse-description = Выберите папку назначения.
 msi-browse-combo-label = &Искать в:
 msi-browse-path-label = &Имя папки:
-msi-browse-up-tooltip = На уровень выше
-msi-browse-new-folder-tooltip = Создать новую папку
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Указанная папка назначения недействительна или находится на неподдерживаемом типе диска.
@@ -223,9 +218,6 @@ msi-resume-title = Возобновление мастера установки 
 msi-resume-description = Мастер установки завершит установку { $app_title } на ваш компьютер. Нажмите «Установить» для продолжения или «Отмена» для выхода из мастера установки.
 msi-resume-btn-install = &Установить
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Ярлык { $app_title } на рабочем столе
-msi-start-menu-shortcut-description = Ярлык { $app_title } в меню «Пуск»
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Важная информация
 msi-readme-description = Пожалуйста, прочитайте следующую информацию перед продолжением.

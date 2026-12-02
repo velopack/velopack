@@ -161,15 +161,12 @@ msi-maint-welcome-description = 安裝精靈可以讓您修復或移除 { $app_t
 msi-maint-type-title = 變更、修復或移除安裝
 msi-maint-type-description = 選取您要執行的作業。
 msi-maint-change-button = 變更(&C)...
-msi-maint-change-tooltip = 變更...
 msi-maint-change-text = 讓使用者變更已安裝的程式功能以及變更個別功能。
 msi-maint-change-disabled = 目前已停用變更。
 msi-maint-repair-button = 修復(&R)
-msi-maint-repair-tooltip = 修復
 msi-maint-repair-text = 修復最近安裝中的錯誤 - 修正遺失或損毀的檔案、捷徑和登錄項目。
 msi-maint-repair-disabled = 目前已停用修復。
 msi-maint-remove-button = 移除(&M)
-msi-maint-remove-tooltip = 移除
 msi-maint-remove-text = 從您的電腦移除 { $app_title }。
 msi-maint-remove-disabled = 目前已停用移除。
 
@@ -181,8 +178,6 @@ msi-browse-title = 變更目前目的地資料夾
 msi-browse-description = 瀏覽到目的地資料夾。
 msi-browse-combo-label = 查詢(&L):
 msi-browse-path-label = 資料夾名稱(&D):
-msi-browse-up-tooltip = 上移一層
-msi-browse-new-folder-tooltip = 建立新資料夾
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = 指定的目的地目錄無效或位於不支援的磁碟機類型。
@@ -223,9 +218,6 @@ msi-resume-title = 繼續執行 { $app_title } 安裝精靈
 msi-resume-description = 安裝精靈即將完成在您的電腦上安裝 { $app_title }。請按 [安裝] 繼續進行，或按 [取消] 結束安裝精靈。
 msi-resume-btn-install = 安裝(&I)
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } 桌面捷徑
-msi-start-menu-shortcut-description = { $app_title } 開始功能表捷徑
 # MSI Installer UI - Readme Dialog
 msi-readme-title = 讀我資訊
 msi-readme-description = 請在繼續之前閱讀以下資訊。

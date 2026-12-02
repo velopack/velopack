@@ -161,15 +161,12 @@ msi-maint-welcome-description = Sąrankos vedlys leis taisyti arba šalinti { $a
 msi-maint-type-title = Įdiegties keitimas, taisymas arba šalinimas
 msi-maint-type-description = Pažymėkite norimą atlikti operaciją.
 msi-maint-change-button = &Keisti
-msi-maint-change-tooltip = Keisti įdiegtį
 msi-maint-change-text = Leidžia vartotojams keisti, kurios programos priemonės įdiegtos, ir keisti atskiras priemones.
 msi-maint-change-disabled = Šiuo metu keisti negalima.
 msi-maint-repair-button = Ta&isyti
-msi-maint-repair-tooltip = Taisyti įdiegtį
 msi-maint-repair-text = Ištaiso naujausios įdiegties klaidas pataisydama trūkstamus ar sugadintus failus, sparčiąsias nuorodas ir registro įrašus.
 msi-maint-repair-disabled = Šiuo metu taisyti negalima.
 msi-maint-remove-button = &Šalinti
-msi-maint-remove-tooltip = Šalinti įdiegtį
 msi-maint-remove-text = Pašalina { $app_title } iš kompiuterio.
 msi-maint-remove-disabled = Šiuo metu šalinti negalima.
 
@@ -181,8 +178,6 @@ msi-browse-title = Keisti dabartinį paskirties aplanką
 msi-browse-description = Eiti į paskirties aplanką.
 msi-browse-combo-label = &Kur ieškoti:
 msi-browse-path-label = &Aplanko pavadinimas:
-msi-browse-up-tooltip = Vienu lygiu aukščiau
-msi-browse-new-folder-tooltip = Kurti naują aplanką
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Nurodytas paskirties katalogas yra netinkamas arba diske, kuris nepalaikomas.
@@ -223,9 +218,6 @@ msi-resume-title = { $app_title } sąrankos vedlys tęsia darbą
 msi-resume-description = Sąrankos vedlys baigs diegti { $app_title } jūsų kompiuteryje. Norėdami tęsti, spustelėkite mygtuką Diegti, o norėdami išeiti iš sąrankos vedlio, spustelėkite mygtuką Atšaukti.
 msi-resume-btn-install = &Diegti
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } darbalaukio sparčioji nuoroda
-msi-start-menu-shortcut-description = { $app_title } meniu Pradžia sparčioji nuoroda
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Svarbi informacija
 msi-readme-description = Prieš tęsdami perskaitykite šią informaciją.

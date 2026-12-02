@@ -161,15 +161,12 @@ msi-maint-welcome-description = Installiviisard võimaldab teil parandada või e
 msi-maint-type-title = Installi muutmine, parandamine või eemaldamine
 msi-maint-type-description = Valige toiming, mida soovite teha.
 msi-maint-change-button = &Muuda
-msi-maint-change-tooltip = Muuda installi
 msi-maint-change-text = Võimaldab kasutajatel muuta, millised programmifunktsioonid on installitud, ja muuta üksikuid funktsioone.
 msi-maint-change-disabled = Muutmine on hetkel keelatud.
 msi-maint-repair-button = &Paranda
-msi-maint-repair-tooltip = Paranda install
 msi-maint-repair-text = Parandab viimase installimise tõrked, lahendades probleemid puuduvate või rikutud failide ja andmete, otseteede ja registrikirjete osas.
 msi-maint-repair-disabled = Parandamine on hetkel keelatud.
 msi-maint-remove-button = &Eemalda
-msi-maint-remove-tooltip = Eemalda install
 msi-maint-remove-text = Eemaldab toote { $app_title } teie arvutist.
 msi-maint-remove-disabled = Eemaldamine on hetkel keelatud.
 
@@ -181,8 +178,6 @@ msi-browse-title = Praeguse sihtkausta muutmine
 msi-browse-description = Liikuge sirvides soovitud sihtkausta juurde.
 msi-browse-combo-label = &Vaata:
 msi-browse-path-label = &Kausta nimi:
-msi-browse-up-tooltip = Taseme võrra üles
-msi-browse-new-folder-tooltip = Loo uus kaust
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Määratud sihtkataloog on kas vigane või asub draivitüübil, mida ei toetata.
@@ -223,9 +218,6 @@ msi-resume-title = Toote { $app_title } installiviisardi jätkamine
 msi-resume-description = Installiviisard viib toote { $app_title } teie arvutisse installimise lõpule. Jätkamiseks klõpsake käsul Installi, installiviisardist väljumiseks käsul Loobu.
 msi-resume-btn-install = &Installi
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Toote { $app_title } töölaua otsetee
-msi-start-menu-shortcut-description = Toote { $app_title } menüü Start otsetee
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Oluline teave
 msi-readme-description = Palun lugege enne jätkamist järgmist teavet.

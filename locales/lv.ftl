@@ -161,15 +161,12 @@ msi-maint-welcome-description = Uzstādīšanas vednis ļaus jums labot vai noņ
 msi-maint-type-title = Instalācijas maiņa, labošana vai noņemšana
 msi-maint-type-description = Atlasiet veicamo darbību.
 msi-maint-change-button = &Mainīt
-msi-maint-change-tooltip = Mainīt instalāciju
 msi-maint-change-text = Ļauj lietotājiem mainīt, kuri programmas līdzekļi ir instalēti, un mainīt atsevišķus līdzekļus.
 msi-maint-change-disabled = Mainīšana pašlaik ir atspējota.
 msi-maint-repair-button = La&bot
-msi-maint-repair-tooltip = Labot instalāciju
 msi-maint-repair-text = Jaunākajā instalācijā labo kļūdas, labojot trūkstošos un bojātos failus, saīsnes un reģistra ierakstus.
 msi-maint-repair-disabled = Labošana pašlaik ir atspējota.
 msi-maint-remove-button = &Noņemt
-msi-maint-remove-tooltip = Noņemt instalāciju
 msi-maint-remove-text = Noņem { $app_title } no datora.
 msi-maint-remove-disabled = Noņemšana pašlaik ir atspējota.
 
@@ -181,8 +178,6 @@ msi-browse-title = Pašreizējās mērķa mapes maiņa
 msi-browse-description = Meklēt mērķa mapi.
 msi-browse-combo-label = &Skatīt šeit:
 msi-browse-path-label = &Mapes nosaukums:
-msi-browse-up-tooltip = Vienu līmeni augstāk
-msi-browse-new-folder-tooltip = Izveidot jaunu mapi
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Norādītais mērķa direktorijs ir nederīgs vai atrodas neatbalstītā diskdziņa tipā.
@@ -223,9 +218,6 @@ msi-resume-title = Notiek { $app_title } uzstādīšanas vedņa atsākšana
 msi-resume-description = Izmantojot uzstādīšanas vedni, datorā tiks pabeigta { $app_title } instalēšana. Noklikšķiniet uz Instalēt, lai turpinātu, vai uz Atcelt, lai izietu no uzstādīšanas vedņa.
 msi-resume-btn-install = &Instalēt
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } darbvirsmas saīsne
-msi-start-menu-shortcut-description = { $app_title } izvēlnes Sākt saīsne
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Svarīga informācija
 msi-readme-description = Lūdzu, izlasiet šo informāciju pirms turpināšanas.

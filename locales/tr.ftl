@@ -161,15 +161,12 @@ msi-maint-welcome-description = Kurulum Sihirbazı { $app_title } ürününü on
 msi-maint-type-title = Yüklemeyi değiştirin, onarın veya kaldırın
 msi-maint-type-description = Gerçekleştirmek istediğiniz işlemi seçin.
 msi-maint-change-button = &Değiştir...
-msi-maint-change-tooltip = Değiştir...
 msi-maint-change-text = Kullanıcıların hangi program özelliklerinin yüklendiğini değiştirmesine ve tek tek özellikleri değiştirmesine olanak verir.
 msi-maint-change-disabled = Değiştirme şu anda devre dışı.
 msi-maint-repair-button = &Onar
-msi-maint-repair-tooltip = Onar
 msi-maint-repair-text = En son yüklemedeki eksik veya bozuk dosyaları, kısayolları ve kayıt defteri girdilerini düzelterek hataları onarır.
 msi-maint-repair-disabled = Onarım şu anda devre dışı.
 msi-maint-remove-button = &Kaldır
-msi-maint-remove-tooltip = Kaldır
 msi-maint-remove-text = { $app_title } ürününü bilgisayarınızdan kaldırır.
 msi-maint-remove-disabled = Kaldırma şu anda devre dışı.
 
@@ -181,8 +178,6 @@ msi-browse-title = Geçerli hedef klasörü değiştir
 msi-browse-description = Hedef klasöre gözat.
 msi-browse-combo-label = K&onum:
 msi-browse-path-label = K&lasör adı:
-msi-browse-up-tooltip = Bir düzey yukarı
-msi-browse-new-folder-tooltip = Yeni bir klasör oluştur
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Belirtilen hedef dizin geçersiz veya desteklenmeyen bir sürücü türünde bulunuyor.
@@ -223,9 +218,6 @@ msi-resume-title = { $app_title } Kurulum Sihirbazı sürdürülüyor
 msi-resume-description = Kurulum Sihirbazı { $app_title } ürününü bilgisayarınıza yüklemeyi tamamlayacak. Devam etmek için Yükle'yi, Kurulum Sihirbazı'ndan çıkmak içinse İptal'i tıklatın.
 msi-resume-btn-install = Yü&kle
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } için masaüstü kısayolu
-msi-start-menu-shortcut-description = { $app_title } için Başlat Menüsü kısayolu
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Önemli Bilgiler
 msi-readme-description = Devam etmeden önce lütfen aşağıdaki bilgileri okuyun.

@@ -161,15 +161,12 @@ msi-maint-welcome-description = אשף ההתקנה יאפשר לך לתקן א�
 msi-maint-type-title = שינוי, תיקון או הסרה של ההתקנה
 msi-maint-type-description = בחר את הפעולה שברצונך לבצע.
 msi-maint-change-button = &שנה...
-msi-maint-change-tooltip = שנה...
 msi-maint-change-text = מאפשר למשתמשים לשנות אילו תכונות תוכנית מותקנות ולשנות תכונות בודדות.
 msi-maint-change-disabled = שינוי כעת לא זמין.
 msi-maint-repair-button = &תקן
-msi-maint-repair-tooltip = תקן
 msi-maint-repair-text = תיקון שגיאות בהתקנה האחרונה - תיקון קבצים, קיצורי דרך וערכי רישום חסרים או פגומים.
 msi-maint-repair-disabled = תיקון כעת לא זמין.
 msi-maint-remove-button = ה&סר
-msi-maint-remove-tooltip = הסר
 msi-maint-remove-text = הסרת { $app_title } מהמחשב.
 msi-maint-remove-disabled = הסרה כעת לא זמינה.
 
@@ -181,8 +178,6 @@ msi-browse-title = שינוי תיקיית היעד הנוכחית
 msi-browse-description = עבור אל תיקיית היעד.
 msi-browse-combo-label = &חפש ב:
 msi-browse-path-label = &שם תיקיה:
-msi-browse-up-tooltip = רמה אחת למעלה
-msi-browse-new-folder-tooltip = צור תיקיה חדשה
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = ספריית היעד שצוינה אינה חוקית או נמצאת בסוג כונן שאינו נתמך.
@@ -223,9 +218,6 @@ msi-resume-title = חידוש פעולתו של אשף ההתקנה של { $app_
 msi-resume-description = אשף ההתקנה ישלים את התקנת { $app_title } במחשב שלך. לחץ על 'התקן' כדי להמשיך, או על 'ביטול' כדי לצאת מאשף ההתקנה.
 msi-resume-btn-install = ה&תקן
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = קיצור דרך לשולחן העבודה עבור { $app_title }
-msi-start-menu-shortcut-description = קיצור דרך לתפריט התחלה עבור { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = מידע חשוב
 msi-readme-description = אנא קראו את המידע הבא לפני שתמשיכו.

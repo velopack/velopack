@@ -161,15 +161,12 @@ msi-maint-welcome-description = Čarovnik za namestitev omogoča popravljanje al
 msi-maint-type-title = Spreminjanje, popravljanje ali odstranjevanje namestitve
 msi-maint-type-description = Izberite postopek, ki ga želite izvesti.
 msi-maint-change-button = &Spremeni...
-msi-maint-change-tooltip = Spremeni...
 msi-maint-change-text = Uporabnikom omogoča spreminjanje, katere programske funkcije so nameščene, in spreminjanje posameznih funkcij.
 msi-maint-change-disabled = Spreminjanje je trenutno onemogočeno.
 msi-maint-repair-button = Po&pravi
-msi-maint-repair-tooltip = Popravi
 msi-maint-repair-text = Odpravi napake pri nedavni namestitvi, tako da popravi manjkajoče in poškodovane datoteke, bližnjice in vnose v register.
 msi-maint-repair-disabled = Popravilo je trenutno onemogočeno.
 msi-maint-remove-button = &Odstrani
-msi-maint-remove-tooltip = Odstrani
 msi-maint-remove-text = Odstrani program { $app_title } iz računalnika.
 msi-maint-remove-disabled = Odstranjevanje je trenutno onemogočeno.
 
@@ -181,8 +178,6 @@ msi-browse-title = Spremenite trenutno ciljno mapo
 msi-browse-description = Prebrskajte do ciljne mape.
 msi-browse-combo-label = &Išči v:
 msi-browse-path-label = &Ime mape:
-msi-browse-up-tooltip = V nadrejeno mapo
-msi-browse-new-folder-tooltip = Ustvari novo mapo
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Navedeni ciljni imenik je neveljaven ali pa je na nepodprti vrsti pogona.
@@ -223,9 +218,6 @@ msi-resume-title = Nadaljevanje izvajanja čarovnika za namestitev programa { $a
 msi-resume-description = Čarovnik za namestitev bo dokončal namestitev programa { $app_title } v računalnik. Če želite nadaljevati, kliknite »Namesti« ali »Prekliči«, če želite zapreti čarovnika za namestitev.
 msi-resume-btn-install = &Namesti
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Namizna bližnjica za { $app_title }
-msi-start-menu-shortcut-description = Bližnjica v meniju Start za { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Pomembne informacije
 msi-readme-description = Pred nadaljevanjem preberite naslednje informacije.
