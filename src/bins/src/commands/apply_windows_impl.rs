@@ -2,18 +2,34 @@ use crate::{dialogs, shared, windows};
 use anyhow::{bail, Context, Result};
 use std::{
     ffi::OsString,
-    fs,
+    fs, io,
     path::{Path, PathBuf},
     time::Duration,
 };
 use velopack::{bundle::load_bundle_from_file, constants, locator::VelopackLocator, process};
+
+fn remove_temp_dir(path: &Path) -> io::Result<()> {
+    // Prefer the standard library remover because the remove_dir_all crate requests
+    // FILE_READ_DATA for regular files, which can trigger antivirus scans during deletion.
+    // Retain the crate as a compatibility fallback for permission-related failures.
+    // See #1129 and XAMPPRocky/remove_dir_all#92.
+    match fs::remove_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+            warn!("Standard cleanup refused {:?}: {}; retrying with compatibility fallback", path, e);
+            remove_dir_all::remove_dir_all(path)
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
 
 fn remove_temp_dir_timed(path: &Path) {
     if !path.exists() {
         return;
     }
     let sw = std::time::Instant::now();
-    match remove_dir_all::remove_dir_all(path) {
+    match remove_temp_dir(path) {
         Ok(()) => info!("Removed temp dir {:?} in {}ms", path, sw.elapsed().as_millis()),
         Err(e) => warn!("Failed to remove temp dir {:?} after {}ms: {}", path, sw.elapsed().as_millis(), e),
     }
@@ -254,6 +270,7 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{os::windows::fs::OpenOptionsExt, process::Command};
 
     fn temp_base(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("velopack_apply_test_{}_{}", name, std::process::id()));
@@ -335,6 +352,83 @@ mod tests {
         remove_temp_dirs(true, &tmp_new, &tmp_old);
         assert!(!tmp_old.exists());
 
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_remove_temp_dir_does_not_request_file_read_data() {
+        let base = temp_base("no_read_data");
+        let temp = base.join("temp");
+        make_app_dir(&temp, "unused");
+        let file = temp.join("sq.version");
+        let handle = fs::OpenOptions::new()
+            .write(true)
+            .share_mode(0x00000002 | 0x00000004)
+            .open(&file)
+            .unwrap();
+
+        assert!(remove_dir_all::remove_dir_all(&temp).is_err());
+        remove_temp_dir(&temp).unwrap();
+        assert!(!temp.exists());
+
+        drop(handle);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_remove_temp_dir_handles_readonly_files() {
+        let base = temp_base("readonly");
+        let temp = base.join("temp");
+        make_app_dir(&temp, "unused");
+        let file = temp.join("sq.version");
+        let mut permissions = fs::metadata(&file).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&file, permissions).unwrap();
+
+        remove_temp_dir(&temp).unwrap();
+        assert!(!temp.exists());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_remove_temp_dir_does_not_follow_junctions() {
+        let base = temp_base("junction");
+        let temp = base.join("temp");
+        let outside = base.join("outside");
+        fs::create_dir_all(&temp).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        let sentinel = outside.join("keep.txt");
+        fs::write(&sentinel, b"keep").unwrap();
+        let output = Command::new("cmd.exe")
+            .arg("/c")
+            .arg("mklink")
+            .arg("/J")
+            .arg(temp.join("junction"))
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", output);
+
+        remove_temp_dir(&temp).unwrap();
+        assert_eq!(fs::read(&sentinel).unwrap(), b"keep");
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn test_remove_temp_dir_reports_locked_files() {
+        let base = temp_base("locked_cleanup");
+        let temp = base.join("temp");
+        make_app_dir(&temp, "unused");
+        let file = temp.join("sq.version");
+        let handle = fs::OpenOptions::new().read(true).share_mode(0).open(&file).unwrap();
+
+        assert!(remove_temp_dir(&temp).is_err());
+        assert!(file.exists());
+
+        drop(handle);
+        remove_temp_dir(&temp).unwrap();
         let _ = fs::remove_dir_all(&base);
     }
 }
