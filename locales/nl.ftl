@@ -161,15 +161,12 @@ msi-maint-welcome-description = Met de wizard Setup kunt u { $app_title } herste
 msi-maint-type-title = Installatie wijzigen, herstellen of verwijderen
 msi-maint-type-description = Selecteer de bewerking die u wilt uitvoeren.
 msi-maint-change-button = &Wijzigen...
-msi-maint-change-tooltip = Wijzigen...
 msi-maint-change-text = Hiermee kunnen gebruikers wijzigen welke programmaonderdelen worden geïnstalleerd en afzonderlijke onderdelen wijzigen.
 msi-maint-change-disabled = Wijzigen is momenteel uitgeschakeld.
 msi-maint-repair-button = &Herstellen
-msi-maint-repair-tooltip = Herstellen
 msi-maint-repair-text = Hiermee worden fouten in de meest recente installatie hersteld - ontbrekende of beschadigde bestanden, snelkoppelingen en registervermeldingen worden gerepareerd.
 msi-maint-repair-disabled = Herstellen is momenteel uitgeschakeld.
 msi-maint-remove-button = &Verwijderen
-msi-maint-remove-tooltip = Verwijderen
 msi-maint-remove-text = Hiermee wordt { $app_title } van uw computer verwijderd.
 msi-maint-remove-disabled = Verwijderen is momenteel uitgeschakeld.
 
@@ -181,8 +178,6 @@ msi-browse-title = Huidige doelmap wijzigen
 msi-browse-description = Naar de doelmap bladeren.
 msi-browse-combo-label = &Zoeken in:
 msi-browse-path-label = &Mapnaam:
-msi-browse-up-tooltip = Eén niveau naar boven
-msi-browse-new-folder-tooltip = Een nieuwe map maken
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = De opgegeven doelmap is ongeldig of bevindt zich op een niet-ondersteund type station.
@@ -223,9 +218,6 @@ msi-resume-title = De wizard Setup van { $app_title } hervatten
 msi-resume-description = Met de wizard Setup wordt de installatie van { $app_title } op uw computer voltooid. Klik op Installeren om door te gaan of op Annuleren als u de wizard Setup wilt afsluiten.
 msi-resume-btn-install = &Installeren
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Bureaubladsnelkoppeling voor { $app_title }
-msi-start-menu-shortcut-description = Startmenu-snelkoppeling voor { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Belangrijke informatie
 msi-readme-description = Lees de volgende informatie voordat u verdergaat.

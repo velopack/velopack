@@ -18,10 +18,13 @@
                 <Control Id="DirectoryCombo" Type="DirectoryCombo" X="70" Y="55" Width="220" Height="80" Property="_BrowseProperty" Indirect="yes" Fixed="yes" Remote="yes">
                     <Subscribe Event="IgnoreChange" Attribute="IgnoreChange" />
                 </Control>
-                <Control Id="WixUI_Bmp_Up" Type="PushButton" X="298" Y="55" Width="19" Height="19" ToolTip="[MsiBrowseUpTooltip]" Icon="yes" FixedSize="yes" IconSize="16" Text="WixUI_Bmp_Up">
+                <!-- Velopack: these two tooltips are fixed English text on purpose. ToolTip goes into the Control
+                     table's Help column, which is plain Text, not Formatted, so a runtime-localized [Property] there
+                     is shown literally (#1164). They are also the icon buttons' accessible names, so keep them. -->
+                <Control Id="WixUI_Bmp_Up" Type="PushButton" X="298" Y="55" Width="19" Height="19" ToolTip="Up One Level" Icon="yes" FixedSize="yes" IconSize="16" Text="WixUI_Bmp_Up">
                     <Publish Event="DirectoryListUp" Value="0" />
                 </Control>
-                <Control Id="NewFolder" Type="PushButton" X="325" Y="55" Width="19" Height="19" ToolTip="[MsiBrowseNewFolderTooltip]" Icon="yes" FixedSize="yes" IconSize="16" Text="WixUI_Bmp_New">
+                <Control Id="NewFolder" Type="PushButton" X="325" Y="55" Width="19" Height="19" ToolTip="Create A New Folder" Icon="yes" FixedSize="yes" IconSize="16" Text="WixUI_Bmp_New">
                     <Publish Event="DirectoryListNew" Value="0" />
                 </Control>
                 <Control Id="DirectoryList" Type="DirectoryList" X="25" Y="83" Width="320" Height="98" Property="_BrowseProperty" Sunken="yes" Indirect="yes" TabSkip="no" />

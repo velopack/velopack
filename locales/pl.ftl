@@ -161,15 +161,12 @@ msi-maint-welcome-description = Kreator instalacji pozwala naprawić lub usuną�
 msi-maint-type-title = Zmienianie, naprawa lub usuwanie instalacji
 msi-maint-type-description = Wybierz operację, którą chcesz wykonać.
 msi-maint-change-button = Z&mień...
-msi-maint-change-tooltip = Zmień...
 msi-maint-change-text = Pozwala użytkownikom zmienić, które funkcje programu są zainstalowane, oraz zmienić poszczególne funkcje.
 msi-maint-change-disabled = Zmiana jest obecnie wyłączona.
 msi-maint-repair-button = &Napraw
-msi-maint-repair-tooltip = Napraw
 msi-maint-repair-text = Naprawia błędy w najnowszej instalacji — rozwiązuje problemy z brakującymi lub uszkodzonymi plikami, skrótami i wpisami rejestru.
 msi-maint-repair-disabled = Naprawa jest obecnie wyłączona.
 msi-maint-remove-button = &Usuń
-msi-maint-remove-tooltip = Usuń
 msi-maint-remove-text = Usuwa produkt { $app_title } z tego komputera.
 msi-maint-remove-disabled = Usuwanie jest obecnie wyłączone.
 
@@ -181,8 +178,6 @@ msi-browse-title = Zmień bieżący folder docelowy
 msi-browse-description = Przejdź do folderu docelowego.
 msi-browse-combo-label = &Szukaj w:
 msi-browse-path-label = Nazwa &folderu:
-msi-browse-up-tooltip = Do góry o jeden poziom
-msi-browse-new-folder-tooltip = Utwórz nowy folder
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Wskazany katalog docelowy jest nieprawidłowy lub znajduje się na nieobsługiwanym typie dysku.
@@ -223,9 +218,6 @@ msi-resume-title = Wznawianie pracy Kreatora instalacji produktu { $app_title }
 msi-resume-description = Kreator instalacji wykona instalację produktu { $app_title } na tym komputerze. Kliknij przycisk Zainstaluj, aby kontynuować, lub kliknij przycisk Anuluj, aby zakończyć pracę Kreatora instalacji.
 msi-resume-btn-install = &Zainstaluj
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Skrót na pulpicie dla { $app_title }
-msi-start-menu-shortcut-description = Skrót w menu Start dla { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Ważne informacje
 msi-readme-description = Proszę przeczytać poniższe informacje przed kontynuowaniem.

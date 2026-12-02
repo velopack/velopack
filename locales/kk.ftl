@@ -161,15 +161,12 @@ msi-maint-welcome-description = Орнату шебері { $app_title } бағ�
 msi-maint-type-title = Орнатуды өзгерту, қалпына келтіру немесе жою
 msi-maint-type-description = Орындағыңыз келген әрекетті таңдаңыз.
 msi-maint-change-button = &Өзгерту...
-msi-maint-change-tooltip = Өзгерту...
 msi-maint-change-text = Пайдаланушыларға қандай бағдарлама мүмкіндіктерінің орнатылғанын өзгертуге және жекелеген мүмкіндіктерді өзгертуге мүмкіндік береді.
 msi-maint-change-disabled = Өзгерту қазір өшірілген.
 msi-maint-repair-button = Қа&лпына келтіру
-msi-maint-repair-tooltip = Қалпына келтіру
 msi-maint-repair-text = Ең соңғы орнатудағы қателерді қалпына келтіреді - жоқ немесе бұзылған файлдарды, ендер мен тізбе жазбаларын түзетеді.
 msi-maint-repair-disabled = Қалпына келтіру қазір өшірілген.
 msi-maint-remove-button = &Жою
-msi-maint-remove-tooltip = Жою
 msi-maint-remove-text = { $app_title } бағдарламасын компьютеріңізден жояды.
 msi-maint-remove-disabled = Жою қазір өшірілген.
 
@@ -181,8 +178,6 @@ msi-browse-title = Ағымдағы тағайындау қалтасын өзг
 msi-browse-description = Тағайындалған қалтаны шолу.
 msi-browse-combo-label = &Іздеу:
 msi-browse-path-label = &Қалта атауы:
-msi-browse-up-tooltip = Бір деңгей жоғары
-msi-browse-new-folder-tooltip = Жаңа қалта жасау
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Көрсетілген тағайындау каталогы жарамсыз немесе қолдау көрсетілмейтін диск түрінде орналасқан.
@@ -223,9 +218,6 @@ msi-resume-title = { $app_title } бағдарламасының орнату ш
 msi-resume-description = Орнату шебері { $app_title } бағдарламасын компьютеріңізге орнатуды аяқтайды. Жалғастыру үшін «Орнату» түймешігін немесе орнату шеберінен шығу үшін «Болдырмау» түймешігін басыңыз.
 msi-resume-btn-install = &Орнату
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } үшін жұмыс үстелі таңбашасы
-msi-start-menu-shortcut-description = { $app_title } үшін Бастау мәзірі таңбашасы
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Маңызды ақпарат
 msi-readme-description = Жалғастырмас бұрын келесі ақпаратты оқыңыз.

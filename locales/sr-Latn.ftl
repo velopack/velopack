@@ -161,15 +161,12 @@ msi-maint-welcome-description = Čarobnjak za instalaciju će vam omogućiti da 
 msi-maint-type-title = Promena, popravka ili uklanjanje instalacije
 msi-maint-type-description = Izaberite operaciju koju želite da izvršite.
 msi-maint-change-button = &Promeni...
-msi-maint-change-tooltip = Promeni...
 msi-maint-change-text = Omogućava korisnicima da promene koje su funkcije programa instalirane i da promene pojedinačne funkcije.
 msi-maint-change-disabled = Promena je trenutno onemogućena.
 msi-maint-repair-button = Po&pravi
-msi-maint-repair-tooltip = Popravi
 msi-maint-repair-text = Popravlja greške u najnovijoj instalaciji - popravlja datoteke, prečice i stavke registratora koje nedostaju ili koje su oštećene.
 msi-maint-repair-disabled = Popravka je trenutno onemogućena.
 msi-maint-remove-button = &Ukloni
-msi-maint-remove-tooltip = Ukloni
 msi-maint-remove-text = Uklanja { $app_title } sa vašeg računara.
 msi-maint-remove-disabled = Uklanjanje je trenutno onemogućeno.
 
@@ -181,8 +178,6 @@ msi-browse-title = Promena trenutne odredišne fascikle
 msi-browse-description = Potražite odredišnu fasciklu.
 msi-browse-combo-label = &Pogledaj u:
 msi-browse-path-label = Ime &fascikle:
-msi-browse-up-tooltip = Nagore za jedan nivo
-msi-browse-new-folder-tooltip = Kreirajte novu fasciklu
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Navedeni odredišni direktorijum je nevažeći ili se nalazi na nepodržanom tipu disk jedinice.
@@ -223,9 +218,6 @@ msi-resume-title = Nastavak rada čarobnjaka za instalaciju proizvoda { $app_tit
 msi-resume-description = Čarobnjak za instalaciju će dovršiti instalaciju proizvoda { $app_title } na računaru. Kliknite na dugme „Instaliraj“ da biste nastavili ili na dugme „Otkaži“ da biste izašli iz čarobnjaka za instalaciju.
 msi-resume-btn-install = &Instaliraj
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Prečica za { $app_title } na radnoj površini
-msi-start-menu-shortcut-description = Prečica za { $app_title } u Start meniju
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Važne informacije
 msi-readme-description = Molimo pročitajte sledeće informacije pre nego što nastavite.

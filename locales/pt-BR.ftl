@@ -161,15 +161,12 @@ msi-maint-welcome-description = O Assistente para Instalação permitirá que vo
 msi-maint-type-title = Alterar, reparar ou remover a instalação
 msi-maint-type-description = Selecione a operação que você deseja executar.
 msi-maint-change-button = &Alterar...
-msi-maint-change-tooltip = Alterar...
 msi-maint-change-text = Permite aos usuários alterar quais recursos do programa estão instalados e alterar recursos individuais.
 msi-maint-change-disabled = Alterar está desativado no momento.
 msi-maint-repair-button = Re&parar
-msi-maint-repair-tooltip = Reparar
 msi-maint-repair-text = Repara erros da instalação mais recente, corrigindo arquivos, atalhos e entradas do Registro ausentes ou corrompidos.
 msi-maint-repair-disabled = Reparar está desativado no momento.
 msi-maint-remove-button = &Remover
-msi-maint-remove-tooltip = Remover
 msi-maint-remove-text = Remove o { $app_title } do seu computador.
 msi-maint-remove-disabled = Remover está desativado no momento.
 
@@ -181,8 +178,6 @@ msi-browse-title = Alterar pasta de destino atual
 msi-browse-description = Procurar a pasta de destino.
 msi-browse-combo-label = &Examinar:
 msi-browse-path-label = &Nome da pasta:
-msi-browse-up-tooltip = Um nível acima
-msi-browse-new-folder-tooltip = Criar uma nova pasta
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = O diretório de destino especificado é inválido ou está em um tipo de unidade sem suporte.
@@ -223,9 +218,6 @@ msi-resume-title = Continuando o Assistente para Instalação do { $app_title }
 msi-resume-description = O Assistente para Instalação concluirá a instalação do { $app_title } no seu computador. Clique em Instalar para continuar ou em Cancelar para sair do Assistente para Instalação.
 msi-resume-btn-install = &Instalar
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Atalho na Área de Trabalho para o { $app_title }
-msi-start-menu-shortcut-description = Atalho no Menu Iniciar para o { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Informações importantes
 msi-readme-description = Leia as informações a seguir antes de continuar.

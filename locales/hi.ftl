@@ -161,15 +161,12 @@ msi-maint-welcome-description = सेटअप विज़ार्ड आप�
 msi-maint-type-title = स्थापना बदलें, सुधारें या निकालें
 msi-maint-type-description = आप जो कार्रवाई करना चाहते हैं, उसका चयन करें.
 msi-maint-change-button = &बदलें...
-msi-maint-change-tooltip = बदलें...
 msi-maint-change-text = उपयोगकर्ताओं को यह बदलने की अनुमति देता है कि कौन सी प्रोग्राम सुविधाएँ स्थापित हैं और व्यक्तिगत सुविधाओं को बदलने की.
 msi-maint-change-disabled = बदलना वर्तमान में अक्षम है.
 msi-maint-repair-button = सु&धारें
-msi-maint-repair-tooltip = सुधारें
 msi-maint-repair-text = सबसे हाल की स्थापना में त्रुटियों को सुधारता है - गुम या दूषित फ़ाइलें, शॉर्टकट और रजिस्ट्री प्रविष्टियों को ठीक करता है.
 msi-maint-repair-disabled = सुधार वर्तमान में अक्षम है.
 msi-maint-remove-button = नि&कालें
-msi-maint-remove-tooltip = निकालें
 msi-maint-remove-text = आपके कंप्यूटर से { $app_title } को निकालता है.
 msi-maint-remove-disabled = निकालना वर्तमान में अक्षम है.
 
@@ -181,8 +178,6 @@ msi-browse-title = वर्तमान गंतव्य फ़ोल्ड�
 msi-browse-description = गंतव्य फ़ोल्डर ब्राउज़ करें.
 msi-browse-combo-label = &इसमें देखें:
 msi-browse-path-label = &फ़ोल्डर नाम:
-msi-browse-up-tooltip = एक स्तर ऊपर
-msi-browse-new-folder-tooltip = नया फ़ोल्डर बनाएँ
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = निर्दिष्ट गंतव्य निर्देशिका या तो अमान्य है या असमर्थित ड्राइव प्रकार पर है.
@@ -223,9 +218,6 @@ msi-resume-title = { $app_title } सेटअप विज़ार्ड फ�
 msi-resume-description = सेटअप विज़ार्ड आपके कंप्यूटर पर { $app_title } की स्थापना पूरी करेगा. जारी रखने के लिए स्थापित करें क्लिक करें या सेटअप विज़ार्ड से बाहर निकलने के लिए रद्द करें क्लिक करें.
 msi-resume-btn-install = &स्थापित करें
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } के लिए डेस्कटॉप शॉर्टकट
-msi-start-menu-shortcut-description = { $app_title } के लिए प्रारंभ मेनू शॉर्टकट
 # MSI Installer UI - Readme Dialog
 msi-readme-title = महत्वपूर्ण जानकारी
 msi-readme-description = कृपया आगे बढ़ने से पहले निम्नलिखित जानकारी पढ़ें।

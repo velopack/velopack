@@ -161,15 +161,12 @@ msi-maint-welcome-description = ตัวช่วยสร้างการต
 msi-maint-type-title = เปลี่ยนแปลง ซ่อมแซม หรือเอาการติดตั้งออก
 msi-maint-type-description = เลือกการดำเนินการที่คุณต้องการกระทำ
 msi-maint-change-button = เ&ปลี่ยน...
-msi-maint-change-tooltip = เปลี่ยน...
 msi-maint-change-text = อนุญาตให้ผู้ใช้เปลี่ยนแปลงคุณลักษณะของโปรแกรมที่จะติดตั้งและเปลี่ยนแปลงคุณลักษณะแต่ละรายการ
 msi-maint-change-disabled = ขณะนี้ปิดใช้งานการเปลี่ยน
 msi-maint-repair-button = ซ่อ&มแซม
-msi-maint-repair-tooltip = ซ่อมแซม
 msi-maint-repair-text = ซ่อมแซมข้อผิดพลาดในการติดตั้งครั้งล่าสุด - แก้ไขแฟ้มที่ขาดหายและเสียหาย ทางลัด และรายการรีจิสทรี
 msi-maint-repair-disabled = ขณะนี้ปิดใช้งานการซ่อมแซม
 msi-maint-remove-button = เ&อาออก
-msi-maint-remove-tooltip = เอาออก
 msi-maint-remove-text = เอา { $app_title } ออกจากคอมพิวเตอร์ของคุณ
 msi-maint-remove-disabled = ขณะนี้ปิดใช้งานการเอาออก
 
@@ -181,8 +178,6 @@ msi-browse-title = เปลี่ยนโฟลเดอร์ปลายท�
 msi-browse-description = เรียกดูโฟลเดอร์ปลายทาง
 msi-browse-combo-label = &มองหาใน:
 msi-browse-path-label = &ชื่อโฟลเดอร์:
-msi-browse-up-tooltip = เลื่อนขึ้นหนึ่งระดับ
-msi-browse-new-folder-tooltip = สร้างโฟลเดอร์ใหม่
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = ไดเรกทอรีปลายทางที่ระบุไม่ถูกต้องหรืออยู่ในชนิดของไดรฟ์ที่ไม่รองรับ
@@ -223,9 +218,6 @@ msi-resume-title = กำลังดำเนินการตัวช่ว�
 msi-resume-description = ตัวช่วยสร้างการติดตั้งจะดำเนินการติดตั้ง { $app_title } บนคอมพิวเตอร์ของคุณให้เสร็จสมบูรณ์ ให้คลิก ติดตั้ง เพื่อดำเนินการต่อหรือคลิก ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 msi-resume-btn-install = &ติดตั้ง
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = ทางลัดเดสก์ท็อปสำหรับ { $app_title }
-msi-start-menu-shortcut-description = ทางลัดเมนูเริ่มสำหรับ { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = ข้อมูลสำคัญ
 msi-readme-description = โปรดอ่านข้อมูลต่อไปนี้ก่อนดำเนินการต่อ

@@ -161,15 +161,12 @@ msi-maint-welcome-description = Майстер інсталяції дає зм�
 msi-maint-type-title = Змінити, відновити або видалити інсталяцію
 msi-maint-type-description = Виберіть операцію, яку потрібно виконати.
 msi-maint-change-button = &Змінити...
-msi-maint-change-tooltip = Змінити...
 msi-maint-change-text = Дає змогу користувачам змінити, які компоненти програми інстальовані, та змінювати окремі компоненти.
 msi-maint-change-disabled = Змінення наразі вимкнено.
 msi-maint-repair-button = Відно&вити
-msi-maint-repair-tooltip = Відновити
 msi-maint-repair-text = Виправляє помилки останньої інсталяції — відновлює втрачені або пошкоджені файли, ярлики й записи реєстру.
 msi-maint-repair-disabled = Відновлення наразі вимкнено.
 msi-maint-remove-button = &Видалити
-msi-maint-remove-tooltip = Видалити
 msi-maint-remove-text = Видаляє { $app_title } з вашого комп’ютера.
 msi-maint-remove-disabled = Видалення наразі вимкнено.
 
@@ -181,8 +178,6 @@ msi-browse-title = Змінення поточної папки призначе
 msi-browse-description = Перехід до папки призначення.
 msi-browse-combo-label = &Область пошуку:
 msi-browse-path-label = &Ім’я папки:
-msi-browse-up-tooltip = Перейти на рівень вгору
-msi-browse-new-folder-tooltip = Створення нової папки
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Указаний каталог призначення недійсний або розташований на непідтримуваному типі диска.
@@ -223,9 +218,6 @@ msi-resume-title = Відновлення роботи майстра інста
 msi-resume-description = Майстер інсталяції завершить інсталяцію { $app_title } на вашому комп’ютері. Натисніть «Інсталювати», щоб продовжити, або «Скасувати», щоб закрити майстер інсталяції.
 msi-resume-btn-install = &Інсталювати
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Ярлик { $app_title } на робочому столі
-msi-start-menu-shortcut-description = Ярлик { $app_title } у меню «Пуск»
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Важлива інформація
 msi-readme-description = Будь ласка, прочитайте наступну інформацію перед продовженням.

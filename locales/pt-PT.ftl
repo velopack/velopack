@@ -161,15 +161,12 @@ msi-maint-welcome-description = O Assistente de Configuração permitir-lhe-á r
 msi-maint-type-title = Alterar, reparar ou remover a instalação
 msi-maint-type-description = Selecione a operação que pretende executar.
 msi-maint-change-button = Alt&erar...
-msi-maint-change-tooltip = Alterar...
 msi-maint-change-text = Permite aos utilizadores alterar quais as funcionalidades do programa que estão instaladas e alterar funcionalidades individuais.
 msi-maint-change-disabled = Alterar está atualmente desativado.
 msi-maint-repair-button = Re&parar
-msi-maint-repair-tooltip = Reparar
 msi-maint-repair-text = Repara erros na instalação mais recente - corrige ficheiros, atalhos e entradas do registo em falta ou danificados.
 msi-maint-repair-disabled = Reparar está atualmente desativado.
 msi-maint-remove-button = &Remover
-msi-maint-remove-tooltip = Remover
 msi-maint-remove-text = Remove o { $app_title } do seu computador.
 msi-maint-remove-disabled = Remover está atualmente desativado.
 
@@ -181,8 +178,6 @@ msi-browse-title = Alterar a pasta de destino atual
 msi-browse-description = Navegar para a pasta de destino.
 msi-browse-combo-label = &Procurar em:
 msi-browse-path-label = &Nome da pasta:
-msi-browse-up-tooltip = Subir um nível
-msi-browse-new-folder-tooltip = Criar uma nova pasta
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = O diretório de destino especificado é inválido ou encontra-se num tipo de unidade não suportado.
@@ -223,9 +218,6 @@ msi-resume-title = A retomar o Assistente de Configuração do { $app_title }
 msi-resume-description = O Assistente de Configuração irá concluir a instalação do { $app_title } no seu computador. Clique em Instalar para continuar ou em Cancelar para sair do Assistente de Configuração.
 msi-resume-btn-install = &Instalar
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Atalho de Ambiente de Trabalho para o { $app_title }
-msi-start-menu-shortcut-description = Atalho do Menu Iniciar para o { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Informações importantes
 msi-readme-description = Leia as seguintes informações antes de continuar.

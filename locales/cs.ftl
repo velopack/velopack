@@ -161,15 +161,12 @@ msi-maint-welcome-description = Pomocí Průvodce instalací můžete opravit ne
 msi-maint-type-title = Změna, oprava nebo odebrání instalace
 msi-maint-type-description = Vyberte operaci, kterou chcete provést.
 msi-maint-change-button = &Změnit...
-msi-maint-change-tooltip = Změnit...
 msi-maint-change-text = Umožňuje uživatelům změnit, které součásti programu jsou nainstalovány, a změnit jednotlivé součásti.
 msi-maint-change-disabled = Změna je v současné době zakázána.
 msi-maint-repair-button = O&pravit
-msi-maint-repair-tooltip = Opravit
 msi-maint-repair-text = Opraví chyby v nejnovější instalaci opravou chybějících a poškozených souborů, zástupců a položek registru.
 msi-maint-repair-disabled = Oprava je v současné době zakázána.
 msi-maint-remove-button = &Odebrat
-msi-maint-remove-tooltip = Odebrat
 msi-maint-remove-text = Odebere z počítače produkt { $app_title }.
 msi-maint-remove-disabled = Odebrání je v současné době zakázáno.
 
@@ -181,8 +178,6 @@ msi-browse-title = Změnit aktuální cílovou složku
 msi-browse-description = Umožňuje přejít do cílové složky.
 msi-browse-combo-label = &Oblast hledání:
 msi-browse-path-label = &Název složky:
-msi-browse-up-tooltip = O úroveň výš
-msi-browse-new-folder-tooltip = Vytvořit novou složku
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Zadaný cílový adresář je neplatný nebo se nachází na nepodporovaném typu jednotky.
@@ -223,9 +218,6 @@ msi-resume-title = Pokračování Průvodce instalací produktu { $app_title }
 msi-resume-description = Průvodce instalací dokončí instalaci produktu { $app_title } do počítače. Pokračujte kliknutím na tlačítko Nainstalovat, nebo kliknutím na tlačítko Storno ukončete Průvodce instalací.
 msi-resume-btn-install = &Nainstalovat
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Zástupce { $app_title } na ploše
-msi-start-menu-shortcut-description = Zástupce { $app_title } v nabídce Start
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Důležité informace
 msi-readme-description = Před pokračováním si prosím přečtěte následující informace.

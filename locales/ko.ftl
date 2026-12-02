@@ -161,15 +161,12 @@ msi-maint-welcome-description = 설치 마법사로 { $app_title }을(를) 복�
 msi-maint-type-title = 설치 변경, 복구 또는 제거
 msi-maint-type-description = 수행할 작업을 선택하십시오.
 msi-maint-change-button = 변경(&C)...
-msi-maint-change-tooltip = 변경...
 msi-maint-change-text = 설치된 프로그램 기능 및 개별 기능을 변경할 수 있습니다.
 msi-maint-change-disabled = 변경은 현재 사용할 수 없습니다.
 msi-maint-repair-button = 복구(&R)
-msi-maint-repair-tooltip = 복구
 msi-maint-repair-text = 가장 최근 설치의 오류를 복구합니다. 손실되거나 손상된 파일, 바로 가기 및 레지스트리 항목을 수정합니다.
 msi-maint-repair-disabled = 복구는 현재 사용할 수 없습니다.
 msi-maint-remove-button = 제거(&M)
-msi-maint-remove-tooltip = 제거
 msi-maint-remove-text = 컴퓨터에서 { $app_title }을(를) 제거합니다.
 msi-maint-remove-disabled = 제거는 현재 사용할 수 없습니다.
 
@@ -181,8 +178,6 @@ msi-browse-title = 현재 대상 폴더 변경
 msi-browse-description = 대상 폴더로 이동합니다.
 msi-browse-combo-label = 찾는 위치(&L):
 msi-browse-path-label = 폴더 이름(&D):
-msi-browse-up-tooltip = 한 수준 위로
-msi-browse-new-folder-tooltip = 새 폴더 만들기
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = 지정된 대상 디렉터리가 잘못되었거나 지원되지 않는 드라이브 유형에 있습니다.
@@ -223,9 +218,6 @@ msi-resume-title = { $app_title } 설치 마법사를 계속하는 중
 msi-resume-description = 설치 마법사가 컴퓨터에서 { $app_title } 설치를 완료합니다. 계속하려면 [설치]를 클릭하고 설치 마법사를 끝내려면 [취소]를 클릭하십시오.
 msi-resume-btn-install = 설치(&I)
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = { $app_title } 바탕 화면 바로 가기
-msi-start-menu-shortcut-description = { $app_title } 시작 메뉴 바로 가기
 # MSI Installer UI - Readme Dialog
 msi-readme-title = 추가 정보
 msi-readme-description = 계속하기 전에 다음 정보를 읽어 주십시오.

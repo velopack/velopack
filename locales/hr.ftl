@@ -161,15 +161,12 @@ msi-maint-welcome-description = Čarobnjak za instalaciju omogućuje popravak il
 msi-maint-type-title = Promjena, popravak i uklanjanje instalacije
 msi-maint-type-description = Odaberite operaciju koju želite izvesti.
 msi-maint-change-button = &Promijeni...
-msi-maint-change-tooltip = Promijeni...
 msi-maint-change-text = Omogućuje korisnicima promjenu instaliranih značajki programa i promjenu pojedinačnih značajki.
 msi-maint-change-disabled = Promjena je trenutno onemogućena.
 msi-maint-repair-button = Po&pravi
-msi-maint-repair-tooltip = Popravi
 msi-maint-repair-text = Otklanja pogreške najnovije instalacije popravljanjem oštećenih datoteka, prečaca i unosa u registar te dodavanjem onih koji nedostaju.
 msi-maint-repair-disabled = Popravak je trenutno onemogućen.
 msi-maint-remove-button = &Ukloni
-msi-maint-remove-tooltip = Ukloni
 msi-maint-remove-text = Uklanja { $app_title } s računala.
 msi-maint-remove-disabled = Uklanjanje je trenutno onemogućeno.
 
@@ -181,8 +178,6 @@ msi-browse-title = Promjena trenutne odredišne mape
 msi-browse-description = Pregledavanje odredišne mape.
 msi-browse-combo-label = &Traži u:
 msi-browse-path-label = &Naziv mape:
-msi-browse-up-tooltip = Jedna razina gore
-msi-browse-new-folder-tooltip = Stvaranje nove mape
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Navedeni odredišni direktorij nije važeći ili se nalazi na nepodržanoj vrsti pogona.
@@ -223,9 +218,6 @@ msi-resume-title = Nastavljanje čarobnjaka za instalaciju programa { $app_title
 msi-resume-description = Čarobnjak za instalaciju dovršit će instalaciju programa { $app_title } na računalo. Kliknite "Instaliraj" da biste nastavili ili "Odustani" da biste izašli iz čarobnjaka za instalaciju.
 msi-resume-btn-install = &Instaliraj
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Prečac na radnoj površini za { $app_title }
-msi-start-menu-shortcut-description = Prečac u izborniku Start za { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Važne informacije
 msi-readme-description = Molimo pročitajte sljedeće informacije prije nastavka.

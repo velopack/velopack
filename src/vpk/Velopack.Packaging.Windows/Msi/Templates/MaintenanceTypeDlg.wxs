@@ -10,7 +10,11 @@
 
             <Dialog Id="MaintenanceTypeDlg" Width="370" Height="270" Title="[MsiDlgTitle]">
 
-                <Control Id="ChangeButton" Type="PushButton" X="40" Y="65" Width="80" Height="17" ToolTip="[MsiMaintChangeTooltip]" Default="yes" Text="[MsiMaintChangeButton]" 
+                <!-- Velopack: the Change/Repair/Remove buttons intentionally have no ToolTip (upstream WixUI has one).
+                     ToolTip goes into the Control table's Help column, which is plain Text, not Formatted, so a
+                     runtime-localized [Property] there is shown literally (#1164). The buttons already show localized
+                     text, so the tooltip added nothing. Do not re-add these when syncing with upstream WixUI. -->
+                <Control Id="ChangeButton" Type="PushButton" X="40" Y="65" Width="80" Height="17" Default="yes" Text="[MsiMaintChangeButton]" 
                     DisableCondition="ARPNOMODIFY OR BURNMSIREPAIR OR BURNMSIUNINSTALL">
                     <Publish Property="WixUI_InstallMode" Value="Change" />
                 </Control>
@@ -21,7 +25,7 @@
                     Hidden="yes" ShowCondition="ARPNOMODIFY OR BURNMSIREPAIR OR BURNMSIUNINSTALL" 
                     />
 
-                <Control Id="RepairButton" Type="PushButton" X="40" Y="118" Width="80" Height="17" ToolTip="[MsiMaintRepairTooltip]" Text="[MsiMaintRepairButton]"
+                <Control Id="RepairButton" Type="PushButton" X="40" Y="118" Width="80" Height="17" Text="[MsiMaintRepairButton]"
                     DisableCondition="ARPNOREPAIR OR BURNMSIMODIFY OR BURNMSIUNINSTALL">
                     <Publish Property="WixUI_InstallMode" Value="Repair" />
                 </Control>
@@ -31,7 +35,7 @@
                 <Control Id="RepairDisabledText" Type="Text" X="60" Y="138" Width="280" Height="30" NoPrefix="yes" Text="[MsiMaintRepairDisabled]" 
                     Hidden="yes" ShowCondition="ARPNOREPAIR OR BURNMSIMODIFY OR BURNMSIUNINSTALL" />
 
-                <Control Id="RemoveButton" Type="PushButton" X="40" Y="171" Width="80" Height="17" ToolTip="[MsiMaintRemoveTooltip]" Text="[MsiMaintRemoveButton]" 
+                <Control Id="RemoveButton" Type="PushButton" X="40" Y="171" Width="80" Height="17" Text="[MsiMaintRemoveButton]" 
                     DisableCondition="ARPNOREMOVE OR BURNMSIREPAIR OR BURNMSIMODIFY">
                     <Publish Property="WixUI_InstallMode" Value="Remove" />
                 </Control>

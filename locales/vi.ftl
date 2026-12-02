@@ -165,15 +165,12 @@ msi-maint-welcome-description = Trình hướng dẫn cho phép bạn sửa ch�
 msi-maint-type-title = Thay đổi, sửa chữa hoặc gỡ bản cài đặt
 msi-maint-type-description = Chọn thao tác bạn muốn thực hiện.
 msi-maint-change-button = &Thay đổi...
-msi-maint-change-tooltip = Thay đổi...
 msi-maint-change-text = Cho phép thay đổi những tính năng được cài đặt của chương trình và thay đổi từng tính năng.
 msi-maint-change-disabled = Tính năng Thay đổi hiện đang bị tắt.
 msi-maint-repair-button = &Sửa chữa
-msi-maint-repair-tooltip = Sửa chữa
 msi-maint-repair-text = Sửa lỗi trong lần cài đặt gần nhất: khôi phục các tệp, lối tắt và mục sổ đăng ký bị thiếu hoặc bị hỏng.
 msi-maint-repair-disabled = Tính năng Sửa chữa hiện đang bị tắt.
 msi-maint-remove-button = &Gỡ
-msi-maint-remove-tooltip = Gỡ
 msi-maint-remove-text = Gỡ { $app_title } khỏi máy tính của bạn.
 msi-maint-remove-disabled = Tính năng Gỡ hiện đang bị tắt.
 
@@ -185,8 +182,6 @@ msi-browse-title = Thay đổi thư mục đích hiện tại
 msi-browse-description = Duyệt đến thư mục đích.
 msi-browse-combo-label = Tìm &trong:
 msi-browse-path-label = Tên thư &mục:
-msi-browse-up-tooltip = Lên một cấp
-msi-browse-new-folder-tooltip = Tạo thư mục mới
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Thư mục đích đã chọn không hợp lệ hoặc nằm trên loại ổ đĩa không được hỗ trợ.
@@ -226,10 +221,6 @@ msi-rm-files-in-use-dont-use-rm = &Không đóng ứng dụng. (Sẽ cần khở
 msi-resume-title = Tiếp tục Trình hướng dẫn cài đặt { $app_title }
 msi-resume-description = Trình hướng dẫn sẽ hoàn tất việc cài đặt { $app_title } trên máy tính của bạn. Bấm Cài đặt để tiếp tục hoặc Hủy để thoát Trình hướng dẫn cài đặt.
 msi-resume-btn-install = &Cài đặt
-
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Lối tắt trên màn hình nền của { $app_title }
-msi-start-menu-shortcut-description = Lối tắt trong menu Start của { $app_title }
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = Một phiên bản mới hơn của { $app_title } đã được cài đặt.

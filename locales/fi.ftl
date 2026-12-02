@@ -161,15 +161,12 @@ msi-maint-welcome-description = Ohjattu asennus mahdollistaa tuotteen { $app_tit
 msi-maint-type-title = Korjaa tai poista asennus tai muuta sitä
 msi-maint-type-description = Valitse suoritettava toiminto.
 msi-maint-change-button = &Muuta
-msi-maint-change-tooltip = Muuta asennusta
 msi-maint-change-text = Antaa käyttäjien muuttaa, mitkä ohjelmaominaisuudet asennetaan, ja muuttaa yksittäisiä ominaisuuksia.
 msi-maint-change-disabled = Muuta ei ole tällä hetkellä käytettävissä.
 msi-maint-repair-button = &Korjaa
-msi-maint-repair-tooltip = Korjaa asennus
 msi-maint-repair-text = Korjaa uusimman asennuksen virheitä korjaamalla puuttuvia tai vioittuneita tiedostoja, pikakuvakkeita ja rekisterimerkintöjä.
 msi-maint-repair-disabled = Korjaa ei ole tällä hetkellä käytettävissä.
 msi-maint-remove-button = &Poista
-msi-maint-remove-tooltip = Poista asennus
 msi-maint-remove-text = Poistaa tuotteen { $app_title } tietokoneesta.
 msi-maint-remove-disabled = Poista ei ole tällä hetkellä käytettävissä.
 
@@ -181,8 +178,6 @@ msi-browse-title = Vaihda nykyistä kohdekansiota
 msi-browse-description = Selaa kohdekansioon.
 msi-browse-combo-label = &Kohde:
 msi-browse-path-label = &Kansion nimi:
-msi-browse-up-tooltip = Yksi taso ylöspäin
-msi-browse-new-folder-tooltip = Luo uusi kansio
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Määritetty kohdehakemisto on joko virheellinen tai sellaisessa asematyypissä, jota ei tueta.
@@ -223,9 +218,6 @@ msi-resume-title = Jatketaan tuotteen { $app_title } ohjattua asennusta
 msi-resume-description = Ohjattu asennus viimeistelee tuotteen { $app_title } asennuksen tietokoneeseesi. Voit jatkaa valitsemalla Asenna tai lopettaa ohjatun asennuksen valitsemalla Peruuta.
 msi-resume-btn-install = &Asenna
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Tuotteen { $app_title } työpöytäpikakuvake
-msi-start-menu-shortcut-description = Tuotteen { $app_title } Käynnistä-valikon pikakuvake
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Tärkeitä tietoja
 msi-readme-description = Lue seuraavat tiedot ennen jatkamista.

@@ -161,15 +161,12 @@ msi-maint-welcome-description = Sprievodca inštaláciou vám umožňuje opravi�
 msi-maint-type-title = Zmena, oprava alebo odstránenie inštalácie
 msi-maint-type-description = Vyberte operáciu, ktorú chcete vykonať.
 msi-maint-change-button = Z&meniť...
-msi-maint-change-tooltip = Zmeniť...
 msi-maint-change-text = Umožňuje používateľom zmeniť, ktoré súčasti programu sú nainštalované, a zmeniť jednotlivé súčasti.
 msi-maint-change-disabled = Zmena je momentálne zakázaná.
 msi-maint-repair-button = Opr&aviť
-msi-maint-repair-tooltip = Opraviť
 msi-maint-repair-text = Slúži na opravu chýb poslednej inštalácie prostredníctvom opravy chýbajúcich a poškodených súborov, odkazov a položiek databázy Registry.
 msi-maint-repair-disabled = Oprava je momentálne zakázaná.
 msi-maint-remove-button = &Odstrániť
-msi-maint-remove-tooltip = Odstrániť
 msi-maint-remove-text = Odstráni program { $app_title } z počítača.
 msi-maint-remove-disabled = Odstránenie je momentálne zakázané.
 
@@ -181,8 +178,6 @@ msi-browse-title = Zmena aktuálneho cieľového priečinka
 msi-browse-description = Vyhľadať cieľový priečinok.
 msi-browse-combo-label = &Kde hľadať:
 msi-browse-path-label = &Názov priečinka:
-msi-browse-up-tooltip = O úroveň vyššie
-msi-browse-new-folder-tooltip = Vytvoriť nový priečinok
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Zadaný cieľový adresár je neplatný alebo sa nachádza na nepodporovanom type jednotky.
@@ -223,9 +218,6 @@ msi-resume-title = Obnovuje sa Sprievodca inštaláciou programu { $app_title }
 msi-resume-description = Sprievodca inštaláciou dokončí inštaláciu programu { $app_title } v počítači. Ak chcete pokračovať, kliknite na tlačidlo Inštalovať. Ak chcete Sprievodcu inštaláciou ukončiť, kliknite na tlačidlo Zrušiť.
 msi-resume-btn-install = I&nštalovať
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Odkaz na pracovnej ploche pre { $app_title }
-msi-start-menu-shortcut-description = Odkaz v ponuke Štart pre { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Dôležité informácie
 msi-readme-description = Pred pokračovaním si prečítajte nasledujúce informácie.

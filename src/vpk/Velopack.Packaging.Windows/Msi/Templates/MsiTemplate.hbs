@@ -33,10 +33,13 @@
             </Directory>
         </StandardDirectory>
 
+        {{!-- Shortcut Description is a plain Text column, not Formatted: a [Property] there is written to the
+             shortcut literally, so it cannot be localized at runtime (#1161, #1164). It also needs the raw
+             AppTitle, not AppTitleEscaped. --}}
         {{#if DesktopShortcut}}
             <StandardDirectory Id="DesktopFolder">
                 <Component Id="ApplicationDesktopShortcut">
-                    <Shortcut Id="ApplicationDesktopShortcut" Name="{{AppTitle}}" Description="[MsiDesktopShortcutDescription]"
+                    <Shortcut Id="ApplicationDesktopShortcut" Name="{{AppTitle}}" Description="{{AppTitle}}"
                               Target="[INSTALLFOLDER]{{LaunchFileNameEscaped}}" WorkingDirectory="{{LaunchWorkingDirectoryId}}"/>
                     <RemoveFolder Id="CleanUpDesktopShortcut" Directory="INSTALLFOLDER" On="uninstall"/>
                     <RegistryValue Root="HKMU" Key="Software&#92;{{AppPublisherSanitizedEscaped}}&#92;{{AppId}}.DesktopShortcut"
@@ -55,7 +58,7 @@
                     <Shortcut
                             Id="ApplicationStartMenuShortcut"
                             Name="{{AppTitle}}"
-                            Description="[MsiStartMenuShortcutDescription]"
+                            Description="{{AppTitle}}"
                             Target="[INSTALLFOLDER]{{LaunchFileNameEscaped}}"
                             WorkingDirectory="{{LaunchWorkingDirectoryId}}"/>
                     <RemoveFolder Id="CleanUpStartMenuShortcut" Directory="AppPublisherProgramMenuDir" On="uninstall"/>
@@ -72,7 +75,7 @@
                     <Shortcut
                             Id="ApplicationStartMenuRootShortcut"
                             Name="{{AppTitle}}"
-                            Description="[MsiStartMenuShortcutDescription]"
+                            Description="{{AppTitle}}"
                             Target="[INSTALLFOLDER]{{LaunchFileNameEscaped}}"
                             WorkingDirectory="{{LaunchWorkingDirectoryId}}"/>
                     <RegistryValue Root="HKMU" Key="Software&#92;{{AppPublisherSanitizedEscaped}}&#92;{{AppId}}.StartMenuRootShortcut"
@@ -85,7 +88,7 @@
             <StandardDirectory Id="StartupFolder">
                 <Component Id="ApplicationStartupShortcut">
                     <Shortcut Id="ApplicationStartupShortcut" Name="{{AppTitle}}"
-                              Description="Startup shortcut for {{AppTitleEscaped}}"
+                              Description="Startup shortcut for {{AppTitle}}"
                               Target="[INSTALLFOLDER]{{LaunchFileNameEscaped}}"
                               WorkingDirectory="{{LaunchWorkingDirectoryId}}"/>
                     <RegistryValue Root="HKMU" Key="Software&#92;{{AppPublisherSanitizedEscaped}}&#92;{{AppId}}.StartupShortcut"

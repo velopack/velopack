@@ -161,15 +161,12 @@ msi-maint-welcome-description = L'Assistant Installation vous permettra de répa
 msi-maint-type-title = Modifier, réparer ou supprimer l'installation
 msi-maint-type-description = Sélectionnez l'opération à exécuter.
 msi-maint-change-button = &Modifier...
-msi-maint-change-tooltip = Modifier...
 msi-maint-change-text = Permet aux utilisateurs de modifier les composants de programme installés et de modifier des composants individuels.
 msi-maint-change-disabled = Modifier est actuellement désactivé.
 msi-maint-repair-button = Ré&parer
-msi-maint-repair-tooltip = Réparer
 msi-maint-repair-text = Corrige les erreurs de l'installation la plus récente en réparant les fichiers, raccourcis et entrées de Registre manquants ou endommagés.
 msi-maint-repair-disabled = Réparer est actuellement désactivé.
 msi-maint-remove-button = &Supprimer
-msi-maint-remove-tooltip = Supprimer
 msi-maint-remove-text = Supprime { $app_title } de votre ordinateur.
 msi-maint-remove-disabled = Supprimer est actuellement désactivé.
 
@@ -181,8 +178,6 @@ msi-browse-title = Modifier le dossier de destination actuel
 msi-browse-description = Sélectionnez le dossier de destination.
 msi-browse-combo-label = &Regarder dans :
 msi-browse-path-label = &Nom du dossier :
-msi-browse-up-tooltip = Remonter d'un niveau
-msi-browse-new-folder-tooltip = Créer un dossier
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Le répertoire de destination spécifié est invalide ou se trouve sur un type de lecteur non pris en charge.
@@ -223,9 +218,6 @@ msi-resume-title = Reprise de l'Assistant Installation de { $app_title }
 msi-resume-description = L'Assistant Installation va terminer l'installation de { $app_title } sur votre ordinateur. Cliquez sur Installer pour continuer, ou sur Annuler pour quitter l'Assistant Installation.
 msi-resume-btn-install = &Installer
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Raccourci Bureau pour { $app_title }
-msi-start-menu-shortcut-description = Raccourci Menu Démarrer pour { $app_title }
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Informations importantes
 msi-readme-description = Veuillez lire les informations suivantes avant de continuer.

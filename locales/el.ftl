@@ -161,15 +161,12 @@ msi-maint-welcome-description = Ο Οδηγός εγκατάστασης σάς 
 msi-maint-type-title = Αλλαγή, επιδιόρθωση ή κατάργηση εγκατάστασης
 msi-maint-type-description = Επιλέξτε τη λειτουργία που θέλετε να εκτελέσετε.
 msi-maint-change-button = &Αλλαγή...
-msi-maint-change-tooltip = Αλλαγή...
 msi-maint-change-text = Επιτρέπει στους χρήστες να αλλάξουν τις εγκατεστημένες δυνατότητες του προγράμματος και να αλλάξουν μεμονωμένες δυνατότητες.
 msi-maint-change-disabled = Η αλλαγή είναι απενεργοποιημένη αυτήν τη στιγμή.
 msi-maint-repair-button = Επι&διόρθωση
-msi-maint-repair-tooltip = Επιδιόρθωση
 msi-maint-repair-text = Επιδιορθώνει σφάλματα στην πιο πρόσφατη εγκατάσταση - διορθώνει αρχεία, συντομεύσεις και καταχωρήσεις μητρώου που λείπουν ή που έχουν καταστραφεί.
 msi-maint-repair-disabled = Η επιδιόρθωση είναι απενεργοποιημένη αυτήν τη στιγμή.
 msi-maint-remove-button = &Κατάργηση
-msi-maint-remove-tooltip = Κατάργηση
 msi-maint-remove-text = Καταργεί το { $app_title } από τον υπολογιστή σας.
 msi-maint-remove-disabled = Η κατάργηση είναι απενεργοποιημένη αυτήν τη στιγμή.
 
@@ -181,8 +178,6 @@ msi-browse-title = Αλλαγή του τρέχοντος φακέλου προ�
 msi-browse-description = Αναζήτηση του φακέλου προορισμού.
 msi-browse-combo-label = &Αναζήτηση σε:
 msi-browse-path-label = Ό&νομα φακέλου:
-msi-browse-up-tooltip = Ένα επίπεδο επάνω
-msi-browse-new-folder-tooltip = Δημιουργία νέου φακέλου
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Ο καθορισμένος κατάλογος προορισμού δεν είναι έγκυρος ή βρίσκεται σε τύπο μονάδας δίσκου που δεν υποστηρίζεται.
@@ -223,9 +218,6 @@ msi-resume-title = Συνέχιση του Οδηγού εγκατάστασης
 msi-resume-description = Ο Οδηγός εγκατάστασης θα ολοκληρώσει την εγκατάσταση του { $app_title } στον υπολογιστή σας. Κάντε κλικ στο κουμπί «Εγκατάσταση» για να συνεχίσετε ή στο κουμπί «Άκυρο» για να εξέλθετε από τον Οδηγό εγκατάστασης.
 msi-resume-btn-install = &Εγκατάσταση
 
-# MSI Installer UI - Shortcut Descriptions
-msi-desktop-shortcut-description = Συντόμευση του { $app_title } στην επιφάνεια εργασίας
-msi-start-menu-shortcut-description = Συντόμευση του { $app_title } στο μενού Έναρξη
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Πληροφορίες
 msi-readme-description = Παρακαλούμε διαβάστε τις ακόλουθες πληροφορίες πριν συνεχίσετε.
