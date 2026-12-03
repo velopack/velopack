@@ -19,6 +19,7 @@
     <File Path="test/Directory.Build.props" />
     <Project Path="test/LegacyTestApp/LegacyTestApp.csproj" />
     <Project Path="test/TestApp/TestApp.csproj" />
+    <Project Path="test/Velopack.Build.Tests/Velopack.Build.Tests.csproj" />
     <Project Path="test/Velopack.CommandLine.Tests/Velopack.CommandLine.Tests.csproj" />
     <Project Path="test/Velopack.CrossCompile.Tests/Velopack.CrossCompile.Tests.csproj" />
     <Project Path="test/Velopack.Deployment.Tests/Velopack.Deployment.Tests.csproj" />

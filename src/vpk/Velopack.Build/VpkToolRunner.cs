@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -31,19 +31,17 @@ public class VpkToolRunner(string vpkVersion, string? vpkNugetSource, TaskLoggin
         Dictionary<string, string>? environmentVariables,
         CancellationToken cancellationToken)
     {
-        var startInfo = CreateStartInfo(arguments);
+        ProcessStartInfo startInfo = CreateStartInfo(arguments);
         using var process = new Process {
             StartInfo = startInfo
         };
 
-        if (environmentVariables != null) {
-            foreach (var kvp in environmentVariables) {
-                process.StartInfo.EnvironmentVariables[kvp.Key] = kvp.Value;
-            }
+        foreach (var kvp in environmentVariables ?? []) {
+            process.StartInfo.EnvironmentVariables[kvp.Key] = kvp.Value;
         }
 
-        var output = new StringBuilder();
-        var error = new StringBuilder();
+        StringBuilder output = new();
+        StringBuilder error = new();
 
         process.OutputDataReceived += (sender, e) => {
             if (e.Data != null) {
@@ -99,7 +97,9 @@ public class VpkToolRunner(string vpkVersion, string? vpkNugetSource, TaskLoggin
 
         var configFile = NugetConfigFile;
         if (string.IsNullOrWhiteSpace(configFile)) {
-            for (var directory = new DirectoryInfo(ProjectDirectory); directory != null; directory = directory.Parent) {
+            for (var directory = new DirectoryInfo(ProjectDirectory); 
+                directory != null; 
+                directory = directory.Parent) {
                 var config = directory.EnumerateFiles()
                     .FirstOrDefault(file => file.Name.Equals("nuget.config", StringComparison.OrdinalIgnoreCase));
                 if (config != null) {

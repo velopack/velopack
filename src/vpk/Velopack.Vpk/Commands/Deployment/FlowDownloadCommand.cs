@@ -11,15 +11,15 @@ public class FlowDownloadCommand : OutputCommand
     public FlowDownloadCommand()
         : base("flow", "Download latest release from Velopack Flow.")
     {
-        AddOption<string>(v => VelopackBaseUrl = v, "--baseUrl")
+        AddOption<string>(v => VelopackBaseUrl = v, ["--baseUrl"])
             .SetDescription("The base Uri for the Velopack API service.")
             .SetArgumentHelpName("URI");
 
-        AddOption<string>(v => PackageId = v, "--packageId", "-p")
+        AddOption<string>(v => PackageId = v, ["--packageId", "-p"])
             .SetDescription("The package ID of the application to download.")
             .SetArgumentHelpName("ID");
 
-        AddOption<double>((v) => Timeout = v, "--timeout")
+        AddOption<double>((v) => Timeout = v, ["--timeout"])
             .SetDescription("Network timeout in minutes.")
             .SetArgumentHelpName("MINUTES")
             .SetDefault(30);
