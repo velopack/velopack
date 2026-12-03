@@ -16,6 +16,26 @@ use windows::{
     Win32::System::SystemInformation::{VerSetConditionMask, VerifyVersionInfoW, OSVERSIONINFOEXW, VER_FLAGS},
 };
 
+/// Turns off the "app starting" busy cursor Windows shows after launching a GUI-subsystem process, which otherwise stays
+/// for about five seconds because Update.exe usually shows no window (#1117). Windows ends it at the process's first
+/// GetMessage call (PeekMessage is not enough), so post a message to this thread and read it back.
+pub fn end_launch_feedback_cursor() {
+    use windows::Win32::{
+        Foundation::{LPARAM, WPARAM},
+        System::Threading::GetCurrentThreadId,
+        UI::WindowsAndMessaging::{GetMessageW, PeekMessageW, PostThreadMessageW, MSG, PM_NOREMOVE, WM_NULL},
+    };
+    unsafe {
+        let mut msg = MSG::default();
+        // the first PeekMessage creates this thread's message queue, which PostThreadMessage needs
+        let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
+        // only GetMessage if the post went through, otherwise it would block forever
+        if PostThreadMessageW(GetCurrentThreadId(), WM_NULL, WPARAM(0), LPARAM(0)).is_ok() {
+            let _ = GetMessageW(&mut msg, None, 0, 0);
+        }
+    }
+}
+
 pub fn run_hook(locator: &VelopackLocator, hook_name: &str, timeout_secs: u64) -> bool {
     let sw = std::time::Instant::now();
     let root_dir = locator.get_root_dir();
