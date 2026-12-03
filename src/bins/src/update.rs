@@ -189,7 +189,7 @@ fn main_inner() -> Result<()> {
     init_logging("update", Some(&desired_log_file), true, verbose, None);
 
     // change working directory to the parent directory of the exe
-    let mut containing_dir = env::current_exe()?;
+    let mut containing_dir = velopack::misc::simplify_verbatim_path(env::current_exe()?);
     containing_dir.pop();
     env::set_current_dir(containing_dir)?;
 

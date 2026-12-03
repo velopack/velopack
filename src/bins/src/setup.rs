@@ -154,7 +154,7 @@ fn main_inner() -> Result<()> {
     }
 
     // change working directory to the containing directory of the exe
-    let mut containing_dir = env::current_exe()?;
+    let mut containing_dir = velopack::misc::simplify_verbatim_path(env::current_exe()?);
     containing_dir.pop();
     env::set_current_dir(containing_dir)?;
 
