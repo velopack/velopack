@@ -118,9 +118,21 @@ fn parse_cleanup_data(custom_data: &str) -> CleanupData {
     }
 }
 
-fn remove_dir_logged(fn_name: &str, dir: &Path) {
-    if let Err(e) = remove_dir_all::remove_dir_all(dir) {
-        show_debug_message(fn_name, format!("Failed to remove directory: {:?} {}", dir, e));
+/// `best_effort` keeps going past entries that cannot be deleted. Only pass it from an action impersonating the user:
+/// its fallback walk goes by path, so as SYSTEM over a directory the user can write to it could be raced into
+/// following a junction. Otherwise this is `std::fs::remove_dir_all`, which never follows links but stops at the
+/// first failure.
+fn remove_dir_logged(fn_name: &str, dir: &Path, best_effort: bool) {
+    let result = if best_effort {
+        velopack_bins::shared::remove_dir_all(dir)
+    } else {
+        std::fs::remove_dir_all(dir)
+    };
+    match result {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            show_debug_message(fn_name, format!("Failed to remove directory: {:?} {}", dir, e));
+        }
+        _ => {}
     }
 }
 
@@ -184,7 +196,7 @@ pub extern "system" fn CleanupDeferred(h_install: MSIHANDLE) -> c_uint {
         let install_dir = Path::new(&data.install_dir);
         if data.is_upgrading {
             show_debug_message("CleanupDeferred", "Major upgrade in progress, purging 'current' and packages".to_string());
-            remove_dir_logged("CleanupDeferred", &install_dir.join("current"));
+            remove_dir_logged("CleanupDeferred", &install_dir.join("current"), false);
             remove_packages_in_dir("CleanupDeferred", &install_dir.join("packages"));
             if !data.app_id.is_empty() && !data.local_app_data.is_empty() {
                 // packages fallback used when the install dir is not writable (per-machine installs)
@@ -199,7 +211,7 @@ pub extern "system" fn CleanupDeferred(h_install: MSIHANDLE) -> c_uint {
             show_debug_message("CleanupDeferred", format!("Failed to stop running processes: {}", e));
         }
 
-        remove_dir_logged("CleanupDeferred", install_dir);
+        remove_dir_logged("CleanupDeferred", install_dir, false);
 
         if !data.app_id.is_empty() && data.per_machine {
             // remove any ARP entry left behind (e.g. values written by Update.exe). Per-machine only:
@@ -233,12 +245,13 @@ pub extern "system" fn UserCleanupDeferred(h_install: MSIHANDLE) -> c_uint {
 
         if !data.app_id.is_empty() {
             if !data.local_app_data.is_empty() {
-                remove_dir_logged("UserCleanupDeferred", &PathBuf::from(&data.local_app_data).join(&data.app_id));
+                remove_dir_logged("UserCleanupDeferred", &PathBuf::from(&data.local_app_data).join(&data.app_id), true);
             }
             if !data.temp_dir.is_empty() {
                 remove_dir_logged(
                     "UserCleanupDeferred",
                     &PathBuf::from(&data.temp_dir).join(format!("velopack_{}", data.app_id)),
+                    true,
                 );
             }
             if !data.per_machine {

@@ -173,6 +173,6 @@ fn try_legacy_migration(root_dir: &PathBuf, manifest: &Manifest) -> Result<Velop
 
     info!("Removing old app-* folders...");
     shared::delete_app_prefixed_folders(root_dir);
-    let _ = remove_dir_all::remove_dir_all(root_dir.join("staging"));
+    let _ = shared::remove_dir_all(root_dir.join("staging"));
     Ok(new_locator)
 }

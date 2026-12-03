@@ -217,6 +217,11 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
 - **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits.
+- **Deleting directories in Rust bins**: use `shared::remove_dir_all` / `remove_dir_contents` /
+  `remove_dir_contents_except_self` (`src/bins/src/shared/remove_dir.rs`): std first, then a best-effort walkdir pass
+  that removes everything except what is locked. Do not bring back the `remove_dir_all` crate (it opens every file with
+  read access, which makes antivirus scan it: #1129). The fallback walks by path, so code running as SYSTEM over a
+  user-writable dir (wix-dll `CleanupDeferred`) uses plain `std::fs::remove_dir_all` instead.
 
 ## Deployment Tests (test/Velopack.Deployment.Tests)
 

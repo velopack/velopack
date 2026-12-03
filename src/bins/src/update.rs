@@ -251,7 +251,7 @@ fn patch(_context: LocationContext, matches: &ArgMatches) -> Result<()> {
     };
 
     let result = commands::delta(old_file.unwrap(), deltas, &temp_dir, output_file.unwrap());
-    let _ = remove_dir_all::remove_dir_all(temp_dir);
+    let _ = shared::remove_dir_all(temp_dir);
 
     if let Err(e) = result {
         bail!("Delta error: {}", e);

@@ -119,7 +119,8 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
     }
 
     info!("Preparing and cleaning installation directory...");
-    remove_dir_all::ensure_empty_dir(&root_path)?;
+    fs::create_dir_all(&root_path)?;
+    shared::remove_dir_contents(&root_path)?;
 
     info!("Acquiring lock...");
     let paths = create_config_from_root_dir(&root_path);
@@ -151,14 +152,14 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
         info!("Installation completed successfully!");
         if let Some(renamed) = root_path_renamed {
             info!("Removing rollback directory...");
-            let _ = shared::retry_io(|| remove_dir_all::remove_dir_all(&renamed));
+            let _ = shared::retry_io(|| shared::remove_dir_all(&renamed));
         }
     } else {
         error!("Installation failed!");
         if let Some(renamed) = root_path_renamed {
             info!("Rolling back installation...");
             let _ = shared::force_stop_package(&root_path);
-            let _ = shared::retry_io(|| remove_dir_all::remove_dir_all(&root_path));
+            let _ = shared::retry_io(|| shared::remove_dir_all(&root_path));
             let _ = shared::retry_io(|| fs::rename(&renamed, &root_path));
         }
         install_result?;

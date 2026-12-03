@@ -182,7 +182,7 @@ pub fn delete_app_prefixed_folders<P: AsRef<Path>>(parent_path: P) {
     match get_app_prefixed_folders(parent_path) {
         Ok(folders) => {
             for folder in folders {
-                if let Err(e) = super::retry_io(|| remove_dir_all::remove_dir_all(&folder)) {
+                if let Err(e) = super::retry_io(|| super::remove_dir_all(&folder)) {
                     warn!("Failed to delete app-prefixed folder: {} ({})", folder.display(), e);
                 } else {
                     info!("Deleted app-prefixed folder: {}", folder.display());
