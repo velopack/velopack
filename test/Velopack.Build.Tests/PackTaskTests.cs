@@ -1,4 +1,4 @@
-namespace Velopack.Build.Tests;
+﻿namespace Velopack.Build.Tests;
 
 public class PackTaskTests
 {
@@ -139,7 +139,7 @@ public class PackTaskTests
         }
     }
 
-    private sealed class TestPackTask : Build.PackTask
+    private sealed class TestPackTask : PackTask
     {
         public Dictionary<string, object?> GetJsonOptions() => BuildJsonOptions();
     }

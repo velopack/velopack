@@ -1,4 +1,4 @@
-namespace Velopack.Vpk.Commands.Flow;
+﻿namespace Velopack.Vpk.Commands.Flow;
 
 #nullable enable
 public class PublishCommand : VelopackServiceCommand
@@ -32,7 +32,7 @@ public class PublishCommand : VelopackServiceCommand
             .SetArgumentHelpName("PERCENT")
             .SetDefault(100);
 
-        AddOption<bool>(v => SkipDuplicate = v, "--skip-duplicate")
+        AddOption<bool>(v => SkipDuplicate = v, ["--skip-duplicate"])
             .SetDescription("Skip publishing if the version already exists in Velopack Flow.");
     }
 }

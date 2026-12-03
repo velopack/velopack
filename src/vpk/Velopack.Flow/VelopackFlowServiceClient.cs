@@ -52,7 +52,7 @@ public class VelopackFlowServiceClient(
 
             if (rv is null) {
                 if (!loginOptions.AllowInteractiveLogin && !loginOptions.AllowDeviceCodeFlow) {
-                    Logger.LogError("Failed to login to Velopack, no credentials found or they have expired. Please run 'vpk login' to authenticate.");
+                    Logger.LogError("Failed to login to Velopack, no credentials found or they have expired. Please run 'vpk login' to authenticate or specify an API key.");
                 } else {
                     Logger.LogError("Failed to login to Velopack");
                 }
@@ -317,13 +317,13 @@ public class VelopackFlowServiceClient(
         var authConfig = await client.GetV1AuthConfigAsync(cancellationToken);
 
         if (authConfig is null)
-            throw new Exception("Failed to get auth configuration.");
+            throw new   ("Failed to get auth configuration.");
         if (authConfig.B2CAuthority is null)
-            throw new Exception("B2C Authority not provided.");
+            throw new InvalidOperationException("B2C Authority not provided.");
         if (authConfig.RedirectUri is null)
-            throw new Exception("Redirect URI not provided.");
+            throw new InvalidOperationException("Redirect URI not provided.");
         if (authConfig.ClientId is null)
-            throw new Exception("Client ID not provided.");
+            throw new InvalidOperationException("Client ID not provided.");
 
         return AuthConfiguration = authConfig;
     }
@@ -364,7 +364,7 @@ public class VelopackFlowServiceClient(
     {
         var client = GetHttpClient(progress);
         var api = new FlowApi(client);
-        if (!String.IsNullOrWhiteSpace(Options.VelopackBaseUrl)) {
+        if (!string.IsNullOrWhiteSpace(Options.VelopackBaseUrl)) {
             api.BaseUrl = Options.VelopackBaseUrl;
         }
 

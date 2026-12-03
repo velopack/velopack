@@ -1,4 +1,4 @@
-namespace Velopack.Build.Tests;
+﻿namespace Velopack.Build.Tests;
 
 public class PublishTaskTests
 {
@@ -54,7 +54,7 @@ public class PublishTaskTests
         Assert.Contains("Timeout must be a number", exception.Message);
     }
 
-    private sealed class TestPublishTask : Build.PublishTask
+    private sealed class TestPublishTask : PublishTask
     {
         public Dictionary<string, object?> GetJsonOptions() => BuildJsonOptions();
     }
