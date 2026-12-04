@@ -331,7 +331,13 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("root");
         make_tree(&root);
-        for path in [root.join("a").join("a").join("a.txt"), root.join("z.txt"), root.join("m").join("m")] {
+        let mut readonly = vec![root.join("a").join("a").join("a.txt"), root.join("z.txt")];
+        // On Windows read-only is just an attribute, also on directories. On unix a read-only directory really does
+        // forbid deleting what is in it.
+        if cfg!(windows) {
+            readonly.push(root.join("m").join("m"));
+        }
+        for path in readonly {
             let mut permissions = fs::metadata(&path).unwrap().permissions();
             permissions.set_readonly(true);
             fs::set_permissions(&path, permissions).unwrap();

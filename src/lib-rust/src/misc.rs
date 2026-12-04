@@ -177,7 +177,7 @@ fn is_plain_win32_name(name: &str) -> bool {
     if name.is_empty() || name == "." || name == ".." || name.ends_with('.') || name.ends_with(' ') {
         return false;
     }
-    if name.chars().any(|c| is_invalid_filename_char(c)) {
+    if name.chars().any(is_invalid_filename_char) {
         return false;
     }
     // Device names are reserved with any extension too (CON.txt), and COM1-9 / LPT1-9.
