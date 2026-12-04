@@ -57,7 +57,6 @@ simplelog = "0.12"
 clap = "4.6"
 wait-timeout = "0.2"
 strum = { version = "0.28", features = ["derive"] }
-remove_dir_all = "1.0"
 sha1 = "0.11"
 sha2 = "0.11"
 sha1_smol = "1.0"

@@ -189,7 +189,7 @@ fn main_inner() -> Result<()> {
     init_logging("update", Some(&desired_log_file), true, verbose, None);
 
     // change working directory to the parent directory of the exe
-    let mut containing_dir = env::current_exe()?;
+    let mut containing_dir = velopack::misc::simplify_verbatim_path(env::current_exe()?);
     containing_dir.pop();
     env::set_current_dir(containing_dir)?;
 
@@ -251,7 +251,7 @@ fn patch(_context: LocationContext, matches: &ArgMatches) -> Result<()> {
     };
 
     let result = commands::delta(old_file.unwrap(), deltas, &temp_dir, output_file.unwrap());
-    let _ = remove_dir_all::remove_dir_all(temp_dir);
+    let _ = shared::remove_dir_all(temp_dir);
 
     if let Err(e) = result {
         bail!("Delta error: {}", e);

@@ -113,6 +113,79 @@ pub fn is_sub_path<P1: AsRef<Path>, P2: AsRef<Path>>(path: P1, parent: P2) -> bo
     path.starts_with(&parent)
 }
 
+/// Turns a verbatim path into its ordinary form, `\\?\C:\dir` into `C:\dir` and `\\?\UNC\server\share\dir` into
+/// `\\server\share\dir`, so it compares equal to the paths Windows reports elsewhere (e.g. process image paths) and
+/// works with tools that do not understand verbatim paths. Only when the ordinary form means the same thing: shorter
+/// than MAX_PATH, and no component Win32 would reinterpret (`.`, `..`, trailing dots or spaces, device names like
+/// `CON`). Any other path, and any path on other platforms, is returned unchanged.
+pub fn simplify_verbatim_path<P: AsRef<Path>>(path: P) -> std::path::PathBuf {
+    let path = path.as_ref();
+    #[cfg(windows)]
+    if let Some(simple) = try_simplify_verbatim_path(path) {
+        return simple;
+    }
+    path.to_path_buf()
+}
+
+#[cfg(windows)]
+fn try_simplify_verbatim_path(path: &Path) -> Option<std::path::PathBuf> {
+    use std::path::{Component, Prefix};
+    const MAX_PATH: usize = 260;
+
+    let mut components = path.components();
+    let Some(Component::Prefix(prefix)) = components.next() else {
+        return None;
+    };
+    let root = match prefix.kind() {
+        Prefix::VerbatimDisk(drive) => format!("{}:", drive as char),
+        Prefix::VerbatimUNC(server, share) => {
+            let (server, share) = (server.to_str()?, share.to_str()?);
+            if !is_plain_win32_name(server) || !is_plain_win32_name(share) {
+                return None;
+            }
+            format!(r"\\{}\{}", server, share)
+        }
+        _ => return None,
+    };
+    if components.next() != Some(Component::RootDir) {
+        return None;
+    }
+    let mut simple = root + "\\";
+    let mut first = true;
+    for component in components {
+        let Component::Normal(name) = component else { return None };
+        let name = name.to_str()?;
+        if !is_plain_win32_name(name) {
+            return None;
+        }
+        if !first {
+            simple.push('\\');
+        }
+        simple.push_str(name);
+        first = false;
+    }
+    if simple.encode_utf16().count() >= MAX_PATH {
+        return None;
+    }
+    Some(simple.into())
+}
+
+/// A path component that Win32 path parsing would keep exactly as it is.
+#[cfg(windows)]
+fn is_plain_win32_name(name: &str) -> bool {
+    const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+    if name.is_empty() || name == "." || name == ".." || name.ends_with('.') || name.ends_with(' ') {
+        return false;
+    }
+    if name.chars().any(is_invalid_filename_char) {
+        return false;
+    }
+    // Device names are reserved with any extension too (CON.txt), and COM1-9 / LPT1-9.
+    let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ').to_ascii_uppercase();
+    let is_numbered_device = stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit();
+    !RESERVED.contains(&stem.as_str()) && !is_numbered_device
+}
+
 /// Reduces an asset's FileName from a release feed to a name that is safe to store directly in the packages
 /// directory. Only the last path segment is kept, so `1.2.0/App-1.2.0-full.nupkg`,
 /// `https://cdn.example.com/App-1.2.0-full.nupkg` and `../../App-1.2.0-full.nupkg` all become
@@ -212,6 +285,50 @@ mod tests {
         assert_eq!(get_safe_filename("releases\\1.20.0/App-1.20.0-full.nupkg"), "App-1.20.0-full.nupkg");
         assert_eq!(get_safe_filename("App:1.0?.nupkg"), "App_1.0_.nupkg");
         assert_eq!(get_safe_filename("<>|\"*\t"), "______");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_simplify_verbatim_path() {
+        let simplify = |p: &str| simplify_verbatim_path(p).to_string_lossy().into_owned();
+        assert_eq!(simplify(r"\\?\C:\Users\me\AppData\Local\MyApp"), r"C:\Users\me\AppData\Local\MyApp");
+        assert_eq!(simplify(r"\\?\c:\MyApp\Update.exe"), r"C:\MyApp\Update.exe"); // std reports the drive uppercase
+        assert_eq!(simplify(r"\\?\C:\"), r"C:\");
+        assert_eq!(simplify(r"\\?\UNC\server\share\MyApp"), r"\\server\share\MyApp");
+        assert_eq!(simplify(r"\\?\C:\日本語\émoji 🚀"), r"C:\日本語\émoji 🚀");
+        // already ordinary paths, and relative paths, are left alone
+        assert_eq!(simplify(r"C:\MyApp"), r"C:\MyApp");
+        assert_eq!(simplify(r"\\server\share\MyApp"), r"\\server\share\MyApp");
+        assert_eq!(simplify(r"MyApp\current"), r"MyApp\current");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_simplify_verbatim_path_keeps_paths_win32_would_reinterpret() {
+        let unchanged = |p: &str| assert_eq!(simplify_verbatim_path(p).to_string_lossy(), p);
+        unchanged(r"\\?\C:\MyApp\trailing.");
+        unchanged(r"\\?\C:\MyApp\trailing ");
+        unchanged(r"\\?\C:\MyApp\..\Other");
+        unchanged(r"\\?\C:\MyApp\.\current");
+        unchanged(r"\\?\C:\MyApp\CON");
+        unchanged(r"\\?\C:\MyApp\nul.txt");
+        unchanged(r"\\?\C:\MyApp\com1");
+        unchanged(r"\\?\C:\MyApp\LPT9.log");
+        unchanged(r"\\?\C:\MyApp\a/b");
+        unchanged(r"\\?\Volume{12345678-1234-1234-1234-123456789abc}\MyApp");
+        unchanged(r"\\?\GLOBALROOT\Device\HarddiskVolume1\MyApp");
+        unchanged(r"\\?\C:");
+        let long = format!(r"\\?\C:\{}", "a".repeat(260));
+        unchanged(&long);
+        // these look like device names but are not
+        assert_eq!(simplify_verbatim_path(r"\\?\C:\CONSOLE\COM10").to_string_lossy(), r"C:\CONSOLE\COM10");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn test_simplify_verbatim_path_is_a_no_op() {
+        assert_eq!(simplify_verbatim_path(r"\\?\C:\MyApp"), Path::new(r"\\?\C:\MyApp"));
+        assert_eq!(simplify_verbatim_path("/opt/MyApp"), Path::new("/opt/MyApp"));
     }
 
     #[cfg(not(windows))]

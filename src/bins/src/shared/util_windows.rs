@@ -182,7 +182,7 @@ pub fn delete_app_prefixed_folders<P: AsRef<Path>>(parent_path: P) {
     match get_app_prefixed_folders(parent_path) {
         Ok(folders) => {
             for folder in folders {
-                if let Err(e) = super::retry_io(|| remove_dir_all::remove_dir_all(&folder)) {
+                if let Err(e) = super::retry_io(|| super::remove_dir_all(&folder)) {
                     warn!("Failed to delete app-prefixed folder: {} ({})", folder.display(), e);
                 } else {
                     info!("Deleted app-prefixed folder: {}", folder.display());
@@ -215,4 +215,33 @@ fn test_get_running_processes_finds_cargo() {
         }
     }
     assert!(found);
+}
+
+/// #1196: launched by its `\\?\` path, Update.exe saw a verbatim root and matched none of the processes running there.
+#[test]
+fn test_force_stop_package_with_verbatim_root() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("MyApp");
+    let exe = root.join("current").join("MyApp.exe");
+    fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    fs::copy(r"C:\Windows\System32\ping.exe", &exe).unwrap();
+    let mut child = std::process::Command::new(&exe)
+        .args(["-n", "30", "127.0.0.1"])
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+
+    // canonicalize returns the verbatim spelling on Windows, the same one as in #1196
+    let verbatim_root = fs::canonicalize(&root).unwrap();
+    assert!(verbatim_root.to_string_lossy().starts_with(r"\\?\"), "{:?}", verbatim_root);
+    force_stop_package(&verbatim_root).unwrap();
+
+    let exited = (0..50).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        child.try_wait().unwrap().is_some()
+    });
+    if !exited {
+        let _ = child.kill();
+    }
+    assert!(exited, "the process running from {:?} was not stopped", verbatim_root);
 }

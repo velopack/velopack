@@ -27,13 +27,17 @@ pub fn uninstall(locator: &VelopackLocator, delete_self: bool) -> Result<()> {
     windows::remove_all_shortcuts_for_root_dir(&root_path);
 
     info!("Removing directory '{:?}'", root_path);
-    let _ = remove_dir_all::remove_dir_contents(&root_path);
+    // Update.exe is usually running from here and cannot be deleted yet: skip it rather than log a failure. The
+    // self-delete scheduled below removes it along with the directory.
+    if let Err(e) = shared::remove_dir_contents_except_self(&root_path) {
+        warn!("Unable to remove everything in '{:?}' ({}).", root_path, e);
+    }
 
     let temp_dir = std::env::temp_dir();
     let temp_dir = temp_dir.join(format!("velopack_{}", locator.get_manifest_id()));
 
     info!("Removing directory '{:?}'", temp_dir);
-    let _ = remove_dir_all::remove_dir_all(&temp_dir);
+    let _ = shared::remove_dir_all(&temp_dir);
 
     if let Err(e) = windows::registry::remove_uninstall_entry(locator) {
         error!("Unable to remove uninstall registry entry ({}).", e);
