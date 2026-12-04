@@ -10,7 +10,7 @@ use windows::core::{Interface, GUID};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, StructuredStorage::InitPropVariantFromStringVector,
-    StructuredStorage::PROPVARIANT, CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, STGM_READWRITE,
+    StructuredStorage::PROPVARIANT, CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, STGM, STGM_READ, STGM_READWRITE,
 };
 use windows::Win32::UI::Shell::{
     IShellItem, IShellLinkW, IStartMenuPinnedList, PropertiesSystem::IPropertyStore, SHCreateItemFromParsingName, ShellLink, StartMenuPin,
@@ -325,31 +325,42 @@ unsafe fn unsafe_get_shortcuts_for_root_dir<P: AsRef<Path>>(root_dir: P) -> Vec<
     for (flag, folder_root, search_pattern) in search_paths {
         let search_glob = folder_root.to_string_lossy().to_string() + search_pattern;
         info!("Searching for shortcuts in: {:?} ({})", flag, search_glob);
+        let sw = std::time::Instant::now();
+        let mut checked = 0;
         if let Ok(glob_paths) = glob(&search_glob) {
             for path in glob_paths.filter_map(Result::ok) {
                 trace!("Checking shortcut: '{:?}'", path);
-                match Lnk::open_write(&path) {
-                    Ok(properties) => {
-                        if let Ok(target) = properties.get_target_path() {
-                            if super::is_sub_path(&target, root_dir).unwrap_or(false) {
-                                info!("Selected shortcut for update '{:?}' because target '{:?}' matched.", path, target);
-                                paths.push((flag, properties));
-                            }
-                        } else if let Ok(work_dir) = properties.get_working_directory() {
-                            if super::is_sub_path(&work_dir, root_dir).unwrap_or(false) {
-                                info!("Selected shortcut for update '{:?}' because work_dir '{:?}' matched.", path, work_dir);
-                                paths.push((flag, properties));
-                            }
-                        } else {
-                            warn!("Could not resolve target or work_dir for shortcut '{:?}'.", path);
-                        }
-                    }
+                checked += 1;
+                // Only read every shortcut, and reopen the few that match for writing. Opening every shortcut for writing
+                // is slow in folders synced by OneDrive, such as a redirected Desktop (#1165).
+                let properties = match Lnk::open_read(&path) {
+                    Ok(p) => p,
                     Err(e) => {
                         warn!("Failed to load shortcut: {}", e);
+                        continue;
                     }
+                };
+                if let Ok(target) = properties.get_target_path() {
+                    if !super::is_sub_path(&target, root_dir).unwrap_or(false) {
+                        continue;
+                    }
+                    info!("Selected shortcut for update '{:?}' because target '{:?}' matched.", path, target);
+                } else if let Ok(work_dir) = properties.get_working_directory() {
+                    if !super::is_sub_path(&work_dir, root_dir).unwrap_or(false) {
+                        continue;
+                    }
+                    info!("Selected shortcut for update '{:?}' because work_dir '{:?}' matched.", path, work_dir);
+                } else {
+                    warn!("Could not resolve target or work_dir for shortcut '{:?}'.", path);
+                    continue;
+                }
+                match Lnk::open_write(&path) {
+                    Ok(writable) => paths.push((flag, writable)),
+                    Err(e) => warn!("Failed to open shortcut for writing: {}", e),
                 }
             }
         }
+        info!("Checked {} shortcuts in {:?} in {}ms.", checked, flag, sw.elapsed().as_millis());
     }
     paths
 }
@@ -543,14 +554,22 @@ impl Lnk {
         Ok(self.pf.Save(output.as_pcwstr(), true)?)
     }
 
+    pub unsafe fn open_read<P: AsRef<Path>>(link_path: P) -> Result<Lnk> {
+        Lnk::open(link_path, STGM_READ)
+    }
+
     pub unsafe fn open_write<P: AsRef<Path>>(link_path: P) -> Result<Lnk> {
+        Lnk::open(link_path, STGM_READWRITE)
+    }
+
+    unsafe fn open<P: AsRef<Path>>(link_path: P, mode: STGM) -> Result<Lnk> {
         let link_path = link_path.as_ref();
         let link: IShellLinkW = create_instance(&ShellLink)?;
         let persist: IPersistFile = link.cast()?;
-        debug!("Loading link: {:?}", link_path);
+        debug!("Loading link: {:?} ({:?})", link_path, mode);
 
         let link_pcwstr = string_to_wide(link_path);
-        persist.Load(link_pcwstr.as_pcwstr(), STGM_READWRITE)?;
+        persist.Load(link_pcwstr.as_pcwstr(), mode)?;
 
         // we don't really want to "resolve" the shortcut in the middle of an update operation
         // this can cause Windows to move the target path of a shortcut to one of our temp dirs etc

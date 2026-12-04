@@ -44,28 +44,33 @@ unsafe fn get_processes_running_in_directory<P: AsRef<Path>>(dir: P) -> Result<V
     let total_pids = pids.len();
 
     for pid in pids {
-        let process = process::open_process(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, false, pid);
-        if process.is_err() {
+        // Read the image path with a query-only handle and ask for PROCESS_TERMINATE only on a match: EDR products
+        // can inspect every OpenProcess that asks for PROCESS_TERMINATE, which made this scan take a minute (#1145).
+        let Ok(query) = process::open_process(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
             continue;
-        }
-
-        let process = process.unwrap();
-        if process.handle().is_invalid() {
+        };
+        if query.handle().is_invalid() {
             continue;
         }
 
         let mut full_path_len = full_path_vec.len() as u32;
-        if QueryFullProcessImageNameW(process.handle(), PROCESS_NAME_WIN32, full_path_ptr, &mut full_path_len).is_err() {
+        if QueryFullProcessImageNameW(query.handle(), PROCESS_NAME_WIN32, full_path_ptr, &mut full_path_len).is_err() {
             continue;
         }
 
         let slice = &full_path_vec[..full_path_len as usize];
         let full_path = wide_to_os_string(slice);
         let full_path = PathBuf::from(full_path);
-        if let Ok(is_subpath) = crate::windows::is_sub_path(&full_path, dir) {
-            if is_subpath {
-                oup.push((pid, full_path, process));
-            }
+        if !crate::windows::is_sub_path(&full_path, dir).unwrap_or(false) {
+            continue;
+        }
+
+        // The query handle is still open, so the pid cannot have been reused by another process.
+        let Ok(terminable) = process::open_process(PROCESS_TERMINATE, false, pid) else {
+            continue;
+        };
+        if !terminable.handle().is_invalid() {
+            oup.push((pid, full_path, terminable));
         }
     }
 

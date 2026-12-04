@@ -16,7 +16,7 @@ use windows::{
         System::Threading::{
             CreateProcessW, GetCurrentProcess, GetExitCodeProcess, GetProcessId, GetProcessTimes, OpenProcess, OpenProcessToken, TerminateProcess,
             WaitForSingleObject, CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, INFINITE, PROCESS_ACCESS_RIGHTS, PROCESS_BASIC_INFORMATION,
-            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, STARTUPINFOW, STARTUPINFOW_FLAGS,
+            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, STARTF_FORCEOFFFEEDBACK, STARTUPINFOW, STARTUPINFOW_FLAGS,
         },
         UI::{
             Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW},
@@ -376,7 +376,12 @@ pub fn run_process<P1: AsRef<Path>, P2: AsRef<Path>>(
         dwXCountChars: 0,
         dwYCountChars: 0,
         dwFillAttribute: 0,
-        dwFlags: STARTUPINFOW_FLAGS(0),
+        // a process started without a window (Update.exe, the app's hooks) gets no "app starting" busy cursor (#1117)
+        dwFlags: if show_window {
+            STARTUPINFOW_FLAGS(0)
+        } else {
+            STARTF_FORCEOFFFEEDBACK
+        },
         wShowWindow: 0,
         cbReserved2: 0,
         lpReserved2: std::ptr::null_mut(),
@@ -493,7 +498,8 @@ pub fn wait_for_process_to_exit<T: AsRef<HANDLE>>(process: T, dur: Option<Durati
 
 pub fn wait_for_pid_to_exit(pid: u32, dur: Option<Duration>) -> IoResult<WaitResult> {
     info!("Waiting for process pid-{} to exit.", pid);
-    let handle = open_process(PROCESS_SYNCHRONIZE, false, pid)?;
+    // wait_for_process_to_exit reads the exit code after the wait, which needs a query right as well (#1188).
+    let handle = open_process(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid)?;
     wait_for_process_to_exit(handle, dur)
 }
 
@@ -1305,10 +1311,6 @@ mod tests {
     }
 
     // ===== wait_for_pid_to_exit tests =====
-    //
-    // NOTE: wait_for_pid_to_exit uses OpenProcess(PROCESS_SYNCHRONIZE) which
-    // may be denied on some Windows configurations due to security policies.
-    // These tests account for that by accepting AccessDenied as a valid outcome.
 
     #[test]
     fn test_wait_for_pid_to_exit_with_timeout() {
@@ -1318,13 +1320,8 @@ mod tests {
             .expect("failed to start process");
         let pid = child.id();
 
-        match wait_for_pid_to_exit(pid, Some(Duration::from_secs(30))) {
-            Ok(result) => assert!(result.code().is_some()),
-            Err(e) => {
-                // OpenProcess with PROCESS_SYNCHRONIZE may be denied on some systems
-                assert!(e.to_string().contains("Access is denied"), "Unexpected error: {}", e);
-            }
-        }
+        let result = wait_for_pid_to_exit(pid, Some(Duration::from_secs(30))).unwrap();
+        assert_eq!(result.code(), Some(0));
     }
 
     #[test]
@@ -1335,12 +1332,8 @@ mod tests {
             .expect("failed to start process");
         let pid = child.id();
 
-        match wait_for_pid_to_exit(pid, None) {
-            Ok(result) => assert!(result.code().is_some()),
-            Err(e) => {
-                assert!(e.to_string().contains("Access is denied"), "Unexpected error: {}", e);
-            }
-        }
+        let result = wait_for_pid_to_exit(pid, None).unwrap();
+        assert_eq!(result.code(), Some(0));
     }
 
     #[test]
