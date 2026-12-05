@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Text;
@@ -37,7 +38,7 @@ public static class MsiBuilder
         return template(data);
     }
 
-    private static string GetPlainTextMessage(string filePath)
+    private static string GetPlainTextMessage(string? filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return "";
@@ -60,7 +61,7 @@ public static class MsiBuilder
         return FormatXmlMessage(content);
     }
 
-    private static string GetRtfPath(string filePath, string outputFileName, DirectoryInfo tempDir)
+    private static string GetRtfPath(string? filePath, string outputFileName, DirectoryInfo tempDir)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return "";
@@ -93,7 +94,8 @@ public static class MsiBuilder
 
     // In MSI "Formatted" columns (shortcut targets, registry keys/values, etc.), square brackets
     // delimit property references, so literal brackets must be written as [\[] and [\]].
-    public static string EscapeMsiFormattedString(string value)
+    [return: NotNullIfNotNull(nameof(value))]
+    public static string? EscapeMsiFormattedString(string? value)
     {
         if (string.IsNullOrEmpty(value))
             return value;
@@ -138,6 +140,8 @@ public static class MsiBuilder
     public static MsiTemplateData ConvertOptionsToTemplateData(DirectoryInfo portableDir, ShortcutLocation shortcuts,
         string runtimeDeps, WindowsPackOptions options)
     {
+        ArgumentNullException.ThrowIfNull(portableDir.Parent);
+
         // WiX Identifiers may contain ASCII characters A-Z, a-z, digits, underscores (_), or
         // periods(.). Every identifier must begin with either a letter or an underscore.
         var wixId = Regex.Replace(options.PackId, @"[^\w\.]", "_");
@@ -158,15 +162,15 @@ public static class MsiBuilder
             AppMsiVersion = msiVersion,
             AppVersion = parsedVersion.ToFullString(),
             SourceDirectoryPath = portableDir.FullName,
-            Is64Bit = options.TargetRuntime.Architecture is not RuntimeCpu.x86 and not RuntimeCpu.Unknown,
-            IsArm64 = options.TargetRuntime.Architecture is RuntimeCpu.arm64,
+            Is64Bit = options.TargetRuntime?.Architecture is not RuntimeCpu.x86 and not RuntimeCpu.Unknown,
+            IsArm64 = options.TargetRuntime?.Architecture is RuntimeCpu.arm64,
             InstallForAllUsers = options.InstLocation.HasFlag(InstallLocation.PerMachine),
             InstallForCurrentUser = options.InstLocation.HasFlag(InstallLocation.PerUser),
             UpgradeCodeGuid = GuidUtil.CreateGuidFromHash($"{options.PackId}:UpgradeCode").ToString(),
             ComponentGenerationSeedGuid = GuidUtil.CreateGuidFromHash($"{options.PackId}:INSTALLFOLDER").ToString(),
             IconPath = options.Icon,
             StubFileName = (options.PackTitle ?? options.PackId) + ".exe",
-            MainExeFileName = options.EntryExecutableName,
+            MainExeFileName = options.EntryExecutableName!,
             NoStub = options.NoStub,
             DesktopShortcut = shortcuts.HasFlag(ShortcutLocation.Desktop),
             StartMenuShortcut = shortcuts.HasFlag(ShortcutLocation.StartMenu),
@@ -245,7 +249,7 @@ public static class MsiBuilder
 
         string[] manifestResourceNames = assy.GetManifestResourceNames();
         var suffix = "." + resourceName;
-        string resourceNameFull = manifestResourceNames.SingleOrDefault(name => name.EndsWith(suffix) || name == resourceName);
+        string? resourceNameFull = manifestResourceNames.SingleOrDefault(name => name.EndsWith(suffix) || name == resourceName);
         if (string.IsNullOrEmpty(resourceNameFull))
             throw new InvalidOperationException(
                 $"Resource '{resourceName}' not found in assembly. Available resources: {string.Join(", ", manifestResourceNames)}");

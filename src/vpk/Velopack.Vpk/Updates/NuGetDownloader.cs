@@ -29,8 +29,10 @@ public class NuGetDownloader
 
     public async Task<IPackageSearchMetadata> GetPackageMetadata(string packageName, string? version, CancellationToken cancellationToken)
     {
-        PackageMetadataResource packageMetadataResource = _sourceRepository.GetResource<PackageMetadataResource>();
-        FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>();
+        PackageMetadataResource packageMetadataResource = _sourceRepository.GetResource<PackageMetadataResource>()
+            ?? throw new InvalidOperationException($"{nameof(PackageMetadataResource)} not found in source repository.");
+        FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>()
+            ?? throw new InvalidOperationException($"{nameof(FindPackageByIdResource)} not found in source repository.");
         IPackageSearchMetadata? package = null;
 
         var prerelease = version?.Equals("pre", StringComparison.InvariantCultureIgnoreCase) == true;
@@ -66,7 +68,8 @@ public class NuGetDownloader
 
     public async Task DownloadPackageToStream(IPackageSearchMetadata package, Stream targetStream, CancellationToken cancellationToken)
     {
-        FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>();
+        FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>()
+            ?? throw new InvalidOperationException($"{nameof(FindPackageByIdResource)} not found in source repository.");
         await packageByIdResource
             .CopyNupkgToStreamAsync(package.Identity.Id, package.Identity.Version, targetStream, _sourceCacheContext, _logger, cancellationToken)
             .ConfigureAwait(false);

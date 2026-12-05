@@ -1,4 +1,4 @@
-#nullable enable
+﻿
 // The Authenticode ASN.1 structures in this file are adapted from PowerShell-OpenAuthenticode
 // (https://github.com/jborean93/PowerShell-OpenAuthenticode, MIT License, Copyright (c) 2023 Jordan Borean).
 // The PKCS#7 v1.5 re-encoding (SignedData version 1, eContent as a SEQUENCE, explicit NULL algorithm parameters)

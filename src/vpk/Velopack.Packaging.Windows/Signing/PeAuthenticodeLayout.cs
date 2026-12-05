@@ -1,4 +1,4 @@
-#nullable enable
+﻿
 using System.Buffers.Binary;
 using Velopack.Core;
 

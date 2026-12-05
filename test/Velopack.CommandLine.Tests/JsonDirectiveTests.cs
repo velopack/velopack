@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.CommandLine;
 using Microsoft.Extensions.Configuration;
 using Velopack.Core;
@@ -222,7 +222,7 @@ public class JsonDirectiveTests : TempFileTestBase
 
         JsonConfigLoader.Populate(jsonFile.FullName, options);
 
-        Assert.Equal(newReleaseDir, options.ReleaseDir.FullName); // DirectoryInfo converted
+        Assert.Equal(newReleaseDir, options.ReleaseDir!.FullName); // DirectoryInfo converted
         Assert.False(Directory.Exists(newReleaseDir)); // created at point of use, not during parsing
         Assert.Equal(DeltaMode.None, options.DeltaMode); // enum converted from string
         Assert.Equal(RID.Parse("win-x64"), options.TargetRuntime); // RID converted from string
