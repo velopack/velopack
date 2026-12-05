@@ -1,4 +1,4 @@
-#nullable enable
+﻿
 // Adapted from AzureSignTool's AccessTokenCredential
 // (https://github.com/vcsjones/AzureSignTool, MIT License, Copyright (c) 2017 Kevin Jones and Oren Novotny).
 
