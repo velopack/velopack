@@ -1,4 +1,4 @@
-#nullable enable
+﻿
 using System.Security.Cryptography;
 
 namespace Velopack.Packaging.Windows.Signing;

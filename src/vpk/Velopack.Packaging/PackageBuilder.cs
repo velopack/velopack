@@ -1,5 +1,4 @@
-﻿using System.Security;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using FluentValidation;
 using Markdig;
 using Microsoft.Extensions.Logging;
