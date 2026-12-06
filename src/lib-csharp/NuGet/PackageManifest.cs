@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+
 namespace Velopack.NuGet
 {
     public class PackageManifest
@@ -148,7 +149,7 @@ namespace Velopack.NuGet
             }
         }
 
-        protected bool IsPackageFile(string partPath)
+        protected static bool IsPackageFile(string partPath)
         {
             if (Path.GetFileName(partPath).Equals(NugetUtil.ContentTypeFileName, StringComparison.OrdinalIgnoreCase))
                 return false;

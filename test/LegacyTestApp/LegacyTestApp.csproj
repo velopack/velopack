@@ -3,7 +3,6 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
-    <LangVersion>latest</LangVersion>
 
     <!--
     NU1902: Vulnerable, obsolete packages ar eintentionally used as this is a demonstration of an old app

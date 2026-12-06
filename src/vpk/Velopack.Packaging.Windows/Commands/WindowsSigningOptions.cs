@@ -2,9 +2,9 @@
 
 public class WindowsSigningOptions
 {
-    public string SignParameters { get; set; }
+    public string? SignParameters { get; set; }
 
-    public string SignExclude { get; set; }
+    public string? SignExclude { get; set; }
 
     /// <summary>
     /// For --signParams / --signTemplate, the number of files passed to each (sequential) signing command. For Azure
@@ -12,7 +12,7 @@ public class WindowsSigningOptions
     /// </summary>
     public int SignParallel { get; set; } = 10;
 
-    public string SignTemplate { get; set; }
+    public string? SignTemplate { get; set; }
 
-    public string AzureTrustedSignFile { get; set; }
+    public string? AzureTrustedSignFile { get; set; }
 }

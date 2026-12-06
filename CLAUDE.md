@@ -213,7 +213,7 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Rust output**: `target/debug/` or `target/release/`.
 - **Main branch**: `develop` (not `main`/`master`). Releases from `master`.
 - **Nullable reference types**: Enabled across all C# projects.
-- **C# lang version**: `latest`.
+- **C# lang version**: The main Velopack package (`src/lib-csharp`) uses C# 9 to preserve .NET Framework compatibility; other source and test projects use C# 15.
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
 - **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits.

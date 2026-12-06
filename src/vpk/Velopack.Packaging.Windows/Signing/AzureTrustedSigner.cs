@@ -1,4 +1,4 @@
-#nullable enable
+﻿
 using System.Runtime.Versioning;
 using System.Security.Cryptography.X509Certificates;
 using Azure.CodeSigning;

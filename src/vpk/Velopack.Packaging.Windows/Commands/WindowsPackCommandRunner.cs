@@ -14,7 +14,7 @@ namespace Velopack.Packaging.Windows.Commands;
 
 public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, WindowsPackOptionsValidator>
 {
-    private AzureTrustedSigner _azureTrustedSigner;
+    private AzureTrustedSigner? _azureTrustedSigner;
 
     public WindowsPackCommandRunner(ILogger logger, IFancyConsole console)
         : base(RuntimeOs.Windows, logger, console)
@@ -34,7 +34,7 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
 
     protected override Task CodeSign(Action<int> progress, string packDir)
     {
-        Regex fileExcludeRegex = Options.SignExclude != null ? new Regex(Options.SignExclude) : null;
+        Regex? fileExcludeRegex = Options.SignExclude != null ? new Regex(Options.SignExclude) : null;
         var filesToSign = new DirectoryInfo(packDir).GetAllFilesRecursively()
             .Where(x => PathUtil.FileIsLikelyPEImage(x.Name))
             .Where(x => fileExcludeRegex == null || !fileExcludeRegex.IsMatch(x.FullName))
@@ -108,13 +108,13 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
         if (Options.NoStub) {
             Log.Info("Skipping launcher stub, --noStub was specified.");
         } else {
-            var mainExeName = Options.EntryExecutableName;
+            var mainExeName = Options.EntryExecutableName!;
             var mainPath = Path.Combine(packDir, mainExeName);
             var stubPath = Path.Combine(packDir, GetStubBaseName() + "_ExecutionStub.exe");
             CreateExecutableStubForExe(mainPath, stubPath);
         }
 
-        Options.TargetRuntime.Architecture = Options.TargetRuntime.HasArchitecture
+        Options.TargetRuntime!.Architecture = Options.TargetRuntime.HasArchitecture
             ? Options.TargetRuntime.Architecture
             : GetMachineForBinary(MainExePath);
 
@@ -151,7 +151,7 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
     /// throwing a <see cref="UserInfoException"/> if any name is invalid. Also used by
     /// <see cref="WindowsPackOptionsValidator"/> to validate the option up-front.
     /// </summary>
-    public static List<string> ParseRuntimeDependencies(string runtimes)
+    public static List<string> ParseRuntimeDependencies(string? runtimes)
     {
         if (string.IsNullOrWhiteSpace(runtimes))
             return [];
@@ -269,7 +269,7 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
 
             msiProgress(50);
             
-            var msiName = DefaultName.GetSuggestedMsiName(Options.PackId, Options.Channel, TargetOs);
+            var msiName = DefaultName.GetSuggestedMsiName(Options.PackId, Options.Channel!, TargetOs);
             var msiPath = createAsset(msiName, VelopackAssetType.Msi);
             CompileWixTemplateToMsi(msiProgress, dir, msiPath);
             Log.Info($"MSI created '{Path.GetFileName(msiPath)}'.");

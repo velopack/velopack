@@ -1,4 +1,4 @@
-#nullable enable
+﻿
 // The PE Authenticode digest / WIN_CERTIFICATE handling in this file is adapted from PowerShell-OpenAuthenticode
 // (https://github.com/jborean93/PowerShell-OpenAuthenticode, MIT License, Copyright (c) 2023 Jordan Borean), with the
 // digest walk, padding and checksum behaviour aligned to signtool / osslsigncode / jsign.

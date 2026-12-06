@@ -137,9 +137,9 @@ public class CodeSign
         var psi = BuildShellStartInfo(command, signLogFile);
 
         using var process = Process.Start(psi);
-        process.WaitForExit();
+        process?.WaitForExit();
 
-        if (process.ExitCode != 0) {
+        if (process?.ExitCode != 0) {
             var fullCommand = VelopackRuntimeInfo.IsWindows ? psi.FileName + " " + psi.Arguments : command;
             var cmdWithPasswordHidden = new Regex(@"\/p\s+?[^\s]+").Replace(fullCommand, "/p ********");
             Log.Debug($"Signing command failed - {Environment.NewLine}    {_console.EscapeMarkup(cmdWithPasswordHidden)}");
