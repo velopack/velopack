@@ -45,12 +45,12 @@
   ],
   "devDependencies": {
     "@tsconfig/node24": "24.0.6",
-    "@types/node": "25.9.9",
-    "@vitest/coverage-v8": "5.1.1",
+    "@types/node": "25.9.12",
+    "@vitest/coverage-v8": "5.1.2",
     "cross-env": "10.1.0",
     "prettier": "3.10.1",
     "typescript": "7.0.2",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@neon-rs/load": "^0.2.6"
