@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -84,6 +85,47 @@ namespace Velopack.Util
         }
 
         internal static string SanitizeEntryFilePath(string entryPath) => entryPath.Replace('\0', '_');
+
+        // Hash the same bytes and names written by DeterministicCreateFromDirectoryAsync.
+        // In particular, symlinks are stored as UTF-8 target text in .__symlink entries.
+        internal static List<(string Path, byte[] Sha256)> HashDirectoryEntries(string directory, string archivePrefix)
+        {
+            var root = Path.GetFullPath(directory);
+            var result = new List<(string Path, byte[] Sha256)>();
+            var pending = new Stack<DirectoryInfo>();
+            pending.Push(new DirectoryInfo(root));
+            using var sha256 = SHA256.Create();
+
+            while (pending.Count > 0) {
+                var dir = pending.Pop();
+                if (SymbolicLink.Exists(dir.FullName)) {
+                    if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(dir.FullName, relative: false), root))
+                        throw new IOException("IO_SymlinkTargetNotInDirectory");
+                    var name = EntryFromPath(dir.FullName, root.Length, dir.FullName.Length - root.Length);
+                    var target = SymbolicLink.GetTarget(dir.FullName, relative: true)
+                        .Replace(Path.DirectorySeparatorChar, s_pathSeperator) + s_pathSeperator;
+                    result.Add((archivePrefix + name + SYMLINK_EXT, sha256.ComputeHash(Encoding.UTF8.GetBytes(target))));
+                    continue;
+                }
+
+                foreach (var subdir in dir.EnumerateDirectories("*", SearchOption.TopDirectoryOnly))
+                    pending.Push(subdir);
+                foreach (var file in dir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)) {
+                    var name = archivePrefix + EntryFromPath(file.FullName, root.Length, file.FullName.Length - root.Length);
+                    if (SymbolicLink.Exists(file.FullName)) {
+                        if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(file.FullName, relative: false), root))
+                            throw new IOException("IO_SymlinkTargetNotInDirectory");
+                        var target = SymbolicLink.GetTarget(file.FullName, relative: true).Replace(Path.DirectorySeparatorChar, s_pathSeperator);
+                        result.Add((name + SYMLINK_EXT, sha256.ComputeHash(Encoding.UTF8.GetBytes(target))));
+                    } else {
+                        using var stream = File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        result.Add((name, sha256.ComputeHash(stream)));
+                    }
+                }
+            }
+
+            return result;
+        }
 
         public static async Task CreateZipFromDirectoryAsync(IVelopackLogger logger, string outputFile, string directoryToCompress, Action<int>? progress = null,
             CompressionLevel compressionLevel = CompressionLevel.Optimal, CancellationToken cancelToken = default)

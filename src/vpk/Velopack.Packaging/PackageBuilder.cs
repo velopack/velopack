@@ -298,6 +298,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
             File.Copy(kvp.Value, Path.Combine(stagingDir.FullName, kvp.Key), true);
         }
 
+        CreateAdditionalReleaseMetadata(stagingDir.FullName, appDir.FullName);
         AddContentTypesAndRel(nuspecPath);
 
         await EasyZip.CreateZipFromDirectoryAsync(Log.ToVelopackLogger(), outputPath, stagingDir.FullName, CoreUtil.CreateProgressDelegate(progress, 30, 100));
@@ -305,6 +306,8 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
     }
 
     protected virtual Dictionary<string, string> GetReleaseMetadataFiles() => [];
+
+    protected virtual void CreateAdditionalReleaseMetadata(string stagingDir, string appDir) { }
 
     protected virtual void CopyFiles(DirectoryInfo source, DirectoryInfo target, Action<int> progress, bool excludeAnnoyances = false)
     {

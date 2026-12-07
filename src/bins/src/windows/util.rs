@@ -19,7 +19,7 @@ use windows::{
 pub fn run_hook(locator: &VelopackLocator, hook_name: &str, timeout_secs: u64) -> bool {
     let sw = std::time::Instant::now();
     let root_dir = locator.get_root_dir();
-    let current_path = locator.get_current_bin_dir();
+    let current_path = locator.get_launch_working_dir();
     let main_exe_path = locator.get_main_exe_path();
     let ver_string = locator.get_manifest_version_full_string();
     let args: Vec<OsString> = vec![hook_name.into(), ver_string.into()];

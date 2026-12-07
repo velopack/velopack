@@ -63,6 +63,9 @@ zstd.workspace = true
 zip.workspace = true
 walkdir.workspace = true
 sha1_smol.workspace = true
+sha2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 rayon.workspace = true
 progress-streams.workspace = true
 velopack_l18n.workspace = true
@@ -82,6 +85,8 @@ memmap2.workspace = true
 fast_image_resize.workspace = true
 image.workspace = true
 windows = { workspace = true, features = [
+    "Win32_Security",
+    "Win32_Security_Authorization",
     "Win32_Graphics_Gdi",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell_PropertiesSystem",

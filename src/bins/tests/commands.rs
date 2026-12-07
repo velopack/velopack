@@ -98,19 +98,14 @@ pub fn test_install_preserve_symlinks() {
 
     commands::install(&mut tmp_zip, Some(&tmp_buf), None, None).unwrap();
 
-    assert!(tmp_buf.join("current").join("actual").join("file.txt").exists());
-    assert!(tmp_buf.join("current").join("other").join("syml").exists());
-    assert!(tmp_buf.join("current").join("other").join("sym.txt").exists());
-    assert!(tmp_buf.join("current").join("other").join("syml").join("file.txt").exists());
+    let current = tmp_buf.join("current").join("versions").join("1.0.0");
+    assert!(current.join("actual").join("file.txt").exists());
+    assert!(current.join("other").join("syml").exists());
+    assert!(current.join("other").join("sym.txt").exists());
+    assert!(current.join("other").join("syml").join("file.txt").exists());
 
-    assert_eq!(
-        "hello",
-        fs::read_to_string(tmp_buf.join("current").join("actual").join("file.txt")).unwrap()
-    );
-    assert_eq!(
-        "hello",
-        fs::read_to_string(tmp_buf.join("current").join("other").join("sym.txt")).unwrap()
-    );
+    assert_eq!("hello", fs::read_to_string(current.join("actual").join("file.txt")).unwrap());
+    assert_eq!("hello", fs::read_to_string(current.join("other").join("sym.txt")).unwrap());
 }
 
 /// Copies the nupkg at `src` to `dest`, inserting `<channel>{channel}</channel>` into its nuspec.

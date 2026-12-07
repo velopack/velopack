@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -251,22 +252,7 @@ namespace Velopack
             }
 
             // clean up old versions of the app
-            var pkgPath = locator.PackagesDir;
-            if (pkgPath != null) {
-                foreach (var package in localPackages) {
-                    if (package.Type == VelopackAssetType.Full && (package.Version == latestLocal?.Version || package.Version == myVersion)) {
-                        continue;
-                    }
-
-                    try {
-                        log.Info("Removing old package: " + package.FileName);
-                        var p = Path.Combine(pkgPath, package.FileName);
-                        File.Delete(p);
-                    } catch (Exception ex) {
-                        log.Error(ex, $"Failed to remove old package '{package.FileName}'");
-                    }
-                }
-            }
+            CleanupOldPackages(locator.PackagesDir, localPackages, myVersion, latestLocal?.Version, log);
 
             // run non-exiting user hooks
             if (firstrun) {
@@ -284,6 +270,42 @@ namespace Velopack
                     log.Error(ex, $"Error occurred executing user defined Velopack hook. (restarted)");
                 }
             }
+        }
+
+        internal static bool CleanupOldPackages(string? pkgPath, IReadOnlyList<VelopackAsset> localPackages,
+            SemanticVersion myVersion, SemanticVersion? latestVersion, IVelopackLogger log)
+        {
+            if (pkgPath == null) {
+                return false;
+            }
+
+            FileStream? cleanupLock = null;
+            if (VelopackRuntimeInfo.IsWindows) {
+                try {
+                    // Never wait on startup: another update operation owns cleanup.
+                    cleanupLock = new FileStream(Path.Combine(pkgPath, ".velopack_lock"), FileMode.OpenOrCreate,
+                        FileAccess.ReadWrite, FileShare.None);
+                } catch (Exception ex) {
+                    log.Debug("Skipping package cleanup while the update lock is unavailable: " + ex.Message);
+                    return false;
+                }
+            }
+            using (cleanupLock) {
+                foreach (var package in localPackages) {
+                    if (package.Type == VelopackAssetType.Full && (package.Version == latestVersion || package.Version == myVersion)) {
+                        continue;
+                    }
+
+                    try {
+                        log.Info("Removing old package: " + package.FileName);
+                        var p = Path.Combine(pkgPath, package.FileName);
+                        File.Delete(p);
+                    } catch (Exception ex) {
+                        log.Error(ex, $"Failed to remove old package '{package.FileName}'");
+                    }
+                }
+            }
+            return true;
         }
     }
 }

@@ -39,6 +39,13 @@ impl LocatorResult {
         }
     }
 
+    pub fn get_working_dir(&self) -> PathBuf {
+        match self {
+            LocatorResult::Normal(locator) => locator.get_launch_working_dir(),
+            LocatorResult::Legacy(path, _) => path.join("current"),
+        }
+    }
+
     pub fn get_exe_to_start<P: AsRef<OsStr>>(&self, name: Option<P>) -> Result<PathBuf> {
         let current_dir = self.get_current_dir();
         if let Some(name) = name {
@@ -87,6 +94,7 @@ pub fn start_impl(
         anyhow::bail!("Cannot use both legacy args and new args format at the same time.");
     }
 
+    super::prepared_update::recover_from_context(&context)?;
     let locator = legacy_locator(context)?;
     let root_dir = locator.get_root_dir();
     let manifest = locator.get_manifest();
@@ -116,11 +124,11 @@ fn start_regular(locator: LocatorResult, exe_name: Option<&OsString>, exe_args: 
         bail!("Unable to find executable to start: '{:?}'", exe_to_execute);
     }
 
-    let current = locator.get_current_dir();
-    info!("About to launch: '{:?}' in dir '{:?}'", exe_to_execute, current);
+    let working_dir = locator.get_working_dir();
+    info!("About to launch: '{:?}' in dir '{:?}'", exe_to_execute, working_dir);
 
     let mut cmd = Process::new(&exe_to_execute);
-    cmd.current_dir(&current);
+    cmd.current_dir(&working_dir);
 
     if let Some(args) = exe_args {
         cmd.args(args);
