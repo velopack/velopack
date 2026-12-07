@@ -1,6 +1,7 @@
 ﻿using AsmResolver.DotNet;
 using AsmResolver.DotNet.Bundles;
 using AsmResolver.DotNet.Serialized;
+using AsmResolver.DotNet.Signatures;
 using AsmResolver.PE;
 using AsmResolver.PE.DotNet.Cil;
 using AsmResolver.PE.Win32Resources.Version;
@@ -121,10 +122,36 @@ public class CompatUtil
             return null;
         }
 
+        string SearchAsyncMethod(MethodDefinition method)
+        {
+            var attribute = method.CustomAttributes.FirstOrDefault(a =>
+                a.Type?.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute");
+            if (attribute?.Signature?.FixedArguments.Count != 1 ||
+                attribute.Signature.FixedArguments[0].Element is not TypeSignature stateMachineType) {
+                return null;
+            }
+
+            var stateMachine = mainModule.GetAllTypes().FirstOrDefault(t => t.FullName == stateMachineType.FullName);
+            var moveNext = stateMachine?.Methods.FirstOrDefault(m => m.Name == "MoveNext" && m.HasMethodBody);
+            return moveNext != null ? SearchMethod(moveNext) : null;
+        }
+
         // search entry point first
         if (SearchMethod(entryPoint) is { } entryPointResult) {
             velopackAppLocation = entryPointResult;
             return true;
+        }
+
+        // Async Main has a synchronous <Main> wrapper; the user code is in its state machine.
+        if (entryPoint.Name == "<Main>") {
+            foreach (var instr in entryPoint.CilMethodBody.Instructions) {
+                if (instr.OpCode.Code == CilCode.Call &&
+                    instr.Operand is MethodDefinition method && method.DeclaringType == entryPoint.DeclaringType &&
+                    SearchAsyncMethod(method) is { } asyncEntryPointResult) {
+                    velopackAppLocation = asyncEntryPointResult;
+                    return true;
+                }
+            }
         }
 
         // then, iterate all methods in the main module
