@@ -15,11 +15,16 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
 };
-use velopack::lockfile::LockFile;
+use velopack::{
+    bundle::{load_bundle_from_file, read_manifest_from_string},
+    lockfile::LockFile,
+};
 use velopack_bins::commands::{
     prepared_stage::PreparedDecision,
+    prepared_transaction::begin,
     prepared_update::{prepare, prepared_directory, recover, select},
     private_root::PrivateRoot,
+    versioned_layout::initialize_install,
 };
 use zip::{write::SimpleFileOptions, ZipWriter};
 
@@ -80,6 +85,10 @@ fn write_package(path: &Path, version: &str, data: &[u8]) -> String {
 }
 
 fn write_package_with_stub(path: &Path, version: &str, data: &[u8], with_execution_stub: bool) -> String {
+    write_package_with_options(path, version, data, with_execution_stub, true)
+}
+
+fn write_package_with_options(path: &Path, version: &str, data: &[u8], with_execution_stub: bool, with_nuspec: bool) -> String {
     let manifest = format!("<package><metadata><id>FixtureApp</id><version>{version}</version><mainExe>App.exe</mainExe></metadata></package>");
     let mut entries: Vec<(&str, &[u8])> = vec![
         ("lib/app/sq.version", manifest.as_bytes()),
@@ -90,6 +99,10 @@ fn write_package_with_stub(path: &Path, version: &str, data: &[u8], with_executi
         entries.push(("lib/app/Fixture_ExecutionStub.exe", b"stub"));
     }
     let mut zip = ZipWriter::new(File::create(path).unwrap());
+    if with_nuspec {
+        zip.start_file("FixtureApp.nuspec", SimpleFileOptions::default()).unwrap();
+        zip.write_all(manifest.as_bytes()).unwrap();
+    }
     let mut records = Vec::new();
     for (name, bytes) in entries {
         zip.start_file(name, SimpleFileOptions::default()).unwrap();
@@ -100,6 +113,22 @@ fn write_package_with_stub(path: &Path, version: &str, data: &[u8], with_executi
     zip.write_all(json!({"version":1,"files":records}).to_string().as_bytes()).unwrap();
     zip.finish().unwrap();
     hash(&fs::read(path).unwrap())
+}
+
+#[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn authenticated_package_without_nuspec_is_rejected_without_committing_a_stage() {
+    let mut fixture = FlowFixture::new();
+    fixture.digest = write_package_with_options(&fixture.package, "2.0.0", b"version 2", true, false);
+    let package_bytes = fs::read(&fixture.package).unwrap();
+
+    let error = prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap_err();
+
+    assert!(format!("{error:#}").contains("No .nuspec manifest found"));
+    assert!(!fixture.receipt().exists());
+    assert!(!fixture.stage().exists());
+    assert_eq!(fs::read(&fixture.package).unwrap(), package_bytes);
+    fixture.assert_current_unchanged();
 }
 
 #[test]
@@ -141,12 +170,81 @@ fn preparation_records_a_ready_stage_without_changing_the_running_version() {
     prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap();
 
     assert_eq!(fs::read(fixture.stage().join("data.bin")).unwrap(), b"version 2");
+    let current = fixture.root().join("current");
+    let old_version = current.join("versions/1.0.0");
+    let new_version = current.join("versions/2.0.0");
+    assert_eq!(fs::read(old_version.join("app.bin")).unwrap(), b"running version");
+    assert_eq!(fs::read(new_version.join("data.bin")).unwrap(), b"version 2");
+    let completion = fs::read_to_string(new_version.join(".velopack-complete")).unwrap();
+    assert_eq!(completion.lines().collect::<Vec<_>>(), vec!["2.0.0", fixture.digest.as_str()]);
+    assert!(!current.join(".velopack-active").exists());
     assert!(fixture.receipt().is_file());
     fixture.assert_current_unchanged();
     let _lock = fixture.lock();
     let candidate = select(&fixture.root(), &fixture.package).unwrap().expect("completed preparation");
     assert!(matches!(&candidate.decision, PreparedDecision::Ready(_)));
     assert_eq!(candidate.sha256, fixture.digest);
+    fixture.assert_current_unchanged();
+}
+
+#[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn versioned_install_prepares_target_without_changing_active_selection() {
+    let fixture = FlowFixture::new();
+    let root = fixture.root();
+    let current = root.join("current");
+    let manifest = read_manifest_from_string(&fs::read_to_string(current.join("sq.version")).unwrap()).unwrap();
+    {
+        let bundle = load_bundle_from_file(&fixture.package).unwrap();
+        assert!(initialize_install(&root, &manifest, &current, &bundle).unwrap());
+    }
+    let active = current.join(".velopack-active");
+    assert_eq!(fs::read_to_string(&active).unwrap().trim(), "1.0.0");
+
+    prepare(&root, &fixture.package, &fixture.digest).unwrap();
+
+    assert_eq!(fs::read_to_string(&active).unwrap().trim(), "1.0.0");
+    assert_eq!(fs::read(current.join("versions/1.0.0/app.bin")).unwrap(), b"running version");
+    let new_version = current.join("versions/2.0.0");
+    assert_eq!(fs::read(new_version.join("data.bin")).unwrap(), b"version 2");
+    let completion = fs::read_to_string(new_version.join(".velopack-complete")).unwrap();
+    assert_eq!(completion.lines().collect::<Vec<_>>(), vec!["2.0.0", fixture.digest.as_str()]);
+    assert!(fixture.receipt().is_file());
+}
+
+#[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn preparation_rejects_an_untrusted_current_before_materializing_versions() {
+    for right in [OtherPrincipalRight::AddFile, OtherPrincipalRight::ReadData] {
+        let fixture = FlowFixture::new();
+        fixture.tree.grant_everyone(Target::Current, right);
+
+        let error = prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap_err();
+
+        assert!(format!("{error:#}").contains("DACL grants incompatible rights"));
+        assert!(!fixture.root().join("current/versions").exists());
+        assert!(!fixture.receipt().exists());
+        assert!(!fixture.stage().exists());
+        fixture.assert_current_unchanged();
+    }
+}
+
+#[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn preparation_rejects_a_versions_junction_before_materializing_versions() {
+    let fixture = FlowFixture::new();
+    let outside = fixture.tree.root().join("outside-versions");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("canary"), b"untouched").unwrap();
+    private_root_acl::create_junction(&fixture.root().join("current").join("versions"), &outside).expect("create isolated NTFS junction");
+
+    let error = prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap_err();
+
+    assert!(format!("{error:#}").contains("Reparse point"));
+    assert_eq!(fs::read(outside.join("canary")).unwrap(), b"untouched");
+    assert_eq!(fs::read_dir(&outside).unwrap().count(), 1);
+    assert!(!fixture.receipt().exists());
+    assert!(!fixture.stage().exists());
     fixture.assert_current_unchanged();
 }
 
@@ -173,6 +271,10 @@ fn consuming_candidate_keeps_authenticated_package_and_directories_pinned() {
         assert!(fs::rename(&fixture.package, fixture.root().join("packages/replacement.nupkg")).is_err());
         assert!(fs::rename(fixture.root().join("packages"), fixture.root().join("packages-renamed")).is_err());
         assert!(fs::rename(fixture.root(), fixture.tree.root().join("root-renamed")).is_err());
+        if case == "ready" {
+            assert!(fs::rename(fixture.root().join("current"), fixture.root().join("current-renamed")).is_err());
+            assert!(fs::rename(fixture.root().join("current/versions"), fixture.root().join("current/versions-renamed")).is_err());
+        }
         fixture.assert_current_unchanged();
         drop(decision);
         drop(packages_guard);
@@ -261,6 +363,72 @@ fn untrusted_stage_acl_falls_back_without_removing_it() {
     let _lock = fixture.lock();
     let candidate = select(&fixture.root(), &fixture.package).unwrap().expect("authenticated fallback");
     assert!(matches!(&candidate.decision, PreparedDecision::LegacyFallback { .. }));
+    assert_eq!(fs::read(fixture.stage().join("data.bin")).unwrap(), b"version 2");
+    fixture.assert_current_unchanged();
+}
+
+#[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn untrusted_stage_does_not_turn_a_tampered_package_into_fallback() {
+    let fixture = FlowFixture::new();
+    prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap();
+    fixture.tree.grant_everyone(Target::PreparedStage, OtherPrincipalRight::AddFile);
+    OpenOptions::new()
+        .append(true)
+        .open(&fixture.package)
+        .unwrap()
+        .write_all(b"tamper")
+        .unwrap();
+
+    let _lock = fixture.lock();
+    assert!(select(&fixture.root(), &fixture.package).is_err());
+    assert_eq!(fs::read(fixture.stage().join("data.bin")).unwrap(), b"version 2");
+    fixture.assert_current_unchanged();
+}
+
+#[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn untrusted_materialized_version_acl_is_not_authorized_for_activation() {
+    let fixture = FlowFixture::new();
+    prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap();
+    {
+        let _lock = fixture.lock();
+        let candidate = select(&fixture.root(), &fixture.package).unwrap().expect("private version baseline");
+        assert!(matches!(&candidate.decision, PreparedDecision::Ready(_)));
+    }
+    fixture.tree.grant_everyone(Target::MaterializedVersion, OtherPrincipalRight::AddFile);
+
+    let _lock = fixture.lock();
+    let candidate = select(&fixture.root(), &fixture.package).unwrap().expect("authenticated fallback");
+    assert!(
+        matches!(&candidate.decision, PreparedDecision::LegacyFallback { .. }),
+        "a version writable by another principal must not be authorized"
+    );
+    assert_eq!(fs::read(fixture.stage().join("data.bin")).unwrap(), b"version 2");
+    fixture.assert_current_unchanged();
+}
+
+#[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn materialized_version_ancestor_junction_is_not_authorized_for_activation() {
+    let fixture = FlowFixture::new();
+    prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap();
+    {
+        let _lock = fixture.lock();
+        let candidate = select(&fixture.root(), &fixture.package).unwrap().expect("private version baseline");
+        assert!(matches!(&candidate.decision, PreparedDecision::Ready(_)));
+    }
+    let versions = fixture.root().join("current").join("versions");
+    let target = fixture.tree.root().join("redirected-versions");
+    fs::rename(&versions, &target).unwrap();
+    private_root_acl::create_junction(&versions, &target).expect("create isolated NTFS junction");
+
+    let _lock = fixture.lock();
+    let candidate = select(&fixture.root(), &fixture.package).unwrap().expect("authenticated fallback");
+    assert!(
+        matches!(&candidate.decision, PreparedDecision::LegacyFallback { .. }),
+        "a junction in the version path must not be authorized"
+    );
     assert_eq!(fs::read(fixture.stage().join("data.bin")).unwrap(), b"version 2");
     fixture.assert_current_unchanged();
 }
@@ -402,7 +570,7 @@ fn interrupted_private_partial_is_never_selected_as_a_completed_stage() {
 
 #[test]
 #[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
-fn interrupted_swap_recovers_only_when_current_is_missing() {
+fn orphan_backup_without_provenance_is_never_restored() {
     let fixture = FlowFixture::new();
     let backup = fixture.root().join(".velopack-previous");
     fs::create_dir(&backup).unwrap();
@@ -411,10 +579,13 @@ fn interrupted_swap_recovers_only_when_current_is_missing() {
     assert!(!recover(&fixture.root()).unwrap());
     fixture.assert_current_unchanged();
     assert_eq!(fs::read(backup.join("app.bin")).unwrap(), b"previous version");
-    fs::remove_dir_all(fixture.root().join("current")).unwrap();
-    assert!(recover(&fixture.root()).unwrap());
-    assert_eq!(fs::read(fixture.root().join("current/app.bin")).unwrap(), b"previous version");
-    assert!(!backup.exists());
+    let retained_current = fixture.root().join("retained-current");
+    fs::rename(fixture.root().join("current"), &retained_current).unwrap();
+    let error = recover(&fixture.root()).unwrap_err();
+    assert!(format!("{error:#}").contains("Retained backup does not identify a recoverable transaction"));
+    assert!(!fixture.root().join("current").exists());
+    assert_eq!(fs::read(backup.join("app.bin")).unwrap(), b"previous version");
+    assert_eq!(fs::read(retained_current.join("app.bin")).unwrap(), b"running version");
 }
 
 #[test]
@@ -422,31 +593,45 @@ fn interrupted_swap_recovers_only_when_current_is_missing() {
 fn recovery_rejects_an_untrusted_backup_and_preserves_it() {
     let fixture = FlowFixture::new();
     let backup = fixture.root().join(".velopack-previous");
-    fs::create_dir(&backup).unwrap();
-    fs::write(backup.join("app.bin"), b"previous version").unwrap();
+    prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap();
+    {
+        let _lock = fixture.lock();
+        let gate = PrivateRoot::open(&fixture.root()).unwrap();
+        begin(&gate, &fixture.digest).unwrap();
+        fs::rename(fixture.root().join("current"), &backup).unwrap();
+    }
     {
         let gate = PrivateRoot::open(&fixture.root()).unwrap();
         gate.check_tree(&backup).expect("private baseline backup");
     }
     fixture.tree.grant_everyone(Target::Backup, OtherPrincipalRight::WriteDacl);
-    fs::remove_dir_all(fixture.root().join("current")).unwrap();
 
-    assert!(recover(&fixture.root()).is_err());
+    let error = recover(&fixture.root()).unwrap_err();
+    assert!(format!("{error:#}").contains("DACL grants incompatible rights"));
     assert!(!fixture.root().join("current").exists());
-    assert_eq!(fs::read(backup.join("app.bin")).unwrap(), b"previous version");
+    assert_eq!(fs::read(backup.join("app.bin")).unwrap(), b"running version");
 }
 
 #[test]
 #[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
-fn pending_recovery_backup_blocks_preparation_without_changing_either_version() {
+fn retained_backup_is_quarantined_before_preparation_without_changing_its_contents() {
     let fixture = FlowFixture::new();
     let backup = fixture.root().join(".velopack-previous");
     fs::create_dir(&backup).unwrap();
     fs::write(backup.join("app.bin"), b"previous version").unwrap();
 
-    assert!(prepare(&fixture.root(), &fixture.package, &fixture.digest).is_err());
-    assert!(!fixture.receipt().exists());
-    assert!(!fixture.stage().exists());
-    assert_eq!(fs::read(backup.join("app.bin")).unwrap(), b"previous version");
+    prepare(&fixture.root(), &fixture.package, &fixture.digest).unwrap();
+
+    assert!(!backup.exists());
+    let quarantines: Vec<_> = fs::read_dir(fixture.root())
+        .unwrap()
+        .map(Result::unwrap)
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".velopack-quarantine-"))
+        .map(|entry| entry.path())
+        .collect();
+    assert_eq!(quarantines.len(), 1);
+    assert_eq!(fs::read(quarantines[0].join("app.bin")).unwrap(), b"previous version");
+    assert!(fixture.receipt().is_file());
+    assert_eq!(fs::read(fixture.stage().join("data.bin")).unwrap(), b"version 2");
     fixture.assert_current_unchanged();
 }

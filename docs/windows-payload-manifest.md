@@ -115,6 +115,12 @@ The opt-in preparation path requires a non-elevated process, the default
 packages directory, a local fixed NTFS volume and a checked per-user
 installation root. A stage is created with a protected
 user/SYSTEM/Administrators DACL and checked against the authenticated package.
+Before materializing or selecting a prepared version, the existing `current`
+tree must not grant access to other, untrusted principals or contain reparse
+points. The `current` and `versions` directories are checked and pinned while
+the version is materialized or selected for activation. An unsafe stage or
+version tree falls back only after the package is authenticated; unsafe
+archives and digest mismatches remain errors.
 Legacy-swap recovery rejects a backup tree writable by other principals; the
 versioned path leaves the active `current` directory in place and does not
 perform that directory swap.
@@ -126,6 +132,14 @@ before permissions were tightened. They do not prove historical privacy or
 protect against a hostile same-user process; the existing per-user install has
 the same user-writable executable boundary. Elevated, remote, non-NTFS and
 otherwise unverifiable cases do not use prepared activation.
+
+The ancestor policy conservatively rejects an untrusted principal's effective
+`DELETE`, `FILE_WRITE_ATTRIBUTES`, or `FILE_WRITE_EA` rights even on a volume
+root. `DELETE` is distinct from `FILE_DELETE_CHILD`. An ancestor's
+inherit-only ACE or permission to create an unrelated subdirectory can be
+allowed, provided the checked descendants remain private. A Sandbox or other
+volume with a broader effective root ACE can therefore be ineligible even
+when a host with a create-subdirectory-only root grant is eligible.
 
 Versioned activation keeps the stable launcher at `current/<main executable>`
 and stores real payloads under `current/versions/<semver>`. Existing shortcut

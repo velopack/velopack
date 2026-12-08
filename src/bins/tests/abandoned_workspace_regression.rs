@@ -106,6 +106,8 @@ fn next_preparation_collects_abandoned_workspaces_before_staging() {
         ("lib/app/Fixture_ExecutionStub.exe", b"stub"),
     ];
     let mut zip = ZipWriter::new(File::create(&package).unwrap());
+    zip.start_file("FixtureApp.nuspec", SimpleFileOptions::default()).unwrap();
+    zip.write_all(app_manifest.as_bytes()).unwrap();
     let mut records = Vec::new();
     for (name, bytes) in entries {
         zip.start_file(name, SimpleFileOptions::default()).unwrap();
@@ -225,8 +227,25 @@ fn cleanup_skips_an_untrusted_workspace_without_deleting_it() {
 }
 
 #[test]
+#[ignore = "requires qualified non-elevated local-NTFS runner with trusted ancestors"]
+fn cleanup_skips_a_workspace_junction_and_its_target() {
+    let fixture = Fixture::new();
+    let target = fixture.tree.root().join("outside-target");
+    fs::create_dir(&target).unwrap();
+    fs::write(target.join("canary"), b"outside untouched").unwrap();
+    let link = fixture.root().join(".velopack-patching-0123456789ABCDEF");
+    private_root_acl::create_junction(&link, &target).expect("create isolated NTFS junction");
+
+    fixture.cleanup();
+
+    assert!(fs::symlink_metadata(&link).is_ok());
+    assert_eq!(fs::read(target.join("canary")).unwrap(), b"outside untouched");
+    fixture.assert_current_unchanged();
+}
+
+#[test]
 #[ignore = "also requires unprivileged symlink creation or Windows symlink privilege"]
-fn cleanup_skips_a_workspace_reparse_point_and_its_target() {
+fn cleanup_skips_a_workspace_symlink_and_its_target() {
     use std::os::windows::fs::symlink_dir;
     let fixture = Fixture::new();
     let target = fixture.tree.root().join("outside-target");

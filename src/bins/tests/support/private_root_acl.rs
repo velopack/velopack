@@ -20,23 +20,33 @@ const EVERYONE: &str = "*S-1-1-0";
 /// Minimal rights that can let another principal replace or mutate a stage.
 #[derive(Clone, Copy)]
 pub enum OtherPrincipalRight {
+    Delete,
     DeleteChild,
     WriteDacl,
     WriteOwner,
+    WriteAttributes,
+    WriteExtendedAttributes,
     AddFile,
     AddDirectory,
     ReadData,
+    GenericWrite,
+    Modify,
 }
 
 impl OtherPrincipalRight {
     fn icacls_name(self) -> &'static str {
         match self {
+            Self::Delete => "D",
             Self::DeleteChild => "DC",
             Self::WriteDacl => "WDAC",
             Self::WriteOwner => "WO",
+            Self::WriteAttributes => "WA",
+            Self::WriteExtendedAttributes => "WEA",
             Self::AddFile => "WD",
             Self::AddDirectory => "AD",
             Self::ReadData => "RD",
+            Self::GenericWrite => "GW",
+            Self::Modify => "M",
         }
     }
 }
@@ -51,6 +61,7 @@ pub enum Target {
     ContentFile,
     Current,
     CurrentFile,
+    MaterializedVersion,
 }
 
 pub struct PrivateRootFixture {
@@ -105,19 +116,39 @@ impl PrivateRootFixture {
         Ok(target)
     }
 
+    /// Create an NTFS junction without requiring symbolic-link privilege.
+    pub fn replace_stage_with_junction(&self) -> io::Result<PathBuf> {
+        let target = self.root().join("junction-target");
+        fs::create_dir(&target)?;
+        fs::write(target.join("canary"), b"untouched target")?;
+        fs::remove_dir_all(self.stage())?;
+        create_junction(&self.stage(), &target)?;
+        Ok(target)
+    }
+
     /// Grant one right on exactly one fixture directory, without modifying an
     /// installation, an external path, or a recursively selected tree.
     pub fn grant_everyone(&self, target: Target, right: OtherPrincipalRight) {
-        self.grant(target, right, false);
+        self.grant(target, right, "");
     }
 
     /// Also allow constructing an inheritable untrusted ACE on a fixture root
     /// or ancestor. Existing descendants may inherit it through Windows.
     pub fn grant_everyone_inheritable(&self, target: Target, right: OtherPrincipalRight) {
-        self.grant(target, right, true);
+        self.grant(target, right, "(OI)(CI)");
     }
 
-    fn grant(&self, target: Target, right: OtherPrincipalRight, inheritable: bool) {
+    /// Grant rights that apply only to inheriting descendants, not this directory.
+    pub fn grant_everyone_inherit_only(&self, target: Target, right: OtherPrincipalRight) {
+        self.grant(target, right, "(OI)(CI)(IO)");
+    }
+
+    /// Keep a private child from inheriting subsequently added parent grants.
+    pub fn protect_ancestor(&self) {
+        icacls(&self.ancestor(), &["/inheritance:d"]);
+    }
+
+    fn grant(&self, target: Target, right: OtherPrincipalRight, flags: &str) {
         let path = match target {
             Target::Root => self.root().to_path_buf(),
             Target::Ancestor => self.ancestor(),
@@ -127,16 +158,70 @@ impl PrivateRootFixture {
             Target::ContentFile => self.stage().join("content.bin"),
             Target::Current => self.ancestor().join("current"),
             Target::CurrentFile => self.ancestor().join("current/app.bin"),
+            Target::MaterializedVersion => self.ancestor().join("current/versions/2.0.0"),
         };
         let metadata = fs::symlink_metadata(&path).unwrap();
         assert!(metadata.file_attributes() & REPARSE_POINT == 0);
         assert!(metadata.is_dir() || matches!(target, Target::ContentFile | Target::CurrentFile) && metadata.is_file());
-        let flags = if inheritable {
-            "(OI)(CI)"
-        } else {
-            ""
-        };
         icacls(&path, &["/grant", &format!("{EVERYONE}:{flags}({})", right.icacls_name())]);
+    }
+}
+
+/// Create a junction in a disposable fixture without symbolic-link privilege.
+///
+/// Both paths are absolute and use native separators before `mklink`. A leftover
+/// `/` is rejected because `cmd /c` would treat it as a switch. Arguments stay
+/// separate so this does not reintroduce `cmd /c` quote stripping.
+pub fn create_junction(link: &Path, target: &Path) -> io::Result<()> {
+    let link = native_mklink_path(link)?;
+    let target = native_mklink_path(target)?;
+    let output = Command::new(system_tool("cmd.exe"))
+        .args(["/d", "/c", "mklink", "/J"])
+        .arg(&link)
+        .arg(&target)
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!(
+            "mklink /J failed: {} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )));
+    }
+    Ok(())
+}
+
+fn native_mklink_path(path: &Path) -> io::Result<PathBuf> {
+    // `join` keeps a `/` inside a single pushed segment. Rebuild from components
+    // so the command line cannot contain `current/versions`.
+    let absolute = std::env::current_dir()?.join(path);
+    let mut native = PathBuf::new();
+    for component in absolute.components() {
+        native.push(component.as_os_str());
+    }
+    let text = native
+        .to_str()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "junction path is not Unicode"))?;
+    if text.contains('/') || !native.is_absolute() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("refusing mklink path that is not an absolute native-separator path: {text}"),
+        ));
+    }
+    Ok(native)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::native_mklink_path;
+
+    #[test]
+    fn mklink_paths_drop_forward_slashes() {
+        let slashy = std::env::temp_dir().join("current/versions");
+        let native = native_mklink_path(&slashy).unwrap();
+        let text = native.to_str().unwrap();
+        assert!(native.is_absolute(), "{text}");
+        assert!(!text.contains('/'), "{text}");
+        assert!(text.ends_with(r"\current\versions"), "{text}");
     }
 }
 

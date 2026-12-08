@@ -115,6 +115,8 @@ fn write_package(path: &Path, version: &str, data: &[u8]) -> String {
         ("lib/app/Fixture_ExecutionStub.exe", b"stub"),
     ];
     let mut zip = ZipWriter::new(File::create(path).unwrap());
+    zip.start_file("FixtureApp.nuspec", SimpleFileOptions::default()).unwrap();
+    zip.write_all(manifest.as_bytes()).unwrap();
     let mut records = Vec::new();
     for (name, bytes) in entries {
         zip.start_file(name, SimpleFileOptions::default()).unwrap();

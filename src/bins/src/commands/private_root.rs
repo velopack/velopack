@@ -182,6 +182,21 @@ fn open_directory(path: &Path) -> Result<File> {
     Ok(file)
 }
 
+fn descendant_components<'a>(root: &Path, path: &'a Path) -> Result<Vec<&'a OsStr>> {
+    let relative = path.strip_prefix(root).context("Directory is outside the verified root")?;
+    let components = relative
+        .components()
+        .map(|part| match part {
+            Component::Normal(name) => Ok(name),
+            _ => bail!("Directory is not a normalized descendant of the verified root"),
+        })
+        .collect::<Result<Vec<_>>>()?;
+    if components.is_empty() {
+        bail!("Directory must be below the verified root");
+    }
+    Ok(components)
+}
+
 /// Point-in-time ACL/owner verification and pinned directory ancestors.
 ///
 /// The existing per-user install is assumed private throughout its relevant
@@ -269,6 +284,28 @@ impl PrivateRoot {
         Ok(directory)
     }
 
+    fn open_descendant_directories(&self, path: &Path, include_leaf: bool) -> Result<Vec<File>> {
+        let components = descendant_components(&self.root, path)?;
+        let count = components.len() - usize::from(!include_leaf);
+        let mut current = self.root.clone();
+        let mut directories = Vec::with_capacity(count);
+        for component in components.into_iter().take(count) {
+            current.push(component);
+            let directory = open_directory(&current).with_context(|| format!("Cannot pin {:?}", current))?;
+            check_security(&directory, &self.user, false, false).with_context(|| format!("Untrusted directory {:?}", current))?;
+            directories.push(directory);
+        }
+        Ok(directories)
+    }
+
+    /// Validate and pin every directory between the root and a descendant.
+    /// Pins remain held until this guard is dropped.
+    pub fn pin_descendant_directory(&mut self, path: &Path) -> Result<()> {
+        let directories = self.open_descendant_directories(path, true)?;
+        self._directories.extend(directories);
+        Ok(())
+    }
+
     /// Open a direct child file without following reparse points, rejecting
     /// untrusted ACLs and hard links. The returned handle denies writes.
     pub fn open_child_file(&self, path: &Path) -> Result<File> {
@@ -288,6 +325,12 @@ impl PrivateRoot {
     /// Reject unexpected ACLs or reparse points in a completed tree.
     pub fn check_tree(&self, stage: &Path) -> Result<()> {
         self.check_tree_inner(stage, false, None)
+    }
+
+    /// Check a nested tree only after validating and pinning all its parents.
+    pub fn check_descendant_tree(&self, stage: &Path) -> Result<()> {
+        let _parents = self.open_descendant_directories(stage, false)?;
+        self.check_tree_entries(stage, false, None)
     }
 
     /// Validate a workspace while the caller exclusively holds its lease file.
@@ -311,6 +354,10 @@ impl PrivateRoot {
         if stage.parent() != Some(self.root.as_path()) {
             bail!("Prepared directory is outside the verified root");
         }
+        self.check_tree_entries(stage, no_other_access, held_lease)
+    }
+
+    fn check_tree_entries(&self, stage: &Path, no_other_access: bool, held_lease: Option<&Path>) -> Result<()> {
         let mut pending = vec![stage.to_path_buf()];
         while let Some(path) = pending.pop() {
             let metadata = fs::symlink_metadata(&path)?;
@@ -337,5 +384,29 @@ impl PrivateRoot {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn descendant_components_reject_roots_siblings_and_parent_traversal() {
+        let root = Path::new(r"C:\private\app");
+        let valid = Path::new(r"C:\private\app\current\versions\2.0.0");
+        assert_eq!(
+            descendant_components(root, valid).unwrap(),
+            vec![OsStr::new("current"), OsStr::new("versions"), OsStr::new("2.0.0")]
+        );
+        for invalid in [
+            r"C:\private\app",
+            r"C:\private\application\current",
+            r"C:\private\app\current\..\..\outside",
+            r"D:\private\app\current",
+            r"\\server\share\current",
+        ] {
+            assert!(descendant_components(root, Path::new(invalid)).is_err(), "{invalid}");
+        }
     }
 }

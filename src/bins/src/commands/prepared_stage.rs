@@ -359,6 +359,24 @@ pub fn select_prepared_package(package: &Path, destination: &Path, expected_pack
     }
 }
 
+/// Authenticate an archive for ordinary extraction without inspecting an
+/// untrusted stage. Unsafe archive structures still fail rather than falling
+/// back, and the returned package remains pinned against writes and deletion.
+pub(crate) fn authenticated_fallback(package: &Path, expected_package_sha256: &str, reason: String) -> Result<PreparedDecision> {
+    let (mut archive, _) = open_package(package, Some(expected_package_sha256))?;
+    let reason = match scan_package(&mut archive) {
+        Ok(_) => reason,
+        Err(error) if error.downcast_ref::<UnsupportedManifest>().is_some() || error.downcast_ref::<MalformedManifest>().is_some() => {
+            format!("{reason}; {error:#}")
+        }
+        Err(error) => return Err(error),
+    };
+    Ok(PreparedDecision::LegacyFallback {
+        reason,
+        package: VerifiedPackage { _archive: archive },
+    })
+}
+
 fn verify_tree(plan: &PayloadPlan, destination: &Path) -> Result<()> {
     let mut expected_files = HashMap::new();
     let mut expected_dirs = HashSet::new();
@@ -500,4 +518,54 @@ fn prepare_impl(
         let _ = fs::remove_dir_all(destination);
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zip::{write::SimpleFileOptions, ZipWriter};
+
+    fn write_archive(path: &Path, payload_path: &str, manifest: Option<&str>) -> String {
+        let mut archive = ZipWriter::new(File::create(path).unwrap());
+        archive.start_file(payload_path, SimpleFileOptions::default()).unwrap();
+        archive.write_all(b"payload").unwrap();
+        if let Some(manifest) = manifest {
+            archive.start_file(MANIFEST, SimpleFileOptions::default()).unwrap();
+            archive.write_all(manifest.as_bytes()).unwrap();
+        }
+        archive.finish().unwrap();
+        Sha256::digest(fs::read(path).unwrap()).iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
+    #[test]
+    fn authenticated_fallback_pins_safe_packages_with_or_without_a_usable_manifest() {
+        let payload_hash: String = Sha256::digest(b"payload").iter().map(|byte| format!("{byte:02x}")).collect();
+        let valid = format!(r#"{{"version":1,"files":[{{"path":"lib/app/content.bin","sha256":"{payload_hash}"}}]}}"#);
+        for manifest in [Some(valid.as_str()), None, Some("{")] {
+            let root = tempfile::tempdir().unwrap();
+            let path = root.path().join("package.nupkg");
+            let digest = write_archive(&path, "lib/app/content.bin", manifest);
+
+            let decision = authenticated_fallback(&path, &digest, "untrusted stage".into()).unwrap();
+            let PreparedDecision::LegacyFallback { reason, package } = decision else {
+                panic!("untrusted stage must not be selected");
+            };
+            assert!(reason.contains("untrusted stage"));
+            assert!(OpenOptions::new().write(true).open(&path).is_err());
+            assert!(fs::rename(&path, root.path().join("renamed.nupkg")).is_err());
+            drop(package);
+            assert!(OpenOptions::new().write(true).open(&path).is_ok());
+        }
+    }
+
+    #[test]
+    fn authenticated_fallback_rejects_bad_digests_and_unsafe_archives() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("package.nupkg");
+        let digest = write_archive(&path, "lib/app/../outside.bin", None);
+
+        assert!(authenticated_fallback(&path, &digest, "untrusted stage".into()).is_err());
+        assert!(authenticated_fallback(&path, &"0".repeat(64), "untrusted stage".into()).is_err());
+        assert!(!root.path().join("outside.bin").exists());
+    }
 }

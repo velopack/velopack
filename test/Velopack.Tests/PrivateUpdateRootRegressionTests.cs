@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -90,7 +91,12 @@ public class PrivateUpdateRootRegressionTests
     [InlineData("root", FileSystemRights.ChangePermissions)]
     [InlineData("packages", FileSystemRights.CreateDirectories)]
     [InlineData("packages", FileSystemRights.TakeOwnership)]
+    [InlineData("ancestor", FileSystemRights.Delete)]
     [InlineData("ancestor", FileSystemRights.DeleteSubdirectoriesAndFiles)]
+    [InlineData("ancestor", FileSystemRights.WriteAttributes)]
+    [InlineData("ancestor", FileSystemRights.WriteExtendedAttributes)]
+    // Effective Authenticated Users ACE observed on a Windows Sandbox volume root.
+    [InlineData("ancestor", (FileSystemRights) 0x1301bf)]
     public void UntrustedDirectoryMutationRightsAreRejected(string location, FileSystemRights rights)
     {
         RequireQualifiedRunner();
@@ -116,15 +122,38 @@ public class PrivateUpdateRootRegressionTests
     }
 
     [Fact]
-    public void RootAndPackagesCannotBeRenamedWhileGuardIsHeld()
+    public void AncestorAddDirectoryAndInheritOnlyWriteAreAcceptedWhenChildIsPrivate()
+    {
+        RequireQualifiedRunner();
+        using var fixture = new Fixture();
+        fixture.AssertBaselineAccepted();
+        var directory = new DirectoryInfo(fixture.Parent);
+        var security = directory.GetAccessControl();
+        var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+        security.AddAccessRule(new FileSystemAccessRule(
+            everyone, FileSystemRights.CreateDirectories, AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(
+            everyone, FileSystemRights.Modify,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.InheritOnly, AccessControlType.Allow));
+        directory.SetAccessControl(security);
+
+        using var guard = PrivateUpdateRoot.Open(fixture.Root, fixture.Packages);
+    }
+
+    [Fact]
+    public void AncestorRootAndPackagesCannotBeRenamedWhileGuardIsHeld()
     {
         RequireQualifiedRunner();
         using var fixture = new Fixture();
         fixture.AssertBaselineAccepted();
         using (PrivateUpdateRoot.Open(fixture.Root, fixture.Packages)) {
+            Assert.ThrowsAny<IOException>(() => Directory.Move(fixture.Parent, fixture.Parent + "-moved"));
             Assert.ThrowsAny<IOException>(() => Directory.Move(fixture.Packages, fixture.Packages + "-moved"));
             Assert.ThrowsAny<IOException>(() => Directory.Move(fixture.Root, fixture.Root + "-moved"));
         }
+        Directory.Move(fixture.Parent, fixture.Parent + "-moved");
+        Directory.Move(fixture.Parent + "-moved", fixture.Parent);
         Directory.Move(fixture.Packages, fixture.Packages + "-moved");
         Directory.Move(fixture.Packages + "-moved", fixture.Packages);
         Directory.Move(fixture.Root, fixture.Root + "-moved");
@@ -279,6 +308,38 @@ public class PrivateUpdateRootRegressionTests
         Assert.True(error is IOException or Win32Exception, $"Expected safe rejection; got {error?.ToString() ?? "success"}");
     }
 
+    [Fact]
+    public void JunctionPackagesDirectoryIsRejectedWithoutTouchingTarget()
+    {
+        RequireQualifiedRunner();
+        using var fixture = new Fixture();
+        fixture.AssertBaselineAccepted();
+        var target = Path.Combine(fixture.Root, "real-packages");
+        Directory.Move(fixture.Packages, target);
+        var canary = Path.Combine(target, "canary");
+        File.WriteAllText(canary, "untouched target");
+        var startInfo = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe")) {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in new[] { "/d", "/c", "mklink", "/J", fixture.Packages, target })
+            startInfo.ArgumentList.Add(argument);
+        using var process = Process.Start(startInfo) ?? throw new IOException("Could not start mklink.");
+        var output = process.StandardOutput.ReadToEnd();
+        var errorOutput = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, $"Could not create an isolated NTFS junction: {output} {errorOutput}");
+        Assert.True((File.GetAttributes(fixture.Packages) & FileAttributes.ReparsePoint) != 0);
+
+        var error = Record.Exception(() => {
+            using var guard = PrivateUpdateRoot.Open(fixture.Root, fixture.Packages);
+        });
+        Assert.True(error is IOException or Win32Exception, $"Expected safe rejection; got {error?.ToString() ?? "success"}");
+        Assert.Equal("untouched target", File.ReadAllText(canary));
+    }
+
     private static void RequireQualifiedRunner() =>
         Assert.SkipUnless(OperatingSystem.IsWindows() &&
             Environment.GetEnvironmentVariable("VELOPACK_RUN_PRIVATE_ROOT_TESTS") == "1",
@@ -327,7 +388,47 @@ public class PrivateUpdateRootRegressionTests
 
         public void Dispose()
         {
-            if (Directory.Exists(Parent)) Directory.Delete(Parent, recursive: true);
+            if (!ExistsWithoutFollowing(Parent))
+                return;
+            // Recursive delete follows a packages junction and can throw
+            // UnauthorizedAccessException, or delete a target outside this fixture.
+            // Remove each reparse point as a link, then delete the real tree once.
+            RemoveReparsePointsWithoutFollowing(Parent);
+            if (IsReparsePoint(Parent)) {
+                Directory.Delete(Parent, recursive: false);
+                return;
+            }
+            Directory.Delete(Parent, recursive: true);
         }
+
+        private static void RemoveReparsePointsWithoutFollowing(string directory)
+        {
+            if (IsReparsePoint(directory))
+                return;
+            foreach (var child in new DirectoryInfo(directory).EnumerateFileSystemInfos()) {
+                if ((child.Attributes & FileAttributes.ReparsePoint) != 0) {
+                    if ((child.Attributes & FileAttributes.Directory) != 0)
+                        Directory.Delete(child.FullName, recursive: false);
+                    else
+                        child.Delete();
+                    continue;
+                }
+                if ((child.Attributes & FileAttributes.Directory) != 0)
+                    RemoveReparsePointsWithoutFollowing(child.FullName);
+            }
+        }
+
+        private static bool ExistsWithoutFollowing(string path)
+        {
+            try {
+                File.GetAttributes(path);
+                return true;
+            } catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) {
+                return false;
+            }
+        }
+
+        private static bool IsReparsePoint(string path) =>
+            (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
     }
 }

@@ -163,7 +163,7 @@ pub fn try_cleanup_abandoned_workspaces(root: &Path) -> Result<usize> {
 /// termination, registry or shortcuts are used.
 pub fn prepare(root: &Path, package: &Path, expected_sha256: &str) -> Result<()> {
     let name = package_name(root, package)?;
-    let private = PrivateRoot::open(root)?;
+    let mut private = PrivateRoot::open(root)?;
     let _packages = private.open_child_directory(&root.join("packages"))?;
     let _lock = package_lock(root)?;
     cleanup_abandoned_workspaces(&private)?;
@@ -186,19 +186,31 @@ pub fn prepare(root: &Path, package: &Path, expected_sha256: &str) -> Result<()>
         let extracted_package = prepared_stage::verify_prepared_package(package, &partial, expected_sha256)?;
         let mut bundle = load_bundle_from_file_handle(extracted_package.into_file())?;
         let target_manifest = bundle.read_manifest()?;
+        let current = root.join("current");
+        let _current_guard = private.open_child_directory(&current)?;
+        private.check_current_compatibility(&current)?;
         let Some(old_manifest) = super::versioned_layout::active_manifest(root)? else {
             bail!("Background preparation requires an eligible versioned application layout; the full package remains available for ordinary apply");
         };
         if !super::versioned_layout::supports_application(root, &old_manifest, &target_manifest, &bundle) {
             bail!("Background preparation requires an eligible versioned application layout; the full package remains available for ordinary apply");
         }
+        // The parent is pinned and private before creating or opening the
+        // versions directory. Never follow a pre-existing junction here.
+        let versions = current.join("versions");
+        match fs::symlink_metadata(&versions) {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => fs::create_dir(&versions)?,
+            Err(error) => return Err(error.into()),
+        }
+        private.pin_descendant_directory(&versions)?;
         if !super::versioned_layout::has_versioned_layout(root) {
-            let mut verify_legacy = |directory: &Path| private.check_tree(directory);
+            let mut verify_legacy = |directory: &Path| private.check_descendant_tree(directory);
             super::versioned_layout::snapshot_legacy_verified_with_observer(root, &old_manifest, &mut verify_legacy, &mut |_| Ok(()))?;
         }
         let mut verify_version = |directory: &Path| {
             let _package = prepared_stage::verify_prepared_package(package, directory, expected_sha256)?;
-            private.check_tree(directory)?;
+            private.check_descendant_tree(directory)?;
             Ok(())
         };
         super::versioned_layout::prepare_versioned_update_with_observer(root, &partial, expected_sha256, &mut verify_version, &mut |_| Ok(()))?;
@@ -267,13 +279,14 @@ impl Candidate {
 
 /// Select a completed preparation while the caller holds the package lock.
 /// Ineligible roots and unusable receipts select ordinary legacy behavior.
-/// Digest failures and unsafe archive structures are returned as errors.
+/// Unsafe stages or version trees select authenticated legacy extraction;
+/// digest failures and unsafe archive structures are returned as errors.
 pub fn select(root: &Path, package: &Path) -> Result<Option<Candidate>> {
     let name = match package_name(root, package) {
         Ok(name) => name,
         Err(_) => return Ok(None),
     };
-    let private = match PrivateRoot::open(root) {
+    let mut private = match PrivateRoot::open(root) {
         Ok(private) => private,
         Err(error) => {
             info!("Prepared activation unavailable: {error:#}");
@@ -292,7 +305,20 @@ pub fn select(root: &Path, package: &Path) -> Result<Option<Candidate>> {
         _ => return Ok(None),
     };
     let stage = prepared_directory(root);
-    let decision = prepared_stage::select_prepared_package(package, &stage, &receipt.sha256)?;
+    let trusted_stage = (|| -> Result<File> {
+        let stage_guard = private.open_child_directory(&stage)?;
+        private.check_tree(&stage)?;
+        let current = root.join("current");
+        private.pin_descendant_directory(&current.join("versions"))?;
+        private.check_current_compatibility(&current)?;
+        Ok(stage_guard)
+    })();
+    let decision = match trusted_stage {
+        // The stage is pinned throughout verification. Prepared versioned
+        // activation uses the separate, checked current/versions tree.
+        Ok(_stage_guard) => prepared_stage::select_prepared_package(package, &stage, &receipt.sha256)?,
+        Err(error) => prepared_stage::authenticated_fallback(package, &receipt.sha256, format!("Untrusted prepared state: {error:#}"))?,
+    };
     Ok(Some(Candidate {
         decision,
         sha256: receipt.sha256,
