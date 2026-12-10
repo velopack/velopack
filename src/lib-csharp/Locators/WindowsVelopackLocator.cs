@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.Versioning;
 using Velopack.Logging;
@@ -109,7 +109,8 @@ namespace Velopack.Locators
                 // this is an attempt to handle the case where we are running in a nested current directory.
                 var rootDir = ourPath.Substring(0, ixCurrent);
                 var currentDir = Path.Combine(rootDir, "current");
-                var manifestFile = Path.Combine(currentDir, CoreUtil.SpecVersionFileName);
+                var isVersioned = ourPath.IndexOf("\\current\\versions\\", StringComparison.OrdinalIgnoreCase) >= 0;
+                var manifestFile = Path.Combine(isVersioned ? myDirPath : currentDir, CoreUtil.SpecVersionFileName);
                 possibleUpdateExe = Path.GetFullPath(Path.Combine(rootDir, "Update.exe"));
                 // we only support parsing a manifest when we're in a nested current directory. no legacy fallback.
                 if (File.Exists(possibleUpdateExe) && PackageManifest.TryParseFromFile(manifestFile, out var manifest)) {
@@ -119,7 +120,7 @@ namespace Velopack.Locators
                     UpdateExePath = possibleUpdateExe;
                     AppId = manifest.Id;
                     CurrentlyInstalledVersion = manifest.Version;
-                    AppContentDir = currentDir;
+                    AppContentDir = isVersioned ? myDirPath : currentDir;
                     Channel = manifest.Channel;
                     CurrentReleaseNotesMarkdown = manifest.ReleaseNotes;
                     CurrentReleaseNotesHtml = manifest.ReleaseNotesHtml;

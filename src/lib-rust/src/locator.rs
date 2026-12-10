@@ -9,6 +9,8 @@ use uuid::Uuid;
 
 #[cfg(windows)]
 use crate::known_path::get_local_app_data;
+#[cfg(target_os = "windows")]
+use std::os::windows::fs::MetadataExt;
 
 bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -47,6 +49,15 @@ impl ShortcutLocationFlags {
         flags
     }
 }
+
+/// Filename of the current immutable-version selection record.
+pub const VERSIONED_ACTIVE_FILE: &str = ".velopack-active";
+/// Filename of the last known-good immutable-version selection record.
+pub const VERSIONED_PREVIOUS_FILE: &str = ".velopack-active.previous";
+/// Directory containing immutable application versions.
+pub const VERSIONED_DIR_NAME: &str = "versions";
+/// Marker filename written only after a version payload is completely staged.
+pub const VERSIONED_COMPLETE_FILE: &str = ".velopack-complete";
 
 /// VelopackLocator provides some utility functions for locating the current app important paths (eg. path to packages, update binary, and so forth).
 #[allow(non_snake_case)]
@@ -239,6 +250,19 @@ impl VelopackLocator {
         self.paths.CurrentBinaryDir.clone()
     }
 
+    /// Returns the app working directory, preserving current/ as the process
+    /// working directory when the executable is selected from a version folder.
+    pub fn get_launch_working_dir(&self) -> PathBuf {
+        let current_bin = self.get_current_bin_dir();
+        #[cfg(target_os = "windows")]
+        if current_bin.parent().and_then(Path::file_name) == Some(std::ffi::OsStr::new(VERSIONED_DIR_NAME)) {
+            if let Some(current) = current_bin.parent().and_then(Path::parent) {
+                return current.to_path_buf();
+            }
+        }
+        current_bin
+    }
+
     /// Returns a clone of the current app's manifest.
     pub fn get_manifest(&self) -> Manifest {
         self.manifest.clone()
@@ -325,7 +349,17 @@ impl VelopackLocator {
             .unwrap_or_else(|| format!("velopack.{}", self.manifest.id))
     }
 
-    /// Returns a copy of the current VelopackLocator with the manifest field set to the given manifest.
+    /// Clone this locator with app payload paths rooted at an immutable version directory.
+    pub fn clone_self_with_new_manifest_at_dir(&self, manifest: &Manifest, directory: &Path) -> VelopackLocator {
+        let mut paths = self.paths.clone();
+        paths.ManifestPath = directory.join("sq.version");
+        paths.CurrentBinaryDir = directory.to_path_buf();
+        VelopackLocator {
+            paths,
+            manifest: manifest.clone(),
+        }
+    }
+    /// Returns a copy of this locator with the supplied app manifest.
     pub fn clone_self_with_new_manifest(&self, manifest: &Manifest) -> VelopackLocator {
         VelopackLocator {
             paths: self.paths.clone(),
@@ -374,21 +408,122 @@ impl VelopackLocator {
     }
 }
 
-/// Create a paths object containing default / ideal paths for a given root directory
-/// Generally, this should not be used except for installing the app for the first time.
+/// Validate a directory as a complete versioned application payload.
+#[cfg(target_os = "windows")]
+fn is_valid_versioned_dir(directory: &Path, version: &Version) -> bool {
+    let directory_metadata = match std::fs::symlink_metadata(directory) {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    if !directory_metadata.is_dir() || directory_metadata.file_attributes() & 0x400 != 0 {
+        return false;
+    }
+    let marker_path = directory.join(VERSIONED_COMPLETE_FILE);
+    let marker_metadata = match std::fs::symlink_metadata(&marker_path) {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    if !marker_metadata.is_file()
+        || marker_metadata.file_attributes() & 0x400 != 0
+        || std::fs::read_to_string(marker_path).ok().as_deref().map(str::trim) != Some(version.to_string().as_str())
+    {
+        return false;
+    }
+    let manifest_path = directory.join("sq.version");
+    let manifest_metadata = match std::fs::symlink_metadata(&manifest_path) {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    if !manifest_metadata.is_file() || manifest_metadata.file_attributes() & 0x400 != 0 {
+        return false;
+    }
+    let manifest = match read_current_manifest(&manifest_path) {
+        Ok(manifest) => manifest,
+        Err(_) => return false,
+    };
+    let mut components = Path::new(&manifest.main_exe).components();
+    let executable = directory.join(&manifest.main_exe);
+    let executable_metadata = match std::fs::symlink_metadata(executable) {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    manifest.version == *version
+        && matches!(components.next(), Some(std::path::Component::Normal(_)))
+        && components.next().is_none()
+        && executable_metadata.is_file()
+        && executable_metadata.file_attributes() & 0x400 == 0
+}
+
+/// Resolve the committed selection, then its previous version, and finally the
+/// newest complete version as a last-resort route if both records are damaged.
+#[cfg(target_os = "windows")]
+fn resolve_versioned_active_dir(root: &Path) -> Option<PathBuf> {
+    let current = root.join("current");
+    let current_metadata = std::fs::symlink_metadata(&current).ok()?;
+    if !current_metadata.is_dir() || current_metadata.file_attributes() & 0x400 != 0 {
+        return None;
+    }
+    let versions = current.join(VERSIONED_DIR_NAME);
+    let versions_metadata = std::fs::symlink_metadata(&versions).ok()?;
+    if !versions_metadata.is_dir() || versions_metadata.file_attributes() & 0x400 != 0 {
+        return None;
+    }
+    for selection_name in [VERSIONED_ACTIVE_FILE, VERSIONED_PREVIOUS_FILE] {
+        let selection_path = current.join(selection_name);
+        let selection_metadata = match std::fs::symlink_metadata(&selection_path) {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        if !selection_metadata.is_file() || selection_metadata.file_attributes() & 0x400 != 0 {
+            continue;
+        }
+        let value = match std::fs::read_to_string(selection_path) {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        let value = value.trim();
+        let version = match Version::parse(value) {
+            Ok(version) if version.to_string() == value => version,
+            _ => continue,
+        };
+        let directory = versions.join(value);
+        if is_valid_versioned_dir(&directory, &version) {
+            return Some(directory);
+        }
+    }
+    let mut candidates: Vec<Version> = std::fs::read_dir(&versions)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .and_then(|value| Version::parse(value).ok())
+                .filter(|version| version.to_string() == entry.file_name().to_string_lossy())
+        })
+        .collect();
+    candidates.sort_by(|left, right| right.cmp(left));
+    candidates.into_iter().find_map(|version| {
+        let directory = versions.join(version.to_string());
+        is_valid_versioned_dir(&directory, &version).then_some(directory)
+    })
+}
+
+/// Create a paths object containing the ideal locations for a Windows installation.
 #[cfg(target_os = "windows")]
 pub fn create_config_from_root_dir<P: AsRef<std::path::Path>>(root_dir: P) -> VelopackLocatorConfig {
     let root_dir = root_dir.as_ref();
+    let current = root_dir.join("current");
+    let content_dir = resolve_versioned_active_dir(root_dir).unwrap_or_else(|| current.clone());
     VelopackLocatorConfig {
         RootAppDir: root_dir.to_path_buf(),
         UpdateExePath: root_dir.join("Update.exe"),
         PackagesDir: root_dir.join("packages"),
-        ManifestPath: root_dir.join("current").join("sq.version"),
-        CurrentBinaryDir: root_dir.join("current"),
+        ManifestPath: content_dir.join("sq.version"),
+        CurrentBinaryDir: content_dir,
         IsPortable: root_dir.join(".portable").exists(),
     }
 }
-
 /// LocationContext is an enumeration of possible contexts for locating the current app manifest.
 #[derive(Debug, Clone)]
 pub enum LocationContext {

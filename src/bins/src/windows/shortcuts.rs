@@ -110,7 +110,12 @@ unsafe fn unsafe_update_app_manifest_lnks(next_app: &VelopackLocator, previous_a
     let app_authors = next_app.get_manifest_authors();
     let app_model_id: Option<String> = next_app.get_manifest_shortcut_aumid();
     let app_main_exe = next_app.get_main_exe_path();
-    let app_work_dir = next_app.get_current_bin_dir();
+    let launcher_name = app_main_exe.file_name().unwrap_or_default().to_string_lossy();
+    let app_launcher_exe = crate::commands::versioned_layout::stable_launcher_path(&root_path, &launcher_name);
+    let app_work_dir = app_launcher_exe
+        .parent()
+        .unwrap_or_else(|| app_main_exe.parent().unwrap_or(&root_path))
+        .to_path_buf();
 
     info!("App Model ID: {:?}", app_model_id);
     let mut current_shortcuts = unsafe_get_shortcuts_for_root_dir(root_path);
@@ -130,7 +135,7 @@ unsafe fn unsafe_update_app_manifest_lnks(next_app: &VelopackLocator, previous_a
                 "Shortcut {:?} target does not exist, updating to mainExe and setting workdir to current.",
                 lnk.get_link_path()
             );
-            if let Err(e) = lnk.set_target_path(&app_main_exe) {
+            if let Err(e) = lnk.set_target_path(&app_launcher_exe) {
                 warn!("Failed to update shortcut target: {}", e);
             }
             if let Err(e) = lnk.set_working_directory(&app_work_dir) {
@@ -162,7 +167,7 @@ unsafe fn unsafe_update_app_manifest_lnks(next_app: &VelopackLocator, previous_a
 
     // rename existing shortcuts if packTitle has changed
     let last_app_name = previous_app.map(|a| a.get_manifest_title()).unwrap_or(app_title.clone());
-    let shortcuts_to_rename = unsafe_find_best_rename_candidates(&last_app_name, &app_main_exe, current_shortcuts);
+    let shortcuts_to_rename = unsafe_find_best_rename_candidates(&last_app_name, &app_launcher_exe, current_shortcuts);
     for (flag, path) in shortcuts_to_rename {
         let shortcut_file_name = get_shortcut_filename(&app_id, &app_title);
 
@@ -209,7 +214,7 @@ unsafe fn unsafe_update_app_manifest_lnks(next_app: &VelopackLocator, previous_a
 
         match Lnk::create_new() {
             Ok(mut lnk) => {
-                if let Err(e) = lnk.set_target_path(&app_main_exe) {
+                if let Err(e) = lnk.set_target_path(&app_launcher_exe) {
                     warn!("Failed to set target path: {}", e);
                     break;
                 }

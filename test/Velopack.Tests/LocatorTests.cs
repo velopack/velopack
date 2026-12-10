@@ -56,6 +56,25 @@ public class LocatorTests
         """;
 
     [Fact]
+    public void WindowsLocatorFindsManifestForVersionedPayloadDirectory()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
+        using var logger = _output.BuildLoggerFor<LocatorTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var rootDir);
+        var versionDir = Directory.CreateDirectory(Path.Combine(rootDir, "current", "versions", "1.2.3"));
+        File.WriteAllText(Path.Combine(rootDir, "Update.exe"), "");
+        File.WriteAllText(Path.Combine(versionDir.FullName, CoreUtil.SpecVersionFileName), ManifestWithoutNotes);
+        var exePath = Path.Combine(versionDir.FullName, "MyCoolApp.exe");
+        File.WriteAllText(exePath, "");
+
+        var locator = new WindowsVelopackLocator(new FakeProcess(exePath), logger.ToVelopackLogger());
+
+        Assert.Equal(rootDir, locator.RootAppDir);
+        Assert.Equal(versionDir.FullName, locator.AppContentDir);
+        Assert.Equal(new SemanticVersion(1, 2, 3), locator.CurrentlyInstalledVersion);
+    }
+
+    [Fact]
     public void WindowsLocatorReadsReleaseNotesFromManifest()
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");

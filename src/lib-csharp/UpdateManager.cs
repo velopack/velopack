@@ -19,7 +19,7 @@ namespace Velopack
     /// <summary>
     /// Provides functionality for checking for updates, downloading updates, and applying updates to the current application.
     /// </summary>
-    public class UpdateManager
+    public partial class UpdateManager
     {
         /// <summary> The currently installed application Id. This would be what you set when you create your release.</summary>
         public virtual string? AppId => Locator.AppId;
@@ -209,7 +209,24 @@ namespace Velopack
             var deltas = feed.Where(r => r.Type == VelopackAssetType.Delta && r.Version > deltaFromVer && r.Version <= latestRemoteFull.Version)
                 .ToArray();
             Log.Debug($"Found {deltas.Length} delta release(s) between {deltaFromVer} and {latestRemoteFull.Version}.");
-            return new UpdateInfo(latestRemoteFull, false, latestLocalFull, deltas);
+            // A known intermediate full release with no delta makes the chain
+            // incomplete. Do not construct from a known skipped version.
+            if (feed.Any(r => r.Type == VelopackAssetType.Full && r.Version > deltaFromVer && r.Version < latestRemoteFull.Version &&
+                String.Equals(r.PackageId, latestRemoteFull.PackageId, StringComparison.OrdinalIgnoreCase) &&
+                !deltas.Any(d => d.Version == r.Version))) {
+                Log.Info("An intermediate delta is missing; using the full release.");
+                return new UpdateInfo(latestRemoteFull, false);
+            }
+            // The local package's metadata does not authenticate its own bytes.
+            // A matching full release from the source supplies independent evidence.
+            var authenticatedBase = feed.FirstOrDefault(r =>
+                r.Type == VelopackAssetType.Full &&
+                r.Version == latestLocalFull.Version &&
+                String.Equals(r.PackageId, latestLocalFull.PackageId, StringComparison.OrdinalIgnoreCase) &&
+                !String.IsNullOrEmpty(r.FileName) && !String.IsNullOrEmpty(latestLocalFull.FileName) &&
+                PathUtil.FullPathEquals(Locator.GetLocalPackagePath(r), Locator.GetLocalPackagePath(latestLocalFull)) &&
+                !String.IsNullOrEmpty(r.SHA256));
+            return new UpdateInfo(latestRemoteFull, false, latestLocalFull, deltas, authenticatedBase);
         }
 
         /// <inheritdoc cref="DownloadUpdatesAsync(UpdateInfo, Action{int}, CancellationToken)"/>

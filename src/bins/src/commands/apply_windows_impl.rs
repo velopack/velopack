@@ -6,7 +6,12 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use velopack::{bundle::load_bundle_from_file, constants, locator::VelopackLocator, process};
+use velopack::{
+    bundle::{load_bundle_from_file, load_bundle_from_file_handle},
+    constants,
+    locator::VelopackLocator,
+    process,
+};
 
 fn remove_temp_dir_timed(path: &Path) {
     if !path.exists() {
@@ -63,12 +68,18 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
         let _ = fs::remove_file(package);
         e
     })?;
-    let new_app_manifest = bundle.read_manifest().map_err(|e| {
+    let mut new_app_manifest = bundle.read_manifest().map_err(|e| {
         warn!("Deleting package {:?} to prevent update loop: {}", package, e);
         let _ = fs::remove_file(package);
         e
     })?;
-    let new_locator = old_locator.clone_self_with_new_manifest(&new_app_manifest);
+    let mut new_locator = old_locator.clone_self_with_new_manifest(&new_app_manifest);
+    let mut versioned_supported = super::versioned_layout::supports_application(&root_path, &old_locator.get_manifest(), &new_app_manifest, &bundle);
+    if super::versioned_layout::has_versioned_layout(&root_path) && !versioned_supported {
+        bail!(
+            "This installation uses a stable versioned launcher, but this package cannot safely activate a complete version. Update was not applied."
+        );
+    }
 
     if !windows::is_directory_writable(&root_path) {
         if process::is_current_process_elevated() {
@@ -83,7 +94,7 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
                 "--package".into(),
                 package.into(),
                 "--rootDir".into(),
-                root_path.into(),
+                root_path.clone().into(),
                 "--packageDir".into(),
                 packages_dir.into(),
             ];
@@ -114,6 +125,10 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
                     info!("Elevated process has not required waiting.");
                 }
             }
+            if versioned_supported {
+                let config = velopack::locator::create_config_from_root_dir(&root_path);
+                return VelopackLocator::new(&config).context("Unable to resolve the elevated update's active version");
+            }
             return Ok(new_locator);
         }
     }
@@ -122,6 +137,50 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
     // the non-elevated parent would hold the lock while waiting for the elevated child,
     // which would also try to acquire the lock — causing a deadlock.
     let _mutex = old_locator.try_get_exclusive_lock()?;
+
+    // A prior prepared backup must never be confused with the backup of a
+    // later legacy swap. Keep it intact under a distinct name before either
+    // path can move current.
+    let backup = root_path.join(".velopack-previous");
+    match fs::symlink_metadata(&backup) {
+        Ok(_) => {
+            if old_locator.get_packages_dir() != root_path.join("packages") {
+                bail!("A retained prepared backup requires the default package lock");
+            }
+            let private = super::private_root::PrivateRoot::open(&root_path)?;
+            if let Some(path) = super::prepared_transaction::quarantine_previous(&private)? {
+                info!("Preserved an earlier update backup at {:?}", path);
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+
+    // The opt-in receipt is meaningful only in a checked non-elevated per-user
+    // installation. Keep the authenticated package handle for either path.
+    let mut prepared = None;
+    if versioned_supported && old_locator.get_packages_dir() == root_path.join("packages") {
+        if let Some(candidate) = super::prepared_update::select(&root_path, package)? {
+            let (decision, digest, root_guard, packages_guard) = candidate.into_parts();
+            let (verified, ready) = match decision {
+                super::prepared_stage::PreparedDecision::Ready(package) => (package, true),
+                super::prepared_stage::PreparedDecision::LegacyFallback { reason, package } => {
+                    info!("Using legacy extraction: {reason}");
+                    (package, false)
+                }
+            };
+            bundle = load_bundle_from_file_handle(verified.into_file())?;
+            new_app_manifest = bundle.read_manifest()?;
+            new_locator = old_locator.clone_self_with_new_manifest(&new_app_manifest);
+            versioned_supported = super::versioned_layout::supports_application(&root_path, &old_locator.get_manifest(), &new_app_manifest, &bundle);
+            if super::versioned_layout::has_versioned_layout(&root_path) && !versioned_supported {
+                bail!("The prepared package cannot safely activate this stable versioned installation.");
+            }
+            if ready && versioned_supported && fs::symlink_metadata(root_path.join(".velopack-previous")).is_err() {
+                prepared = Some((digest, root_guard, packages_guard));
+            }
+        }
+    }
 
     let old_version = old_locator.get_manifest_version();
     let new_version = new_locator.get_manifest_version();
@@ -138,39 +197,102 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
     }
 
     let current_dir = old_locator.get_current_bin_dir();
-    let temp_path_new = old_locator.get_temp_dir_rand16();
+    let mut temp_path_new = old_locator.get_temp_dir_rand16();
     let temp_path_old = old_locator.get_temp_dir_rand16();
+    let mut used_versioned_layout = false;
+
+    // The versioned layout uses atomic selection records rather than directory
+    // swaps, so it does not persist hook claims. Keep the legacy recovery path
+    // for layouts that cannot host the stable launcher.
+    if !versioned_supported {
+        if let Some((digest, root_guard, _)) = prepared.as_ref() {
+            if let Err(error) = super::prepared_transaction::begin(root_guard, digest) {
+                info!("Unable to record prepared transaction; using legacy extraction: {error:#}");
+                prepared = None;
+            }
+        }
+    }
+    let mut has_hook_claim = false;
+    for name in [".velopack-obsolete-claim", ".velopack-updated-claim"] {
+        match fs::symlink_metadata(root_path.join(name)) {
+            Ok(_) => has_hook_claim = true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    let legacy_hook_guard = if !versioned_supported && prepared.is_none() && has_hook_claim {
+        if old_locator.get_packages_dir() != root_path.join("packages") {
+            bail!("A retained hook claim requires the default package lock");
+        }
+        Some(super::private_root::PrivateRoot::open(&root_path)?)
+    } else {
+        None
+    };
+    let hook_guard = if versioned_supported {
+        None
+    } else {
+        prepared.as_ref().map(|(_, guard, _)| guard).or(legacy_hook_guard.as_ref())
+    };
 
     // open a dialog showing progress...
     let reporter = dialogs::progress::show_apply_progress(&new_locator.get_manifest_title(), &new_locator.get_manifest_version_full_string());
 
     let action: Result<()> = (|| {
-        // first, extract the update to temp_path_new
-        fs::create_dir_all(&temp_path_new)?;
-        bundle
-            .extract_lib_contents_to_path(&temp_path_new, |p| {
-                reporter.set_progress(p);
-            })
-            .map_err(|e| {
-                warn!("Deleting package {:?} to prevent update loop: {}", package, e);
-                let _ = fs::remove_file(package);
-                e
-            })?;
+        // Legacy extraction remains unchanged unless a completed prepared tree
+        // has passed both package and per-user-root validation.
+        if prepared.is_none() {
+            fs::create_dir_all(&temp_path_new)?;
+            bundle
+                .extract_lib_contents_to_path(&temp_path_new, |p| {
+                    reporter.set_progress(p);
+                })
+                .map_err(|e| {
+                    warn!("Deleting package {:?} to prevent update loop: {}", package, e);
+                    let _ = fs::remove_file(package);
+                    e
+                })?;
+        }
 
         reporter.set_indeterminate();
 
         // second, run application hooks (but don't care if it fails)
-        if hook_mode == super::HookRunMode::All {
+        let run_obsolete = match hook_guard {
+            Some(guard) => super::prepared_transaction::claim_hook(guard, super::prepared_transaction::HookPhase::Obsolete)?,
+            None => true,
+        };
+        if hook_mode == super::HookRunMode::All && run_obsolete {
             crate::windows::run_hook(old_locator, constants::HOOK_CLI_OBSOLETE, 15);
         } else {
-            info!("Skipping --veloapp-obsolete hook.");
+            info!("Skipping --veloapp-obsolete hook (disabled or already claimed).");
         }
 
         // third, we try _REALLY HARD_ to stop the package
         let _ = shared::force_stop_package(&root_path);
-        // fourth, we move the current dir to temp_path_old, and fifth, we move temp_path_new into its place
-        replace_current_dir(&current_dir, &temp_path_old, &temp_path_new, 1000)?;
-
+        if versioned_supported {
+            let source = if prepared.is_some() {
+                let stage = super::prepared_update::prepared_directory(&root_path);
+                temp_path_new = stage.clone();
+                stage
+            } else {
+                temp_path_new.clone()
+            };
+            let version_dir = if let Some((digest, _, _)) = prepared.as_ref() {
+                super::versioned_layout::activate_prepared_update(
+                    &root_path,
+                    &source,
+                    &old_locator.get_manifest(),
+                    &new_app_manifest,
+                    &bundle,
+                    digest,
+                )?
+            } else {
+                super::versioned_layout::activate_update(&root_path, &source, &old_locator.get_manifest(), &new_app_manifest, &bundle)?
+            };
+            new_locator = old_locator.clone_self_with_new_manifest_at_dir(&new_app_manifest, &version_dir);
+            used_versioned_layout = true;
+        } else {
+            replace_current_dir(&current_dir, &temp_path_old, &temp_path_new, 1000)?;
+        }
         // from this point on, we're past the point of no return and should not bail
         // sixth, we write the uninstall entry
         if !old_locator.get_is_portable() {
@@ -182,10 +304,22 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
         }
 
         // seventh, we run the post-install hooks
-        if hook_mode == super::HookRunMode::All || hook_mode == super::HookRunMode::PostOnly {
+        let run_updated = match hook_guard {
+            Some(guard) => match super::prepared_transaction::claim_hook(guard, super::prepared_transaction::HookPhase::Updated) {
+                Ok(claimed) => claimed,
+                Err(error) => {
+                    // This is after the point of no return. Never replay a
+                    // possibly partial hook when its claim cannot be verified.
+                    warn!("Skipping --veloapp-updated hook: {error:#}");
+                    false
+                }
+            },
+            None => true,
+        };
+        if (hook_mode == super::HookRunMode::All || hook_mode == super::HookRunMode::PostOnly) && run_updated {
             crate::windows::run_hook(&new_locator, constants::HOOK_CLI_UPDATED, 15);
         } else {
-            info!("Skipping --veloapp-updated hook.");
+            info!("Skipping --veloapp-updated hook (disabled or already claimed).");
         }
 
         // update application shortcuts
@@ -195,8 +329,10 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
         remove_temp_dir_timed(&temp_path_new);
         remove_temp_dir_timed(&temp_path_old);
 
-        if !old_locator.get_is_portable() {
+        if !old_locator.get_is_portable() && !used_versioned_layout {
             crate::windows::create_or_update_manifest_lnks(&new_locator, Some(old_locator));
+        } else if used_versioned_layout {
+            info!("Keeping existing shortcut targets unchanged for the stable launcher.");
         }
 
         // done!
@@ -242,6 +378,11 @@ pub fn apply_package_impl(old_locator: &VelopackLocator, package: &PathBuf, hook
         // Sync stub executable(s) to root directory.
         let _ = bundle.extract_stubs_to_dir(&root_path);
 
+        if used_versioned_layout && prepared.is_some() {
+            if let Err(error) = super::prepared_update::remove_receipt(&root_path) {
+                warn!("Unable to remove preparation receipt: {error:#}");
+            }
+        }
         Ok(())
     })();
 

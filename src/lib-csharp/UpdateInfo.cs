@@ -24,6 +24,12 @@
         public VelopackAsset? BaseRelease { get; }
 
         /// <summary>
+        /// Source-authenticated metadata for <see cref="BaseRelease"/>, when available.
+        /// A checksum calculated solely from an existing local package is not sufficient.
+        /// </summary>
+        public VelopackAsset? AuthenticatedBaseRelease { get; }
+
+        /// <summary>
         /// The list of delta versions between the current version and <see cref="TargetFullRelease"/>.
         /// These will be applied in order.
         /// </summary>
@@ -33,10 +39,21 @@
         /// Create a new instance of <see cref="UpdateInfo"/>
         /// </summary>
         public UpdateInfo(VelopackAsset targetRelease, bool isDowngrade, VelopackAsset? deltaBaseRelease = null, VelopackAsset[]? deltasToTarget = null)
+            : this(targetRelease, isDowngrade, deltaBaseRelease, deltasToTarget, null)
+        {
+        }
+
+        /// <summary>
+        /// Creates update information with independently trusted metadata for the delta base.
+        /// The caller must obtain <paramref name="authenticatedBaseRelease"/> from the trusted update source.
+        /// </summary>
+        public UpdateInfo(VelopackAsset targetRelease, bool isDowngrade, VelopackAsset? deltaBaseRelease,
+            VelopackAsset[]? deltasToTarget, VelopackAsset? authenticatedBaseRelease)
         {
             TargetFullRelease = targetRelease;
             IsDowngrade = isDowngrade;
             BaseRelease = deltaBaseRelease;
+            AuthenticatedBaseRelease = authenticatedBaseRelease;
             DeltasToTarget = deltasToTarget ?? new VelopackAsset[0];
         }
 

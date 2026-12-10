@@ -33,6 +33,7 @@ pub struct BundleZip<'a> {
     zip_from_file: bool,
     zip_range: Option<&'a [u8]>,
     file_path: Option<PathBuf>,
+    pinned_copy: Option<Rc<RefCell<File>>>,
     manifest: Option<Manifest>,
 }
 
@@ -46,6 +47,25 @@ pub fn load_bundle_from_file<'a, P: AsRef<Path>>(file_name: P) -> Result<BundleZ
         zip: Rc::new(RefCell::new(zip)),
         zip_from_file: true,
         file_path: Some(file_name.to_owned()),
+        pinned_copy: None,
+        zip_range: None,
+        manifest: None,
+    })
+}
+
+/// Load a bundle from an already-open file, retaining that exact handle.
+///
+/// This lets a caller keep a verified file pinned while reading and extracting
+/// it, instead of reopening a path that might now refer to another file.
+pub fn load_bundle_from_file_handle<'a>(file: File) -> Result<BundleZip<'a>, Error> {
+    let copy_handle = file.try_clone()?;
+    let cursor: Box<dyn ReadSeek> = Box::new(file);
+    let zip = ZipArchive::new(cursor)?;
+    Ok(BundleZip {
+        zip: Rc::new(RefCell::new(zip)),
+        zip_from_file: true,
+        file_path: None,
+        pinned_copy: Some(Rc::new(RefCell::new(copy_handle))),
         zip_range: None,
         manifest: None,
     })
@@ -60,6 +80,7 @@ pub fn load_bundle_from_memory<'a>(zip_range: &'a [u8]) -> Result<BundleZip<'a>,
         zip_from_file: false,
         zip_range: Some(zip_range),
         file_path: None,
+        pinned_copy: None,
         manifest: None,
     })
 }
@@ -69,7 +90,16 @@ impl BundleZip<'_> {
     pub fn copy_bundle_to_file<T: AsRef<Path>>(&self, output_file_path: T) -> Result<(), Error> {
         let nupkg_path = output_file_path.as_ref();
         if self.zip_from_file {
-            misc::retry_io(|| fs::copy(self.file_path.clone().unwrap(), nupkg_path))?;
+            if let Some(path) = &self.file_path {
+                misc::retry_io(|| fs::copy(path, nupkg_path))?;
+            } else {
+                let mut input = self.pinned_copy.as_ref().expect("file-backed bundle has a copy handle").borrow_mut();
+                let position = input.stream_position()?;
+                input.rewind()?;
+                let result = File::create(nupkg_path).and_then(|mut output| std::io::copy(&mut *input, &mut output));
+                input.seek(std::io::SeekFrom::Start(position))?;
+                result?;
+            }
         } else {
             misc::retry_io(|| fs::write(nupkg_path, self.zip_range.unwrap()))?;
         }
@@ -268,6 +298,22 @@ impl BundleZip<'_> {
         Ok(())
     }
 
+    /// Whether this bundle contains the execution stub required by the stable Windows launcher.
+    pub fn has_execution_stub(&self) -> bool {
+        self.find_zip_file(|name| name.rsplit(&['/', '\\']).next().is_some_and(|file| file.ends_with("_ExecutionStub.exe"))).is_some()
+    }
+
+    /// Extract the first packaged execution stub to `path` without changing the package.
+    /// The package currently carries one entry stub; the destination name is deliberately caller-selected.
+    pub fn extract_first_execution_stub_to_path<P: AsRef<Path>>(&self, path: P) -> Result<bool, Error> {
+        let index = self.find_zip_file(|name| name.rsplit(&['/', '\\']).next().is_some_and(|file| file.ends_with("_ExecutionStub.exe")));
+        if let Some(index) = index {
+            self.extract_zip_idx_to_path(index, path)?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
     /// Extracts all `_ExecutionStub.exe` files from the archive to the given directory,
     /// renaming them by stripping the `_ExecutionStub` suffix (e.g. `Blah_ExecutionStub.exe` -> `Blah.exe`).
     pub fn extract_stubs_to_dir<P: AsRef<Path>>(&self, dir: P) -> Result<(), Error> {

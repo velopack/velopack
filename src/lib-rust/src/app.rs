@@ -190,7 +190,10 @@ impl<'a> VelopackApp<'a> {
             None
         };
 
-        // clean up old packages
+        // Never wait on startup for an update operation to release its lock.
+        #[cfg(windows)]
+        cleanup_old_packages_under_lock(&packages_dir, local_packages, &my_version, pending_version.as_ref());
+        #[cfg(not(windows))]
         cleanup_old_packages_from_list(local_packages, &my_version, pending_version.as_ref());
 
         if firstrun {
@@ -221,6 +224,55 @@ impl<'a> VelopackApp<'a> {
             warn!("VelopackApp: Debug mode enabled, not quitting for fast callback hook.");
         } else {
             exit(0);
+        }
+    }
+}
+
+/// Try the Windows update lock once and clean old packages only if it is free.
+#[cfg(all(windows, feature = "public-utils"))]
+#[doc(hidden)]
+pub fn cleanup_old_packages_under_lock(
+    packages_dir: &std::path::Path,
+    packages: Vec<(std::path::PathBuf, crate::bundle::Manifest)>,
+    current_version: &Version,
+    pending_version: Option<&Version>,
+) -> bool {
+    cleanup_old_packages_under_lock_impl(packages_dir, packages, current_version, pending_version)
+}
+
+#[cfg(all(windows, not(feature = "public-utils")))]
+fn cleanup_old_packages_under_lock(
+    packages_dir: &std::path::Path,
+    packages: Vec<(std::path::PathBuf, crate::bundle::Manifest)>,
+    current_version: &Version,
+    pending_version: Option<&Version>,
+) -> bool {
+    cleanup_old_packages_under_lock_impl(packages_dir, packages, current_version, pending_version)
+}
+
+#[cfg(windows)]
+fn cleanup_old_packages_under_lock_impl(
+    packages_dir: &std::path::Path,
+    packages: Vec<(std::path::PathBuf, crate::bundle::Manifest)>,
+    current_version: &Version,
+    pending_version: Option<&Version>,
+) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    let cleanup_lock = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(0)
+        .open(packages_dir.join(".velopack_lock"));
+    match cleanup_lock {
+        Ok(_lock) => {
+            cleanup_old_packages_from_list(packages, current_version, pending_version);
+            true
+        }
+        Err(error) => {
+            info!("Skipping package cleanup while the update lock is unavailable: {}", error);
+            false
         }
     }
 }

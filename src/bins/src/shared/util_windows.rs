@@ -102,7 +102,7 @@ fn _force_stop_package<P: AsRef<Path>>(root_dir: P) -> Result<()> {
 }
 
 pub fn start_package(locator: &VelopackLocator, exe_args: Option<Vec<OsString>>, set_env: Option<&str>) -> Result<()> {
-    let current = locator.get_current_bin_dir();
+    let current = locator.get_launch_working_dir();
     let exe_to_execute = locator.get_main_exe_path();
 
     if !exe_to_execute.exists() {

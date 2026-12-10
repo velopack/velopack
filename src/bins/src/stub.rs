@@ -27,15 +27,27 @@ fn main() -> ExitCode {
     let mut update_exe = my_path.clone();
     update_exe.pop();
     update_exe.push("Update.exe");
+    if !update_exe.exists() {
+        // A stable launcher is installed at current/<mainExe>, while Update.exe
+        // remains at the installation root. Preserve the legacy root-stub path.
+        if let Some(root) = my_path.parent().and_then(|current| current.parent()) {
+            let root_update = root.join("Update.exe");
+            if root_update.exists() {
+                update_exe = root_update;
+            }
+        }
+    }
 
     if !update_exe.exists() {
         error!("Update.exe not found at {:?}", update_exe);
         return ExitCode::FAILURE;
     }
 
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
-    args.insert(0, "start".to_owned());
-    args.insert(1, "--".to_owned());
+    // Windows command lines may contain unpaired UTF-16. Preserve the OS
+    // strings instead of panicking or replacing them during forwarding.
+    let mut args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    args.insert(0, "start".into());
+    args.insert(1, "--".into());
 
     info!("Stub about to start Update.exe ({:?}) with args: {:?}", update_exe, args);
 

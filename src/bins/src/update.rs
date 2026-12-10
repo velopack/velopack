@@ -4,6 +4,8 @@
 #[macro_use]
 extern crate log;
 
+#[cfg(target_os = "windows")]
+use anyhow::Context;
 use anyhow::{anyhow, bail, Result};
 use clap::{arg, value_parser, ArgAction, ArgMatches, Command};
 use std::ffi::OsString;
@@ -70,40 +72,46 @@ fn root_command() -> Command {
         .long_flag_alias("updateSelf")
         .hide(true)
     );
+    #[cfg(target_os = "windows")]
+    let cmd = cmd.subcommand(Command::new("prepare")
+        .about("Prepare an authenticated full package while the application is running")
+        .arg(arg!(--package <FILE> "Full package to prepare").required(true).value_parser(value_parser!(PathBuf)))
+        .arg(arg!(--sha256 <DIGEST> "Independently authenticated full-package SHA-256").required(true).value_parser(value_parser!(String)))
+    );
     cmd
 }
 
 #[cfg(target_os = "windows")]
-fn try_parse_command_line_matches(input_args: Vec<String>) -> Result<ArgMatches> {
+fn try_parse_command_line_matches<T: Into<OsString>>(input_args: Vec<T>) -> Result<ArgMatches> {
     // Split the arguments manually to handle the legacy `--flag=value` syntax
     // Also, replace `--processStartAndWait` with `--processStart --wait`
     let mut args = Vec::new();
     let mut preserve = false;
     let mut first = true;
-    for arg in input_args {
+    for arg in input_args.into_iter().map(Into::into) {
         if preserve || first {
             args.push(arg);
             first = false;
         } else if arg == "--" {
-            args.push("--".to_string());
+            args.push(arg);
             preserve = true;
-        } else if arg.eq_ignore_ascii_case("--processStartAndWait") {
-            args.push("--processStart".to_string());
-            args.push("--wait".to_string());
-        } else if arg.to_ascii_lowercase().starts_with("--processstartandwait=") {
-            let mut split_arg = arg.splitn(2, '=');
+        } else if arg.to_str().is_some_and(|s| s.eq_ignore_ascii_case("--processStartAndWait")) {
+            args.push("--processStart".into());
+            args.push("--wait".into());
+        } else if arg.to_str().is_some_and(|s| s.to_ascii_lowercase().starts_with("--processstartandwait=")) {
+            let mut split_arg = arg.to_str().expect("checked above").splitn(2, '=');
             split_arg.next(); // Skip the `--processStartAndWait` part
-            args.push("--processStart".to_string());
-            args.push("--wait".to_string());
+            args.push("--processStart".into());
+            args.push("--wait".into());
             if let Some(rest) = split_arg.next() {
-                args.push(rest.to_string());
+                args.push(rest.into());
             }
-        } else if arg.to_ascii_lowercase().starts_with("--processstart=") {
-            let mut split_arg = arg.splitn(2, '=');
+        } else if arg.to_str().is_some_and(|s| s.to_ascii_lowercase().starts_with("--processstart=")) {
+            let mut split_arg = arg.to_str().expect("checked above").splitn(2, '=');
             split_arg.next(); // Skip the `--processStart` part
-            args.push("--processStart".to_string());
+            args.push("--processStart".into());
             if let Some(rest) = split_arg.next() {
-                args.push(rest.to_string());
+                args.push(rest.into());
             }
         } else {
             args.push(arg);
@@ -165,7 +173,7 @@ fn real_main() -> Result<()> {
 
 fn main_inner() -> Result<()> {
     #[cfg(windows)]
-    let matches = try_parse_command_line_matches(env::args().collect())?;
+    let matches = try_parse_command_line_matches(env::args_os().collect())?;
     #[cfg(unix)]
     let matches = root_command().try_get_matches()?;
 
@@ -185,7 +193,7 @@ fn main_inner() -> Result<()> {
 
     let verbose = get_flag_or_false(&matches, "verbose");
     let log_file = matches.get_one("log");
-    let desired_log_file = log_file.cloned().unwrap_or(default_logfile_path(&location_context));
+    let desired_log_file = log_file.cloned().unwrap_or_else(|| default_logfile_path(&location_context));
     init_logging("update", Some(&desired_log_file), true, verbose, None);
 
     // change working directory to the parent directory of the exe
@@ -214,6 +222,8 @@ fn main_inner() -> Result<()> {
         "update-self" => update_self(location_context, subcommand_matches).map_err(|e| anyhow!("Update-self error: {}", e)),
         "start" => start(location_context, subcommand_matches).map_err(|e| anyhow!("Start error: {}", e)),
         "apply" => apply(location_context, subcommand_matches).map_err(|e| anyhow!("Apply error: {}", e)),
+        #[cfg(target_os = "windows")]
+        "prepare" => prepare(location_context, subcommand_matches).map_err(|e| anyhow!("Prepare error: {}", e)),
         "patch" => patch(location_context, subcommand_matches).map_err(|e| anyhow!("Patch error: {}", e)),
         _ => bail!("Unknown subcommand '{subcommand}'. Try `--help` for more information."),
     };
@@ -279,12 +289,30 @@ fn apply(context: LocationContext, matches: &ArgMatches) -> Result<()> {
     info!("    Package: {:?}", package);
     info!("    Exe Args: {:?}", exe_args);
 
+    #[cfg(target_os = "windows")]
+    commands::prepared_update::recover_from_context(&context)?;
     let locator = auto_locate_app_manifest(context)?;
     // Note: lock is NOT acquired here. It's acquired inside apply_package_impl
     // AFTER the self-elevation check, to avoid deadlock when the non-elevated
     // parent spawns an elevated child (both would try to lock the same file).
     let _ = commands::apply(&locator, restart, wait, package, exe_args, commands::HookRunMode::All)?;
     Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn prepare(context: LocationContext, matches: &ArgMatches) -> Result<()> {
+    let (root, packages) = match context {
+        LocationContext::FromSpecifiedRootDir(root, packages) => (root, packages),
+        _ => bail!("Background preparation requires an explicit installation root"),
+    };
+    if packages.as_ref().is_some_and(|path| path != &root.join("packages")) {
+        bail!("Background preparation requires the default packages directory");
+    }
+    let package = matches.get_one::<PathBuf>("package").context("Missing package")?;
+    let digest = matches.get_one::<String>("sha256").context("Missing package digest")?;
+    info!("Command: Prepare");
+    info!("    Package: {:?}", package);
+    commands::prepared_update::prepare(&root, package, digest)
 }
 
 fn get_start_args(matches: &ArgMatches) -> (OperationWait, Option<&OsString>, Option<&OsString>, Option<Vec<OsString>>) {
@@ -419,6 +447,45 @@ fn test_cli_handles_package_dir() {
     let pkg_dir = matches.get_one::<PathBuf>("packageDir");
     assert_eq!(root, Some(&PathBuf::from("C:\\Root")));
     assert_eq!(pkg_dir, Some(&PathBuf::from("C:\\Custom\\Packages")));
+}
+
+#[cfg(target_os = "windows")]
+#[test]
+fn test_start_preserves_non_unicode_os_arguments() {
+    use std::os::windows::ffi::OsStringExt;
+
+    let argument = OsString::from_wide(&[b'a' as u16, 0xd800, b'b' as u16]);
+    let matches = try_parse_command_line_matches(vec![
+        OsString::from("Update.exe"),
+        OsString::from("start"),
+        OsString::from("--"),
+        argument.clone(),
+        OsString::from("quoted value"),
+    ])
+    .unwrap();
+    let (_, executable, legacy, args) = get_start_args(matches.subcommand_matches("start").unwrap());
+    assert!(executable.is_none());
+    assert!(legacy.is_none());
+    assert_eq!(args, Some(vec![argument, OsString::from("quoted value")]));
+}
+
+#[cfg(target_os = "windows")]
+#[test]
+fn test_prepare_requires_private_packages_and_leaves_current_unchanged() {
+    let root = tempfile::tempdir().unwrap();
+    let current = root.path().join("current");
+    std::fs::create_dir(&current).unwrap();
+    let canary = current.join("app.exe");
+    std::fs::write(&canary, b"unchanged").unwrap();
+    let matches = try_parse_command_line_matches(vec!["Update.exe", "prepare", "--package", "example.nupkg", "--sha256", "untrusted"]).unwrap();
+    let error = prepare(
+        LocationContext::FromSpecifiedRootDir(root.path().to_owned(), None),
+        matches.subcommand_matches("prepare").unwrap(),
+    )
+    .unwrap_err();
+    assert!(!error.to_string().contains("using legacy apply"));
+    assert_eq!(std::fs::read(canary).unwrap(), b"unchanged");
+    assert!(!root.path().join("packages").exists());
 }
 
 #[cfg(target_os = "windows")]

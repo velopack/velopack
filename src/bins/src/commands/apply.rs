@@ -56,6 +56,8 @@ pub fn apply(
                 }
                 Err(e) => {
                     if restart {
+                        #[cfg(target_os = "windows")]
+                        super::prepared_update::recover(&locator.get_root_dir())?;
                         shared::start_package(locator, exe_args, Some(constants::HOOK_ENV_RESTART))?;
                     }
                     bail!("Error applying package: {}", e);

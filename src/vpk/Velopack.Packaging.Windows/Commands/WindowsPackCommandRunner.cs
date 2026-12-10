@@ -1,4 +1,5 @@
 ﻿using System.Runtime.Versioning;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AsmResolver.PE;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ namespace Velopack.Packaging.Windows.Commands;
 
 public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, WindowsPackOptionsValidator>
 {
+    private const string PayloadManifestName = "velopack.payload.v1.json";
     private AzureTrustedSigner _azureTrustedSigner;
 
     public WindowsPackCommandRunner(ILogger logger, IFancyConsole console)
@@ -318,6 +320,54 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
         if (Options.Icon != null) dict["setup.ico"] = Options.Icon;
         if (Options.SplashImage != null) dict["splashimage" + Path.GetExtension(Options.SplashImage)] = Options.SplashImage;
         return dict;
+    }
+
+    protected override void CreateAdditionalReleaseMetadata(string stagingDir, string appDir)
+    {
+        var files = EasyZip.HashDirectoryEntries(appDir, "lib/app/");
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files) {
+            ValidatePayloadPath(file.Path);
+            if (!paths.Add(file.Path))
+                throw new InvalidDataException($"Duplicate Windows payload path: {file.Path}");
+        }
+
+        files.Sort((x, y) => StringComparer.Ordinal.Compare(x.Path, y.Path));
+        using (var stream = File.Create(Path.Combine(stagingDir, PayloadManifestName)))
+        using (var writer = new Utf8JsonWriter(stream)) {
+            writer.WriteStartObject();
+            writer.WriteNumber("version", 1);
+            writer.WriteStartArray("files");
+            foreach (var file in files) {
+                writer.WriteStartObject();
+                writer.WriteString("path", file.Path);
+                writer.WriteString("sha256", Convert.ToHexString(file.Sha256).ToLowerInvariant());
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+    }
+
+    private static void ValidatePayloadPath(string path)
+    {
+        // Packages can be built on Unix for Windows, so validate Windows names independently
+        // of the host filesystem. This is not a substitute for validation by an extractor.
+        foreach (var part in path.Split('/').Skip(2)) {
+            if (part.Length == 0 || part is "." or ".." || part.EndsWith(' ') || part.EndsWith('.')
+                || part.Any(c => c < 32 || c is '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|')) {
+                throw new InvalidDataException($"Unsafe Windows payload path: {path}");
+            }
+
+            var device = part.Split('.')[0];
+            if (device.Equals("CON", StringComparison.OrdinalIgnoreCase) || device.Equals("PRN", StringComparison.OrdinalIgnoreCase)
+                || device.Equals("AUX", StringComparison.OrdinalIgnoreCase) || device.Equals("NUL", StringComparison.OrdinalIgnoreCase)
+                || ((device.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || device.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
+                    && device.Length == 4 && "123456789¹²³".Contains(device[3]))) {
+                throw new InvalidDataException($"Reserved Windows payload path: {path}");
+            }
+        }
     }
 
     private void CreateExecutableStubForExe(string exeToCopy, string targetStubPath)

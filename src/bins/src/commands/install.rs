@@ -200,7 +200,8 @@ fn install_impl(
     let packages_path = locator.get_packages_dir();
     let current_path = locator.get_current_bin_dir();
     let nupkg_path = locator.get_ideal_local_nupkg_path(None, None);
-    let main_exe_path = locator.get_main_exe_path();
+    let mut main_exe_path = locator.get_main_exe_path();
+    let mut install_locator = locator.clone();
 
     info!("Extracting Update.exe...");
     let _ = pkg
@@ -229,6 +230,14 @@ fn install_impl(
         }
     }
 
+    // New Windows installs use a stable current/<mainExe> execution stub and keep
+    // actual payload files in an immutable version directory. Packages without a
+    // stub retain the legacy layout.
+    if super::versioned_layout::initialize_install(&locator.get_root_dir(), &locator.get_manifest(), &current_path, pkg)? {
+        install_locator = VelopackLocator::new(&create_config_from_root_dir(locator.get_root_dir()))?;
+        main_exe_path = install_locator.get_main_exe_path();
+    }
+
     if !main_exe_path.exists() {
         return Err(SetupError::MainExeMissing {
             app_title: locator.get_manifest_title(),
@@ -238,20 +247,20 @@ fn install_impl(
 
     if locator.get_manifest_shortcut_locations() != ShortcutLocationFlags::NONE {
         info!("Creating shortcuts...");
-        windows::create_or_update_manifest_lnks(locator, None);
+        windows::create_or_update_manifest_lnks(&install_locator, None);
     }
 
     info!("Starting process install hook");
-    if !windows::run_hook(locator, constants::HOOK_CLI_INSTALL, 30) {
+    if !windows::run_hook(&install_locator, constants::HOOK_CLI_INSTALL, 30) {
         dialogs::show_install_hook_warning(&locator.get_manifest_title());
     }
 
     let _ = tx.send(100);
-    windows::registry::write_uninstall_entry(locator)?;
+    windows::registry::write_uninstall_entry(&install_locator)?;
 
     if !dialogs::get_silent() {
         info!("Starting app...");
-        shared::start_package(locator, start_args, Some(constants::HOOK_ENV_FIRSTRUN))?;
+        shared::start_package(&install_locator, start_args, Some(constants::HOOK_ENV_FIRSTRUN))?;
     }
 
     Ok(())
