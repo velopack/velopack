@@ -21,7 +21,7 @@
     <PackageReference Include="Azure.Core" Version="1.65.0" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="AzureSign.Core" Version="7.0.1" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
