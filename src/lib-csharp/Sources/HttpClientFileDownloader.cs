@@ -120,11 +120,18 @@ namespace Velopack.Sources
         /// </summary>
         protected virtual HttpClientHandler CreateHttpClientHandler()
         {
-            return new HttpClientHandler() {
+            var handler = new HttpClientHandler() {
                 AllowAutoRedirect = true,
-                MaxAutomaticRedirections = 10,
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
             };
+
+            // On Mac Catalyst HttpClientHandler is backed by NSUrlSessionHandler, which refuses to
+            // lower its redirect limit and throws ArgumentOutOfRangeException when it is set.
+            if (!VelopackRuntimeInfo.IsMacCatalyst) {
+                handler.MaxAutomaticRedirections = 10;
+            }
+
+            return handler;
         }
 
         /// <summary>
