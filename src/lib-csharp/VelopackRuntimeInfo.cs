@@ -139,6 +139,9 @@ namespace Velopack
         [SupportedOSPlatformGuard("osx")]
         public static bool IsOSX => SystemOs == RuntimeOs.OSX;
 
+        /// <summary> True if executing as a Mac Catalyst app, which <see cref="IsOSX"/> also reports. </summary>
+        internal static bool IsMacCatalyst { get; private set; }
+
         internal static bool InUnitTestRunner { get; }
 
         internal static StringComparer PathStringComparer =>
@@ -300,6 +303,7 @@ namespace Velopack
                 // Mac Catalyst (e.g. .NET MAUI desktop apps) does not report as OSX, but it produces
                 // a standard macOS .app bundle, so the osx locator / UpdateMac flow applies as-is.
                 SystemOs = RuntimeOs.OSX;
+                IsMacCatalyst = true;
             }
 
             SystemArch = RuntimeInformation.OSArchitecture switch {
