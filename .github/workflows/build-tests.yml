@@ -197,24 +197,32 @@ jobs:
           --no-build -c Release
           --report-github
           --report-spekt-junit --report-spekt-junit-filename ./test/coverage/junit.Velopack.Tests.xml
+          --coverage --coverage-output-format cobertura
+          --coverage-output ${{ github.workspace }}/test/coverage/coverage.${{ matrix.os }}.Velopack.Tests.xml
       - name: Test Velopack.Packaging.Tests
         run: >-
           dotnet test --project test/Velopack.Packaging.Tests/Velopack.Packaging.Tests.csproj
           --no-build -c Release
           --report-github
           --report-spekt-junit --report-spekt-junit-filename ./test/coverage/junit.Velopack.Packaging.Tests.xml
+          --coverage --coverage-output-format cobertura
+          --coverage-output ${{ github.workspace }}/test/coverage/coverage.${{ matrix.os }}.Velopack.Packaging.Tests.xml
       - name: Test Velopack.CommandLine.Tests
         run: >-
           dotnet test --project test/Velopack.CommandLine.Tests/Velopack.CommandLine.Tests.csproj
           --no-build -c Release
           --report-github
           --report-spekt-junit --report-spekt-junit-filename ./test/coverage/junit.Velopack.CommandLine.Tests.xml
+          --coverage --coverage-output-format cobertura
+          --coverage-output ${{ github.workspace }}/test/coverage/coverage.${{ matrix.os }}.Velopack.CommandLine.Tests.xml
       - name: Test Velopack.Pack.Tests
         run: >-
           dotnet test --project test/Velopack.Pack.Tests/Velopack.Pack.Tests.csproj
           --no-build -c Release
           --report-github
           --report-spekt-junit --report-spekt-junit-filename ./test/coverage/junit.Velopack.Pack.Tests.xml
+          --coverage --coverage-output-format cobertura
+          --coverage-output ${{ github.workspace }}/test/coverage/coverage.${{ matrix.os }}.Velopack.Pack.Tests.xml
       - name: Upload Coverage
         uses: codecov/codecov-action@v7
         with:
