@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.CommandLine;
 using Microsoft.Extensions.Configuration;
 using Velopack.Core;

@@ -4,13 +4,10 @@ namespace Velopack.Packaging.Windows.Commands;
 
 public class WindowsPackOptions : WindowsReleasifyOptions, INugetPackCommand, IPackOptions
 {
-    // Validator ensures that PackId is not null or empty.
     public string PackId { get; set; } = null!;
 
-    // Validator ensures that PackVersion is not null or empty.
     public string PackVersion { get; set; } = null!;
 
-    // Validator ensures that PackDirectory is not null or empty.
     public string PackDirectory { get; set; } = null!;
 
     public string? PackAuthors { get; set; }

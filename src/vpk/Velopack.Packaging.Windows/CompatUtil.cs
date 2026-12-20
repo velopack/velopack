@@ -79,19 +79,21 @@ public class CompatUtil
         return rawVersion;
     }
 
-    private static bool TrySearchAssemblyForVelopackApp(ModuleDefinition mainModule, [NotNullWhen(true)]out string? velopackAppLocation)
+    private static bool TrySearchAssemblyForVelopackApp(ModuleDefinition mainModule, [NotNullWhen(true)] out string? velopackAppLocation)
     {
-        MethodDefinition? entryPoint = mainModule.ManagedEntryPointMethod;
+        MethodDefinition entryPoint = mainModule.ManagedEntryPointMethod
+            ?? throw new InvalidOperationException("Assembly has no managed entry point.");
 
-        string? SearchMethod(MethodDefinition? method)
+        string? SearchMethod(MethodDefinition method)
         {
-            foreach (var instr in method?.CilMethodBody?.Instructions ?? Enumerable.Empty<CilInstruction>()) {
+            var body = method.CilMethodBody ?? throw new InvalidOperationException($"Method '{method.FullName}' has no CIL body.");
+            foreach (var instr in body.Instructions) {
                 if (instr.OpCode.Code is CilCode.Call or CilCode.Callvirt or CilCode.Calli) {
                     var operand = instr.Operand as SerializedMemberReference;
                     if (operand != null) {
                         if (operand.Name == "Run" && operand.DeclaringType?.FullName == "Velopack.VelopackApp") {
                             // success!
-                            return method?.FullName;
+                            return method.FullName;
                         }
                     }
                 }

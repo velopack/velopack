@@ -1,5 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
+﻿using System.Globalization;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Text;
@@ -94,8 +93,7 @@ public static class MsiBuilder
 
     // In MSI "Formatted" columns (shortcut targets, registry keys/values, etc.), square brackets
     // delimit property references, so literal brackets must be written as [\[] and [\]].
-    [return: NotNullIfNotNull(nameof(value))]
-    public static string? EscapeMsiFormattedString(string? value)
+    public static string EscapeMsiFormattedString(string value)
     {
         if (string.IsNullOrEmpty(value))
             return value;
@@ -140,8 +138,6 @@ public static class MsiBuilder
     public static MsiTemplateData ConvertOptionsToTemplateData(DirectoryInfo portableDir, ShortcutLocation shortcuts,
         string runtimeDeps, WindowsPackOptions options)
     {
-        ArgumentNullException.ThrowIfNull(portableDir.Parent);
-
         // WiX Identifiers may contain ASCII characters A-Z, a-z, digits, underscores (_), or
         // periods(.). Every identifier must begin with either a letter or an underscore.
         var wixId = Regex.Replace(options.PackId, @"[^\w\.]", "_");
@@ -162,8 +158,8 @@ public static class MsiBuilder
             AppMsiVersion = msiVersion,
             AppVersion = parsedVersion.ToFullString(),
             SourceDirectoryPath = portableDir.FullName,
-            Is64Bit = options.TargetRuntime?.Architecture is not RuntimeCpu.x86 and not RuntimeCpu.Unknown,
-            IsArm64 = options.TargetRuntime?.Architecture is RuntimeCpu.arm64,
+            Is64Bit = options.TargetRuntime!.Architecture is not RuntimeCpu.x86 and not RuntimeCpu.Unknown,
+            IsArm64 = options.TargetRuntime.Architecture is RuntimeCpu.arm64,
             InstallForAllUsers = options.InstLocation.HasFlag(InstallLocation.PerMachine),
             InstallForCurrentUser = options.InstLocation.HasFlag(InstallLocation.PerUser),
             UpgradeCodeGuid = GuidUtil.CreateGuidFromHash($"{options.PackId}:UpgradeCode").ToString(),
@@ -181,9 +177,9 @@ public static class MsiBuilder
             DialogBmpPath = options.MsiDialogBackground,
             RuntimeDependencies = runtimeDeps,
             ConclusionMessage = GetPlainTextMessage(options.InstConclusion),
-            ReadmeRtfFilePath = GetRtfPath(options.InstReadme, "rendered_readme.rtf", portableDir.Parent),
+            ReadmeRtfFilePath = GetRtfPath(options.InstReadme, "rendered_readme.rtf", portableDir.Parent!),
             WelcomeMessage = GetPlainTextMessage(options.InstWelcome),
-            LicenseRtfFilePath = GetRtfPath(options.InstLicense, "rendered_license.rtf", portableDir.Parent),
+            LicenseRtfFilePath = GetRtfPath(options.InstLicense, "rendered_license.rtf", portableDir.Parent!),
         };
     }
 

@@ -17,7 +17,7 @@ public class MsiTemplateData
     public required string AppId;
     public required string AppTitle;
     public string AppTitleSanitized => MsiBuilder.SanitizeDirectoryString(AppTitle);
-    public string? AppTitleEscaped => MsiBuilder.EscapeMsiFormattedString(AppTitle);
+    public string AppTitleEscaped => MsiBuilder.EscapeMsiFormattedString(AppTitle);
     public required string AppPublisher;
     public string AppPublisherSanitized => MsiBuilder.SanitizeDirectoryString(AppPublisher);
     public string AppPublisherEscaped => MsiBuilder.EscapeMsiFormattedString(AppPublisher);
