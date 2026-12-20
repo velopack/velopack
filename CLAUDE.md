@@ -108,6 +108,10 @@ samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
 
 3. **`UpdateManager.DownloadUpdatesAsync()`** acquires a lock (`PackagesDir/.velopack_lock`), downloads deltas (or falls back to full package), verifies checksums (SHA256 preferred, SHA1 fallback), then invokes the update binary's `patch` command to reconstruct the full package from deltas. On Windows, it also extracts the new `Update.exe` from the downloaded package. Local paths for feed assets always go through `PathUtil.GetSafeFilename` (C#, via `IVelopackLocator.GetLocalPackagePath`) / `misc::get_safe_filename` (Rust, via `local_package_path`): only the last path segment of `FileName` is kept, so a feed may reference packages in sub-folders or at absolute URLs (#596) and can never write outside `PackagesDir`. The raw `FileName` is still what gets resolved against the source's base URL/directory for the download.
 
+   HTTP in lib-rust uses ureq + rustls (aws-lc-rs provider). `download.rs` trusts Mozilla's roots (`webpki-root-certs`) plus the
+   OS trust store (`rustls-native-certs`): the bundled roots keep out-of-date systems (Windows 7) working, and the OS store keeps
+   TLS-inspecting enterprise proxies working.
+
 4. **`UpdateManager.ApplyUpdatesAndRestart()`** invokes the update binary's `apply` command with `--waitPid`, `--rootDir`, `--packageDir`, and optional `--package` and restart args, then exits the app. The update binary waits for the app to exit, extracts the package, calls the app's fast-exit hooks, and relaunches.
 
 ### Packaging Flow
@@ -147,8 +151,9 @@ icon when no app icon was found); warning/error dialogs keep `Warning`/`Error`.
 Our x86/x64 final artifacts — the binaries (update/setup/stub/testapp) and velopack_wix.dll (loaded by our MSI) — must
 keep working on Windows 7. They are built on stable for the regular `*-pc-windows-msvc` targets, whose std statically
 imports five Win8+ functions (`WaitOnAddress`/`WakeByAddressSingle`/`WakeByAddressAll`, `ProcessPrng`,
-`GetSystemTimePreciseAsFileTime`), and windows-core links `CoTaskMemAlloc`/`CoTaskMemFree`/`CoCreateFreeThreadedMarshaler`
-from `combase.dll` (Windows 8+; Windows 7 has them in ole32). `src/win7-shims` (`velopack_win7_shims::link_win7_shims!()`, invoked in the root of
+`GetSystemTimePreciseAsFileTime`), and windows-core 0.62 (still pulled in by xdialog) links `CoTaskMemAlloc`/`CoTaskMemFree`/
+`CoCreateFreeThreadedMarshaler` from `combase.dll` (Windows 8+; Windows 7 has them in ole32). windows-core 0.101, which our own
+crates use, links them from ole32 directly. `src/win7-shims` (`velopack_win7_shims::link_win7_shims!()`, invoked in the root of
 each of those crates) defines the `__imp_` symbols for them via `global_asm!`, so the imports vanish and calls go through
 shims that use the real function when present and a Win7 fallback otherwise. Do not move back to the tier 3
 `*-win7-windows-msvc` targets (nightly + `-Z build-std` only, and they break on nightly).

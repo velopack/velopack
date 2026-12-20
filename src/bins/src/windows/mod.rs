@@ -6,7 +6,6 @@ pub mod runtimes;
 pub mod splash;
 
 pub mod registry;
-pub mod webview2;
 
 mod self_delete;
 mod shortcuts;
