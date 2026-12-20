@@ -6,3 +6,9 @@ tw = "test --features windows"
 tw86 = "test --target i686-pc-windows-msvc --features windows"
 bw = "build --features windows"
 bw86 = "build --target i686-pc-windows-msvc --features windows"
+
+[env]
+# aws-lc looks up ProcessPrng (Windows 8+) at runtime and aborts without it; targeting Windows 7 makes it use
+# BCryptGenRandom instead, so our x86/x64 binaries keep working on Windows 7.
+AWS_LC_SYS_CFLAGS_x86_64_pc_windows_msvc = "-D_WIN32_WINNT=0x0601"
+AWS_LC_SYS_CFLAGS_i686_pc_windows_msvc = "-D_WIN32_WINNT=0x0601"

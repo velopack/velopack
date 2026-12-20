@@ -189,6 +189,12 @@ public class CrossCompile
         Assert.EndsWith(artifactId, host.RunAndThrowIfNonZero(appExe, "test").Trim());
         logger.Info($"TEST: {artifactId} v1 installed");
 
+        if (artifactId.Contains("-rust")) {
+            const string url = "https://dotnetcli.blob.core.windows.net/dotnet/WindowsDesktop/5.0/latest.version";
+            Assert.EndsWith("5.0.17", host.RunAndThrowIfNonZero(appExe, "https", url).Trim());
+            logger.Info($"TEST: {artifactId} downloaded over HTTPS");
+        }
+
         // update to v2
         Assert.EndsWith("update: 2.0.0", host.RunAndThrowIfNonZero(appExe, "check", feed).Trim());
         host.RunAndThrowIfNonZero(appExe, "download", feed);

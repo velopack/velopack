@@ -553,6 +553,24 @@ fn parse_dotnet_version(version: &str) -> Result<DotnetInfo> {
     })
 }
 
+const WEBVIEW2_CLIENT_KEY: &str = "SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+
+// https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution#detect-if-a-webview2-runtime-is-already-installed
+fn get_webview2_version() -> Option<String> {
+    let machine = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(WEBVIEW2_CLIENT_KEY, KEY_READ | KEY_WOW64_32KEY);
+    let user = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(WEBVIEW2_CLIENT_KEY, KEY_READ);
+    [machine, user]
+        .into_iter()
+        .flatten()
+        .filter_map(|key| key.get_value::<String, _>("pv").ok())
+        .find(|pv| !pv.is_empty() && pv != "0.0.0.0")
+}
+
+#[test]
+fn test_webview2_version() {
+    assert!(get_webview2_version().is_some());
+}
+
 #[derive(Clone, Debug)]
 pub struct WebView2Info {}
 
@@ -570,8 +588,7 @@ impl RuntimeInfo for WebView2Info {
     }
 
     fn is_installed(&self) -> bool {
-        let result = super::webview2::get_webview_version();
-        if let Some(version) = result {
+        if let Some(version) = get_webview2_version() {
             info!("WebView2 version: {}", version);
             true
         } else {
