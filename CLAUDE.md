@@ -214,6 +214,7 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Main branch**: `develop` (not `main`/`master`). Releases from `master`.
 - **Nullable reference types**: Enabled across all C# projects.
 - **C# lang version**: `latest`.
+- **Target frameworks**: `lib-csharp` (the Velopack NuGet package) targets netstandard2.0, net472, net8.0, net10.0 and net11.0. vpk and its libraries (`src/vpk/*`) target only in-support .NET (net10.0; the `vpk` tool multi-targets net10.0;net11.0), so their packages can track the newest .NET band. Tests target net10.0; `TestApp` stays on net8.0 so the lowest modern TFM of lib-csharp is exercised end-to-end.
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
 - **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits.
@@ -259,5 +260,5 @@ cargo run --no-default-features --features stub-gen --bin stub_gen   # writes ve
 ```
 
 - The DTO stubs/docstrings come from `///` comments on the Rust structs and are emitted by `src/code-generator/Templates/python_asset.hbs` — regenerate `types.rs` with the code-generator, do not hand-edit it.
-- **Requires Python ≥ 3.10** for generation (pyo3-stub-gen references `Py_3_10` types). The shipped wheel is still `abi3-py39` — the generator just builds `--no-default-features` (abi3 OFF) against the real interpreter. If only an older `python3` is on PATH, point pyo3 at a newer one, e.g. `PYO3_PYTHON=$(uv python find 3.12)`.
-- pyo3 features are split so this works: the default `extension` feature enables `pyo3/extension-module` + `abi3` + `abi3-py39`; `--no-default-features --features stub-gen` turns those off and pulls in the optional `pyo3-stub-gen`. CI (`build-python.yml` → `stub-check`, on Linux) fails if `velopack.pyi` is stale.
+- **Python ≥ 3.10** is the minimum, both for the shipped wheel (`requires-python = ">=3.10"`, `abi3-py310`) and for stub generation (pyo3-stub-gen references `Py_3_10` types). The generator builds `--no-default-features` (abi3 OFF) against the real interpreter. If only an older `python3` is on PATH, point pyo3 at a newer one, e.g. `PYO3_PYTHON=$(uv python find 3.12)`.
+- pyo3 features are split so this works: the default `extension` feature enables `pyo3/extension-module` + `abi3` + `abi3-py310`; `--no-default-features --features stub-gen` turns those off and pulls in the optional `pyo3-stub-gen`. CI (`build-python.yml` → `stub-check`, on Linux) fails if `velopack.pyi` is stale.
