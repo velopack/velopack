@@ -125,10 +125,10 @@ namespace Velopack.Sources
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
             };
 
-            // On Mac Catalyst HttpClientHandler is backed by NSUrlSessionHandler, which refuses to
-            // lower its redirect limit and throws ArgumentOutOfRangeException when it is set.
-            if (!VelopackRuntimeInfo.IsMacCatalyst) {
+            try {
                 handler.MaxAutomaticRedirections = 10;
+            } catch (ArgumentOutOfRangeException) {
+                // NSUrlSessionHandler (Mac Catalyst) does not allow lowering the redirect limit
             }
 
             return handler;

@@ -45,9 +45,7 @@ namespace Velopack.Locators
             var psi = new ProcessStartInfo() {
                 CreateNoWindow = true,
                 FileName = exePath,
-                // Mac Catalyst has no posix_spawn_file_actions_addchdir_np, so .NET fails Process.Start
-                // with "Operation not supported" whenever a working directory is set. UpdateMac
-                // changes to its own directory at startup, so it is safe to leave it unset there.
+                // .NET cannot set a working directory on Mac Catalyst ("Operation not supported")
                 WorkingDirectory = VelopackRuntimeInfo.IsMacCatalyst ? null : workDir,
             };
 
