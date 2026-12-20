@@ -1,4 +1,3 @@
-#nullable enable
 // Pattern adapted from dotnet/sign's RSAArtifactSigning
 // (https://github.com/dotnet/sign, MIT License, Copyright (c) .NET Foundation and Contributors).
 

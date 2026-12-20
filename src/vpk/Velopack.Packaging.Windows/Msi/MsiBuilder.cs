@@ -37,7 +37,7 @@ public static class MsiBuilder
         return template(data);
     }
 
-    private static string GetPlainTextMessage(string filePath)
+    private static string GetPlainTextMessage(string? filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return "";
@@ -60,7 +60,7 @@ public static class MsiBuilder
         return FormatXmlMessage(content);
     }
 
-    private static string GetRtfPath(string filePath, string outputFileName, DirectoryInfo tempDir)
+    private static string GetRtfPath(string? filePath, string outputFileName, DirectoryInfo tempDir)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return "";
@@ -158,7 +158,7 @@ public static class MsiBuilder
             AppMsiVersion = msiVersion,
             AppVersion = parsedVersion.ToFullString(),
             SourceDirectoryPath = portableDir.FullName,
-            Is64Bit = options.TargetRuntime.Architecture is not RuntimeCpu.x86 and not RuntimeCpu.Unknown,
+            Is64Bit = options.TargetRuntime!.Architecture is not RuntimeCpu.x86 and not RuntimeCpu.Unknown,
             IsArm64 = options.TargetRuntime.Architecture is RuntimeCpu.arm64,
             InstallForAllUsers = options.InstLocation.HasFlag(InstallLocation.PerMachine),
             InstallForCurrentUser = options.InstLocation.HasFlag(InstallLocation.PerUser),
@@ -166,7 +166,7 @@ public static class MsiBuilder
             ComponentGenerationSeedGuid = GuidUtil.CreateGuidFromHash($"{options.PackId}:INSTALLFOLDER").ToString(),
             IconPath = options.Icon,
             StubFileName = (options.PackTitle ?? options.PackId) + ".exe",
-            MainExeFileName = options.EntryExecutableName,
+            MainExeFileName = options.EntryExecutableName!,
             NoStub = options.NoStub,
             DesktopShortcut = shortcuts.HasFlag(ShortcutLocation.Desktop),
             StartMenuShortcut = shortcuts.HasFlag(ShortcutLocation.StartMenu),
@@ -177,9 +177,9 @@ public static class MsiBuilder
             DialogBmpPath = options.MsiDialogBackground,
             RuntimeDependencies = runtimeDeps,
             ConclusionMessage = GetPlainTextMessage(options.InstConclusion),
-            ReadmeRtfFilePath = GetRtfPath(options.InstReadme, "rendered_readme.rtf", portableDir.Parent),
+            ReadmeRtfFilePath = GetRtfPath(options.InstReadme, "rendered_readme.rtf", portableDir.Parent!),
             WelcomeMessage = GetPlainTextMessage(options.InstWelcome),
-            LicenseRtfFilePath = GetRtfPath(options.InstLicense, "rendered_license.rtf", portableDir.Parent),
+            LicenseRtfFilePath = GetRtfPath(options.InstLicense, "rendered_license.rtf", portableDir.Parent!),
         };
     }
 
@@ -245,7 +245,7 @@ public static class MsiBuilder
 
         string[] manifestResourceNames = assy.GetManifestResourceNames();
         var suffix = "." + resourceName;
-        string resourceNameFull = manifestResourceNames.SingleOrDefault(name => name.EndsWith(suffix) || name == resourceName);
+        string? resourceNameFull = manifestResourceNames.SingleOrDefault(name => name.EndsWith(suffix) || name == resourceName);
         if (string.IsNullOrEmpty(resourceNameFull))
             throw new InvalidOperationException(
                 $"Resource '{resourceName}' not found in assembly. Available resources: {string.Join(", ", manifestResourceNames)}");

@@ -1,4 +1,5 @@
-﻿using AsmResolver.DotNet;
+﻿using System.Diagnostics.CodeAnalysis;
+using AsmResolver.DotNet;
 using AsmResolver.DotNet.Bundles;
 using AsmResolver.DotNet.Serialized;
 using AsmResolver.DotNet.Signatures;
@@ -23,7 +24,7 @@ public class CompatUtil
         _console = console;
     }
 
-    public SemanticVersion Verify(string exeFile)
+    public SemanticVersion? Verify(string exeFile)
     {
         VerifyVelopackApp(exeFile);
         return VerifyVelopackVersion(exeFile);
@@ -32,13 +33,13 @@ public class CompatUtil
     public void VerifyVelopackApp(string exeFile)
     {
         try {
-            AssemblyDefinition mainAssy = LoadDotnetAssembly(exeFile);
+            AssemblyDefinition? mainAssy = LoadDotnetAssembly(exeFile);
             if (mainAssy == null) {
                 return;
             }
 
             ModuleDefinition mainModule = mainAssy.Modules.Single();
-            if (!TrySearchAssemblyForVelopackApp(mainModule, out string result)) {
+            if (!TrySearchAssemblyForVelopackApp(mainModule, out string? result)) {
                 if (result == null) {
                     // if we've iterated the whole main assembly and not found the call, then the velopack builder is missing
                     throw new UserInfoException($"Unable to verify VelopackApp is called. " +
@@ -56,7 +57,7 @@ public class CompatUtil
         }
     }
 
-    public SemanticVersion VerifyVelopackVersion(string exeFile)
+    public SemanticVersion? VerifyVelopackVersion(string exeFile)
     {
         var rawVersion = GetVelopackVersion(exeFile);
         if (rawVersion == null) {
@@ -79,17 +80,19 @@ public class CompatUtil
         return rawVersion;
     }
 
-    private static bool TrySearchAssemblyForVelopackApp(ModuleDefinition mainModule, out string velopackAppLocation)
+    private static bool TrySearchAssemblyForVelopackApp(ModuleDefinition mainModule, [NotNullWhen(true)] out string? velopackAppLocation)
     {
-        MethodDefinition entryPoint = mainModule.ManagedEntryPointMethod;
+        MethodDefinition entryPoint = mainModule.ManagedEntryPointMethod
+            ?? throw new InvalidOperationException("Assembly has no managed entry point.");
 
-        string SearchMethod(MethodDefinition method)
+        string? SearchMethod(MethodDefinition method)
         {
-            foreach (var instr in method.CilMethodBody.Instructions) {
+            var body = method.CilMethodBody ?? throw new InvalidOperationException($"Method '{method.FullName}' has no CIL body.");
+            foreach (var instr in body.Instructions) {
                 if (instr.OpCode.Code is CilCode.Call or CilCode.Callvirt or CilCode.Calli) {
                     var operand = instr.Operand as SerializedMemberReference;
                     if (operand != null) {
-                        if (operand.Name == "Run" && operand.DeclaringType.FullName == "Velopack.VelopackApp") {
+                        if (operand.Name == "Run" && operand.DeclaringType?.FullName == "Velopack.VelopackApp") {
                             // success!
                             return method.FullName;
                         }
@@ -99,7 +102,7 @@ public class CompatUtil
             return null;
         }
 
-        string SearchType(TypeDefinition type)
+        string? SearchType(TypeDefinition type)
         {
             // search all methods in type
             foreach (var method in type.Methods) {
@@ -122,7 +125,7 @@ public class CompatUtil
             return null;
         }
 
-        string SearchAsyncMethod(MethodDefinition method)
+        string? SearchAsyncMethod(MethodDefinition method)
         {
             var attribute = method.CustomAttributes.FirstOrDefault(a =>
                 a.Type?.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute");
@@ -144,7 +147,7 @@ public class CompatUtil
 
         // Async Main has a synchronous <Main> wrapper; the user code is in its state machine.
         if (entryPoint.Name == "<Main>") {
-            foreach (var instr in entryPoint.CilMethodBody.Instructions) {
+            foreach (var instr in entryPoint.CilMethodBody!.Instructions) {
                 if (instr.OpCode.Code == CilCode.Call &&
                     instr.Operand is MethodDefinition method && method.DeclaringType == entryPoint.DeclaringType &&
                     SearchAsyncMethod(method) is { } asyncEntryPointResult) {
@@ -166,18 +169,19 @@ public class CompatUtil
         return false;
     }
 
-    public SemanticVersion GetVelopackVersion(string exeFile)
+    public SemanticVersion? GetVelopackVersion(string exeFile)
     {
         try {
             var velopackDll = FindVelopackDll(exeFile);
-            if (velopackDll == null) {
+            if (velopackDll?.Resources == null) {
                 return null;
             }
 
             var versionInfo = VersionInfoResource.FromDirectory(velopackDll.Resources);
+            if (versionInfo is null) return null;
             var actualInfo = versionInfo.GetChild<StringFileInfo>(StringFileInfo.StringFileInfoKey);
             var versionTable = actualInfo.Tables[0];
-            var productVersion = versionTable.Where(v => v.Key == StringTable.ProductVersionKey).FirstOrDefault();
+            var productVersion = versionTable.FirstOrDefault(v => v.Key == StringTable.ProductVersionKey);
             return SemanticVersion.Parse(productVersion.Value);
         } catch (Exception ex) {
             // don't really care
@@ -187,9 +191,11 @@ public class CompatUtil
         return null;
     }
 
-    private PEImage FindVelopackDll(string exeFile)
+    private PEImage? FindVelopackDll(string exeFile)
     {
-        var versionFile = Path.Combine(Path.GetDirectoryName(exeFile), "Velopack.dll");
+        var directory = Path.GetDirectoryName(exeFile);
+        if (directory is null) return null;
+        var versionFile = Path.Combine(directory, "Velopack.dll");
         if (File.Exists(versionFile)) {
             _log.Debug(exeFile + " has Velopack.dll in the same directory.");
             return PEImage.FromFile(versionFile);
@@ -211,7 +217,7 @@ public class CompatUtil
         return null;
     }
 
-    private AssemblyDefinition LoadDotnetAssembly(string exeFile)
+    private static AssemblyDefinition? LoadDotnetAssembly(string exeFile)
     {
         try {
             var assy = AssemblyDefinition.FromFile(exeFile);
@@ -222,13 +228,14 @@ public class CompatUtil
 
         try {
             var bundle = BundleManifest.FromFile(exeFile);
-            IList<BundleFile> embeddedFiles = null;
+            IList<BundleFile>? embeddedFiles = null;
 
             try {
                 embeddedFiles = bundle.Files;
             } catch {
                 // not a SingleFileHost binary, so we'll search on disk
                 var parentDir = Path.GetDirectoryName(exeFile);
+                if (parentDir is null) return null;
                 var diskFile = Path.Combine(parentDir, Path.GetFileNameWithoutExtension(exeFile) + ".dll");
                 if (File.Exists(diskFile)) {
                     return AssemblyDefinition.FromFile(diskFile);

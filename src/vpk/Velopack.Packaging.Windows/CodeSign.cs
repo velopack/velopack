@@ -136,7 +136,7 @@ public class CodeSign
 
         var psi = BuildShellStartInfo(command, signLogFile);
 
-        using var process = Process.Start(psi);
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start signing command.");
         process.WaitForExit();
 
         if (process.ExitCode != 0) {

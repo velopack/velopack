@@ -222,8 +222,10 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Build output**: Goes to `build/{Configuration}/{TargetFramework}/` (not default `bin/`).
 - **Rust output**: `target/debug/` or `target/release/`.
 - **Main branch**: `develop` (not `main`/`master`). Releases from `master`.
-- **Nullable reference types**: Enabled across all C# projects.
-- **C# lang version**: `latest`.
+- **Nullable reference types**: Enabled project-wide in `lib-csharp`, `Velopack.Core`, `Velopack.Flow`, `Velopack.Build`,
+  `Velopack.Packaging.Windows`, `Velopack.CommandLine.Tests` and `Velopack.Deployment.Tests`; other projects opt in per file
+  with `#nullable enable`.
+- **C# lang version**: The main Velopack package (`src/lib-csharp`) uses C# 9 to preserve .NET Framework compatibility; other source and test projects use C# 15.
 - **Target frameworks**: `lib-csharp` (the Velopack NuGet package) targets netstandard2.0, net472, net8.0, net10.0 and net11.0. vpk and its libraries (`src/vpk/*`) target only in-support .NET (net10.0; the `vpk` tool multi-targets net10.0;net11.0), so their packages can track the newest .NET band. Tests target net10.0; `TestApp` stays on net8.0 so the lowest modern TFM of lib-csharp is exercised end-to-end.
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
