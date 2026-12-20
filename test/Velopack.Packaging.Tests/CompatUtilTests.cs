@@ -48,6 +48,9 @@ public class CompatUtilTests
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(expectWarning ? LogLevel.Warning : LogLevel.Information, entry.LogLevel);
         Assert.Contains("VelopackApp.Run()", entry.Message);
+        if (!expectWarning) {
+            Assert.Contains("Program::Main()", entry.Message);
+        }
     }
 
     [Fact]
@@ -162,8 +165,11 @@ public class CompatUtilTests
         File.Move(path, newPath);
         Assert.NotNull(compat.Verify(newPath));
 
-        Assert.DoesNotContain(logger.Entries, logEntry =>
-            logEntry.LogLevel is LogLevel.Warning or LogLevel.Error &&
-            logEntry.Message.Contains("VelopackApp"));
+        var entries = logger.Entries.Where(e => e.Message.Contains("VelopackApp")).ToArray();
+        Assert.Equal(2, entries.Length);
+        Assert.All(entries, e => {
+            Assert.Equal(LogLevel.Information, e.LogLevel);
+            Assert.Contains("Program::<Main>$(System.String[])", e.Message);
+        });
     }
 }

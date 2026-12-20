@@ -133,7 +133,7 @@ public class CompatUtil
 
             var stateMachine = mainModule.GetAllTypes().FirstOrDefault(t => t.FullName == stateMachineType.FullName);
             var moveNext = stateMachine?.Methods.FirstOrDefault(m => m.Name == "MoveNext" && m.HasMethodBody);
-            return moveNext != null ? SearchMethod(moveNext) : null;
+            return moveNext != null && SearchMethod(moveNext) != null ? method.FullName : null;
         }
 
         // search entry point first
