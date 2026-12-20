@@ -2,8 +2,10 @@
 //!
 //! `std::fs::remove_dir_all` does the work when it can: on Windows it opens each entry relative to its parent with only
 //! `DELETE` access, so it never follows a link that is swapped in mid-walk and does not ask for read access (which makes
-//! antivirus scan every file, see #1129). It stops at the first entry it cannot delete though, so when it fails we walk
-//! the tree ourselves and remove everything else, leaving only what is locked (and the directories holding it).
+//! antivirus scan every file, see #1129). It stops at the first entry it cannot delete though, so on Windows when it
+//! fails we walk the tree ourselves and remove everything else, leaving only what is locked (and the directories holding
+//! it). Elsewhere std's result stands: open and running files can be deleted there, so it only fails on real permission
+//! problems.
 //!
 //! The fallback walk goes by path, so do not use these functions from a privileged process on a directory that a less
 //! privileged user can write to: use `std::fs::remove_dir_all` there.
@@ -13,17 +15,21 @@ use std::{
     fs, io,
     path::Path,
 };
-use walkdir::WalkDir;
 
-/// Removes `path` and everything in it, continuing past entries it cannot delete. Returns the first such failure once
-/// everything else is gone. A missing `path` is not an error; a link is removed without touching its target.
+/// Removes `path` and everything in it. On Windows it continues past entries it cannot delete and returns the first such
+/// failure once everything else is gone. A missing `path` is not an error; a link is removed without touching its target.
 pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
     let path = path.as_ref();
-    let std_error = match fs::remove_dir_all(path) {
-        Ok(()) => return Ok(()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => e,
-    };
+    match fs::remove_dir_all(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        #[cfg(windows)]
+        Err(e) => remove_what_we_can(path, e),
+        result => result,
+    }
+}
+
+#[cfg(windows)]
+fn remove_what_we_can(path: &Path, std_error: io::Error) -> io::Result<()> {
     match fs::symlink_metadata(path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         Ok(meta) if meta.is_dir() => {}
@@ -88,8 +94,9 @@ fn remove_dir_contents_impl(path: &Path, skip: Option<&OsStr>) -> io::Result<()>
 }
 
 /// Bottom-up walk of everything below `dir` that removes what it can. Never follows links.
+#[cfg(windows)]
 fn remove_contents_walk(dir: &Path, failures: &mut Failures) {
-    let walker = WalkDir::new(dir)
+    let walker = walkdir::WalkDir::new(dir)
         .min_depth(1)
         .contents_first(true)
         .follow_links(false)
@@ -112,8 +119,8 @@ fn remove_contents_walk(dir: &Path, failures: &mut Failures) {
 
 /// Removes one file, link or empty directory (`remove_dir` for directories and directory links, which removes a
 /// junction or symlink without following it). Where Windows cannot delete with POSIX semantics (Windows 7, FAT/exFAT)
-/// a read-only attribute blocks the delete, so clear it and try again. Like std, briefly retry errors that usually clear
-/// up within moments.
+/// a read-only attribute blocks the delete, so clear it and try again. Briefly retry errors that usually clear up within
+/// moments.
 fn remove_entry(path: &Path, as_dir: bool) -> io::Result<()> {
     let remove = if as_dir {
         fs::remove_dir
@@ -139,11 +146,11 @@ fn remove_entry(path: &Path, as_dir: bool) -> io::Result<()> {
     }
 }
 
-/// How often std's own remove_dir_all retries, yielding in between.
+/// As many attempts as std's own remove_dir_all makes, yielding in between.
 const MAX_RETRIES: usize = 50;
 
-/// A handle closing on an entry someone is deleting (delete pending, which Windows reports as access denied), a
-/// directory whose last children are still pending deletion, or a brief sharing violation.
+/// A brief sharing violation or a directory whose last children are still pending deletion, which std retries too, and
+/// unlike std access denied: Windows reports that for an entry someone else is already deleting (delete pending).
 #[cfg(windows)]
 fn is_transient(e: &io::Error) -> bool {
     const ERROR_SHARING_VIOLATION: i32 = 32;
@@ -237,6 +244,7 @@ mod tests {
     use std::path::PathBuf;
     #[cfg(windows)]
     use std::{os::windows::fs::OpenOptionsExt, process::Command};
+    use walkdir::WalkDir;
 
     fn write(path: &Path) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -525,6 +533,32 @@ mod tests {
         drop(locked);
         remove_dir_all(&root).unwrap();
         assert_sentinels_intact(&outside);
+    }
+
+    /// std ignores the read-only attribute, `RemoveDirectoryW` does not: the fallback has to clear it.
+    #[cfg(windows)]
+    #[test]
+    fn fallback_removes_readonly_entries() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("root");
+        make_tree(&root);
+        for path in [root.join("m"), root.join("m").join("m"), root.join("z").join("empty"), root.join("z.txt")] {
+            let mut permissions = fs::metadata(&path).unwrap().permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&path, permissions).unwrap();
+        }
+        let ro_dir = root.join("z").join("empty");
+        assert!(
+            fs::remove_dir(&ro_dir).is_err(),
+            "a read-only directory should need its attribute cleared"
+        );
+
+        let locked = lock_exclusive(&root.join("a").join("a").join("a.txt"));
+        assert!(remove_dir_all(&root).is_err());
+        assert_eq!(remaining(&root), vec!["a", "a/a", "a/a/a.txt"]);
+        drop(locked);
+        remove_dir_all(&root).unwrap();
+        assert!(!root.exists());
     }
 
     #[cfg(windows)]

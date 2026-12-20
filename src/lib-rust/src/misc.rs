@@ -173,16 +173,19 @@ fn try_simplify_verbatim_path(path: &Path) -> Option<std::path::PathBuf> {
 /// A path component that Win32 path parsing would keep exactly as it is.
 #[cfg(windows)]
 fn is_plain_win32_name(name: &str) -> bool {
-    const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+    const RESERVED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
     if name.is_empty() || name == "." || name == ".." || name.ends_with('.') || name.ends_with(' ') {
         return false;
     }
     if name.chars().any(is_invalid_filename_char) {
         return false;
     }
-    // Device names are reserved with any extension too (CON.txt), and COM1-9 / LPT1-9.
+    // Device names are reserved with any extension too (CON.txt), and COM / LPT with a digit or superscript ¹²³.
     let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ').to_ascii_uppercase();
-    let is_numbered_device = stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit();
+    let is_numbered_device = ["COM", "LPT"].iter().any(|device| {
+        let mut suffix = stem.strip_prefix(device).unwrap_or("").chars();
+        matches!((suffix.next(), suffix.next()), (Some(c), None) if c.is_ascii_digit() || matches!(c, '¹' | '²' | '³'))
+    });
     !RESERVED.contains(&stem.as_str()) && !is_numbered_device
 }
 
@@ -314,6 +317,10 @@ mod tests {
         unchanged(r"\\?\C:\MyApp\nul.txt");
         unchanged(r"\\?\C:\MyApp\com1");
         unchanged(r"\\?\C:\MyApp\LPT9.log");
+        unchanged(r"\\?\C:\MyApp\COM¹");
+        unchanged(r"\\?\C:\MyApp\lpt³.txt");
+        unchanged(r"\\?\C:\MyApp\CONIN$");
+        unchanged(r"\\?\C:\MyApp\conout$.log");
         unchanged(r"\\?\C:\MyApp\a/b");
         unchanged(r"\\?\Volume{12345678-1234-1234-1234-123456789abc}\MyApp");
         unchanged(r"\\?\GLOBALROOT\Device\HarddiskVolume1\MyApp");
@@ -322,6 +329,7 @@ mod tests {
         unchanged(&long);
         // these look like device names but are not
         assert_eq!(simplify_verbatim_path(r"\\?\C:\CONSOLE\COM10").to_string_lossy(), r"C:\CONSOLE\COM10");
+        assert_eq!(simplify_verbatim_path(r"\\?\C:\CONIN\COM¹0\LPT").to_string_lossy(), r"C:\CONIN\COM¹0\LPT");
     }
 
     #[cfg(not(windows))]
