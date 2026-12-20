@@ -125,7 +125,7 @@ public class CompatUtil
             return null;
         }
 
-        string SearchAsyncMethod(MethodDefinition method)
+        string? SearchAsyncMethod(MethodDefinition method)
         {
             var attribute = method.CustomAttributes.FirstOrDefault(a =>
                 a.Type?.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute");
@@ -147,7 +147,7 @@ public class CompatUtil
 
         // Async Main has a synchronous <Main> wrapper; the user code is in its state machine.
         if (entryPoint.Name == "<Main>") {
-            foreach (var instr in entryPoint.CilMethodBody.Instructions) {
+            foreach (var instr in entryPoint.CilMethodBody!.Instructions) {
                 if (instr.OpCode.Code == CilCode.Call &&
                     instr.Operand is MethodDefinition method && method.DeclaringType == entryPoint.DeclaringType &&
                     SearchAsyncMethod(method) is { } asyncEntryPointResult) {
