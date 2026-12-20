@@ -50,12 +50,12 @@ jobs:
       - name: Install wxWidgets (Windows)
         working-directory: samples/${{ matrix.sample }}
         run: |
-          curl -L -o wxWidgets-3.2.6-headers.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.6/wxWidgets-3.2.6-headers.7z
-          curl -L -o wxMSW-3.2.6_vc14x_x64_Dev.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.6/wxMSW-3.2.6_vc14x_x64_Dev.7z
-          curl -L -o wxMSW-3.2.6_vc14x_x64_ReleaseDLL.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.6/wxMSW-3.2.6_vc14x_x64_ReleaseDLL.7z
-          7z x wxWidgets-3.2.6-headers.7z -o".\wxWidgets" -y
-          7z x wxMSW-3.2.6_vc14x_x64_Dev.7z -o".\wxWidgets" -y
-          7z x wxMSW-3.2.6_vc14x_x64_ReleaseDLL.7z -o".\wxWidgets" -y
+          curl -L -o wxWidgets-3.2.12-headers.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.12/wxWidgets-3.2.12-headers.7z
+          curl -L -o wxMSW-3.2.12_vc14x_x64_Dev.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.12/wxMSW-3.2.12_vc14x_x64_Dev.7z
+          curl -L -o wxMSW-3.2.12_vc14x_x64_ReleaseDLL.7z https://github.com/wxWidgets/wxWidgets/releases/download/v3.2.12/wxMSW-3.2.12_vc14x_x64_ReleaseDLL.7z
+          7z x wxWidgets-3.2.12-headers.7z -o".\wxWidgets" -y
+          7z x wxMSW-3.2.12_vc14x_x64_Dev.7z -o".\wxWidgets" -y
+          7z x wxMSW-3.2.12_vc14x_x64_ReleaseDLL.7z -o".\wxWidgets" -y
           dir wxWidgets
         if: ${{ matrix.sample == 'CPlusPlusWidgets' && matrix.os == 'windows' }}
       - name: Install wxWidgets (MacOS)

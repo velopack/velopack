@@ -8,7 +8,7 @@ permissions:
 env:
   # Pinned so maturin-action does not resolve "latest" (an extra GitHub API call that can be rate-limited).
   # renovate: datasource=github-releases depName=PyO3/maturin
-  MATURIN_VERSION: v1.15.0
+  MATURIN_VERSION: v1.16.0
 
 jobs:
   linux:
@@ -17,17 +17,17 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: x86_64
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: x86
-          - runner: ubuntu-22.04-arm
+          - runner: ubuntu-24.04-arm
             target: aarch64
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: armv7
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: s390x
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: ppc64le
     steps:
       - uses: actions/checkout@v7
@@ -68,13 +68,13 @@ jobs:
       fail-fast: false
       matrix:
         platform:
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: x86_64
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: x86
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: aarch64
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             target: armv7
     steps:
       - uses: actions/checkout@v7
