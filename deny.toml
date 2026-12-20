@@ -2,14 +2,7 @@
 all-features = false
 
 [advisories]
-ignore = [
-    # ttf-parser is unmaintained; pulled in transitively via xdialog -> cosmic-text -> fontdb, no replacement available
-    { id = "RUSTSEC-2026-0192", reason = "unmaintained transitive dep via xdialog/cosmic-text, no drop-in replacement" },
-    # zvariant/zbus_names/zvariant_derive were merged into zbus 6; xdialog and accesskit_unix (Linux AT-SPI) still need zbus 5
-    { id = "RUSTSEC-2026-0370", reason = "unmaintained transitive dep via xdialog/accesskit_unix, awaiting zbus 6 upstream" },
-    { id = "RUSTSEC-2026-0371", reason = "unmaintained transitive dep via xdialog/accesskit_unix, awaiting zbus 6 upstream" },
-    { id = "RUSTSEC-2026-0372", reason = "unmaintained transitive dep via xdialog/accesskit_unix, awaiting zbus 6 upstream" },
-]
+ignore = []
 
 [licenses]
 allow = [
@@ -27,6 +20,10 @@ allow = [
     "Apache-2.0 WITH LLVM-exception",
 ]
 confidence-threshold = 0.8
+exceptions = [
+    # Boost Software License (permissive); pulled into src/mksquashfs by backhand
+    { crate = "xxhash-rust", allow = ["BSL-1.0"] },
+]
 
 [bans]
 multiple-versions = "warn"

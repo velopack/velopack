@@ -7,7 +7,6 @@ permissions:
 
 env:
   # Pinned so maturin-action does not resolve "latest" (an extra GitHub API call that can be rate-limited).
-  # renovate: datasource=github-releases depName=PyO3/maturin
   MATURIN_VERSION: v1.16.0
 
 jobs:
