@@ -129,8 +129,9 @@ pub fn is_directory_writable<P1: AsRef<Path>>(path: P1) -> bool {
 }
 
 pub fn is_sub_path<P1: AsRef<Path>, P2: AsRef<Path>>(path: P1, parent: P2) -> Result<bool> {
-    let path = path.as_ref().to_string_lossy().to_lowercase();
-    let parent = parent.as_ref().to_string_lossy().to_lowercase();
+    // `\\?\C:\dir` and `C:\dir` are the same directory, but never compare equal by path component (#1196)
+    let path = without_verbatim_prefix(&path.as_ref().to_string_lossy().to_lowercase());
+    let parent = without_verbatim_prefix(&parent.as_ref().to_string_lossy().to_lowercase());
     let parent = parent.trim_end_matches('\\').trim_end_matches('/').to_owned() + "\\";
 
     // some quick bails before we do the more expensive path normalization
@@ -176,6 +177,29 @@ pub fn is_sub_path<P1: AsRef<Path>, P2: AsRef<Path>>(path: P1, parent: P2) -> Re
 
     // use path.starts_with instead of string.starts_with because it compares by path component
     Ok(path.starts_with(parent))
+}
+
+/// `\\?\c:\dir` -> `c:\dir`, `\\?\unc\server\share` -> `\\server\share` (expects lowercase). For comparisons only: unlike
+/// `velopack::misc::simplify_verbatim_path` it does not check that the result still names the same file.
+fn without_verbatim_prefix(path: &str) -> String {
+    if let Some(unc) = path.strip_prefix(r"\\?\unc\") {
+        format!(r"\\{}", unc)
+    } else {
+        path.strip_prefix(r"\\?\").unwrap_or(path).to_owned()
+    }
+}
+
+#[test]
+fn test_is_sub_path_ignores_verbatim_prefixes() {
+    let path = PathBuf::from(r"C:\Users\me\AppData\Local\MyApp\current\MyApp.exe");
+    let parent = PathBuf::from(r"\\?\C:\Users\me\AppData\Local\MyApp");
+    assert!(is_sub_path(&path, &parent).unwrap());
+    assert!(is_sub_path(&parent.join("current"), r"C:\Users\me\AppData\Local\MyApp\").unwrap());
+    assert!(!is_sub_path(r"C:\Users\me\AppData\Local\MyAppOther\x.exe", &parent).unwrap());
+
+    let path = PathBuf::from(r"\\server\share\MyApp\current\MyApp.exe");
+    assert!(is_sub_path(&path, r"\\?\UNC\server\share\MyApp").unwrap());
+    assert!(!is_sub_path(&path, r"\\?\UNC\server\other\MyApp").unwrap());
 }
 
 #[test]

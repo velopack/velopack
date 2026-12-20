@@ -13,7 +13,7 @@ fn remove_temp_dir_timed(path: &Path) {
         return;
     }
     let sw = std::time::Instant::now();
-    match remove_dir_all::remove_dir_all(path) {
+    match shared::remove_dir_all(path) {
         Ok(()) => info!("Removed temp dir {:?} in {}ms", path, sw.elapsed().as_millis()),
         Err(e) => warn!("Failed to remove temp dir {:?} after {}ms: {}", path, sw.elapsed().as_millis(), e),
     }

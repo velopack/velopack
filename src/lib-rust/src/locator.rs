@@ -378,7 +378,10 @@ impl VelopackLocator {
 /// Generally, this should not be used except for installing the app for the first time.
 #[cfg(target_os = "windows")]
 pub fn create_config_from_root_dir<P: AsRef<std::path::Path>>(root_dir: P) -> VelopackLocatorConfig {
-    let root_dir = root_dir.as_ref();
+    // A root found from a verbatim (`\\?\`) exe path would not match the paths Windows reports for running processes
+    // or in shortcuts (velopack/velopack#1196).
+    let root_dir = crate::misc::simplify_verbatim_path(root_dir);
+    let root_dir = root_dir.as_path();
     VelopackLocatorConfig {
         RootAppDir: root_dir.to_path_buf(),
         UpdateExePath: root_dir.join("Update.exe"),
@@ -677,6 +680,16 @@ pub fn find_latest_full_package(packages_dir: &Path) -> Option<(PathBuf, Manifes
     find_local_full_packages(packages_dir)
         .into_iter()
         .max_by(|(_, a), (_, b)| a.version.cmp(&b.version))
+}
+
+#[cfg(windows)]
+#[test]
+fn test_create_config_from_verbatim_root_dir() {
+    // velopack/velopack#1196: Update.exe launched by its `\\?\` path derives a verbatim root from current_exe()
+    let config = create_config_from_root_dir(r"\\?\C:\Users\me\AppData\Local\MyApp");
+    assert_eq!(config.RootAppDir, PathBuf::from(r"C:\Users\me\AppData\Local\MyApp"));
+    assert_eq!(config.UpdateExePath, PathBuf::from(r"C:\Users\me\AppData\Local\MyApp\Update.exe"));
+    assert_eq!(config.CurrentBinaryDir, PathBuf::from(r"C:\Users\me\AppData\Local\MyApp\current"));
 }
 
 #[test]
