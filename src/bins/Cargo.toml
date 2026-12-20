@@ -89,13 +89,13 @@ windows = { workspace = true, features = [
     "Win32_System_SystemInformation",
     "Win32_System_Environment",
     "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
     "Win32_System_ProcessStatus",
     "Win32_System_ApplicationInstallationAndServicing",
     "Win32_System_LibraryLoader",
     "Win32_Storage_EnhancedStorage",
     "Win32_Storage_FileSystem",
 ] }
-webview2-com-sys.workspace = true
 libloading.workspace = true
 strsim.workspace = true
 same-file.workspace = true

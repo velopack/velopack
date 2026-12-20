@@ -18,6 +18,10 @@
     <DefineConstants>USE_ASYNC_MAIN</DefineConstants>
   </PropertyGroup>
 
+  <PropertyGroup Condition=" '$(TestEntryPoint)' != '' ">
+    <DefineConstants>$(DefineConstants);TEST_ENTRY_POINT;$(TestEntryPoint)</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup Condition=" '$(UseVelopackPkg)' == '' ">
     <ProjectReference Include="..\..\src\lib-csharp\Velopack.csproj" />
   </ItemGroup>

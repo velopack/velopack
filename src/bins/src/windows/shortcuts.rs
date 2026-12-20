@@ -10,7 +10,8 @@ use windows::core::{Interface, GUID};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, StructuredStorage::InitPropVariantFromStringVector,
-    StructuredStorage::PROPVARIANT, CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, STGM_READWRITE,
+    StructuredStorage::PropVariantClear, StructuredStorage::PROPVARIANT, CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    STGM_READWRITE,
 };
 use windows::Win32::UI::Shell::{
     IShellItem, IShellLinkW, IStartMenuPinnedList, PropertiesSystem::IPropertyStore, SHCreateItemFromParsingName, ShellLink, StartMenuPin,
@@ -520,8 +521,11 @@ impl Lnk {
         let store: IPropertyStore = self.me.cast()?;
         if let Some(app_model_id) = app_model_id {
             let id = string_to_wide(app_model_id.as_ref());
-            let variant = InitPropVariantFromStringVector(Some(&[id.as_pcwstr()]))?;
-            store.SetValue(&PKEY_AppUserModel_ID, &variant)?;
+            let mut variant = InitPropVariantFromStringVector(Some(&[id.as_pcwstr()]))?;
+            let result = store.SetValue(&PKEY_AppUserModel_ID, &variant);
+            // windows-rs no longer clears PROPVARIANT on drop, so free the string vector ourselves.
+            let _ = PropVariantClear(&mut variant);
+            result?;
         } else {
             let prop_variant = PROPVARIANT::default(); // defaults to VT_EMPTY
             store.SetValue(&PKEY_AppUserModel_ID, &prop_variant)?;

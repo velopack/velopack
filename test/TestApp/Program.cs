@@ -6,6 +6,7 @@ using Velopack.Locators;
 using Velopack.Logging;
 #endif
 
+#if !TEST_ENTRY_POINT
 #if LEGACY_VELOPACK_API
 var locator = VelopackLocator.GetDefault(null);
 #else
@@ -180,3 +181,4 @@ static void debugFile(string name, string message, string hook)
         // best effort
     }
 }
+#endif

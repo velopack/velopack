@@ -4,18 +4,6 @@
     <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
   
-  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
-    <CurrentOsName>Windows</CurrentOsName>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
-    <CurrentOsName>Linux</CurrentOsName>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
-    <CurrentOsName>OSX</CurrentOsName>
-  </PropertyGroup>
-
   <PropertyGroup Condition=" $(MSBuildProjectName.EndsWith('Tests')) ">
     <IsPackable>false</IsPackable>
     <LangVersion>latest</LangVersion>
@@ -27,15 +15,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" $(MSBuildProjectName.EndsWith('Tests')) and $(CI) != '' ">
-    <CoverletOutputFormat>cobertura</CoverletOutputFormat>
-    <CoverletOutput>..\coverage\coverage.$(CurrentOsName).$(MSBuildProjectName).xml</CoverletOutput>
-    <Include>[Velopack*]*,[vpk*]*</Include>
-    <Exclude>[Velopack.*.Tests]*,[Velopack.TestCommon]*,[*]Microsoft*</Exclude>
-    <CollectCoverage>true</CollectCoverage>
-    <ExcludeByAttribute>ExcludeFromCodeCoverage,GeneratedCode</ExcludeByAttribute>
-  </PropertyGroup>
-
   <ItemGroup Condition=" $(MSBuildProjectName.EndsWith('Tests')) ">
     <Compile Include="..\GlobalUsings.cs" Link="GlobalUsings.cs" />
   </ItemGroup>
@@ -44,14 +23,10 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="Microsoft.Testing.Platform" Version="2.5.3" />
     <PackageReference Include="Neovolve.Logging.Xunit.Signed.v3" Version="7.2.0" />
-    <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
-    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
-    <PackageReference Include="coverlet.msbuild" Version="10.1.1">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="GitHubActionsTestLogger" Version="3.0.5">
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+    <PackageReference Include="GitHubActionsTestLogger" Version="3.0.6">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>compile; runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>

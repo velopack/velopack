@@ -11,7 +11,11 @@ public class LibraryCompatibilityTests
         // System.ValueTuple is not part of every .NET Framework version Velopack may be loaded on, and a missing
         // System.ValueTuple.dll crashes the app inside VelopackApp.Run(). Scan type references rather than reflecting
         // over members so tuples that only appear in method bodies (locals, deconstruction) are also caught.
-        var assemblyPath = typeof(UpdateManager).Assembly.Location;
+        // Read lib-csharp's own build output: code coverage on Linux/macOS rewrites the copy in this test's bin directory,
+        // and the injected tracking code references ValueTuple.
+        var tfmDir = new DirectoryInfo(AppContext.BaseDirectory);
+        var assemblyName = Path.GetFileName(typeof(UpdateManager).Assembly.Location);
+        var assemblyPath = Path.Combine(PathHelper.GetProjectDir(), "build", tfmDir.Parent!.Name, tfmDir.Name, assemblyName);
         using var stream = File.OpenRead(assemblyPath);
         using var peReader = new PEReader(stream);
         var metadata = peReader.GetMetadataReader();

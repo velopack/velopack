@@ -3,7 +3,7 @@ name = "pythonwxpython"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "velopack",
     "wxpython>=4.2.4; sys_platform != 'linux'",

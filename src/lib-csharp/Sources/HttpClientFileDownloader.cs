@@ -120,11 +120,18 @@ namespace Velopack.Sources
         /// </summary>
         protected virtual HttpClientHandler CreateHttpClientHandler()
         {
-            return new HttpClientHandler() {
+            var handler = new HttpClientHandler() {
                 AllowAutoRedirect = true,
-                MaxAutomaticRedirections = 10,
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
             };
+
+            try {
+                handler.MaxAutomaticRedirections = 10;
+            } catch (ArgumentOutOfRangeException) {
+                // NSUrlSessionHandler (Mac Catalyst) does not allow lowering the redirect limit
+            }
+
+            return handler;
         }
 
         /// <summary>
