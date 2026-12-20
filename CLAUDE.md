@@ -165,6 +165,8 @@ shims that use the real function when present and a Win7 fallback otherwise. Do 
 - If a new Rust version makes std import another Win8+ function, add a shim for it in `src/win7-shims` (both arch
   variants of the macro; x86 symbols are stdcall-decorated, e.g. `__imp__WaitOnAddress@16`).
 - Never statically import Windows 8+ APIs; resolve them at runtime with `libloading` (see `splash.rs`/`mitigate.rs`).
+- aws-lc (rustls' crypto provider) resolves `ProcessPrng` at runtime and calls `abort()` (exit code 3) when it is missing;
+  `.cargo/config.toml` sets `AWS_LC_SYS_CFLAGS_<x86/x64 msvc target>=-D_WIN32_WINNT=0x0601` so it uses `BCryptGenRandom` instead.
 - A new missing import shows up as setup/update exiting with `0xC0000139` (STATUS_ENTRYPOINT_NOT_FOUND) on Windows 7.
   If it comes from our own code or crates (e.g. xdialog), fix the caller there; shim only what std/windows-core link.
 - CI covers this with the `win7` job in `build-tests.yml`: it boots a Win7 SP1 qcow2 under QEMU/KVM and runs
