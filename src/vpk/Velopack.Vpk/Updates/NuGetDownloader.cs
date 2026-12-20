@@ -31,8 +31,6 @@ public class NuGetDownloader
     {
         PackageMetadataResource packageMetadataResource = _sourceRepository.GetResource<PackageMetadataResource>()
             ?? throw new InvalidOperationException($"{nameof(PackageMetadataResource)} not found in source repository.");
-        FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>()
-            ?? throw new InvalidOperationException($"{nameof(FindPackageByIdResource)} not found in source repository.");
         IPackageSearchMetadata? package = null;
 
         var prerelease = version?.Equals("pre", StringComparison.InvariantCultureIgnoreCase) == true;
@@ -48,6 +46,8 @@ public class NuGetDownloader
                 .FirstOrDefault();
         } else {
             // resolve version ranges and wildcards
+            FindPackageByIdResource packageByIdResource = _sourceRepository.GetResource<FindPackageByIdResource>()
+                ?? throw new InvalidOperationException($"{nameof(FindPackageByIdResource)} not found in source repository.");
             var versions = await packageByIdResource.GetAllVersionsAsync(packageName, _sourceCacheContext, _logger, cancellationToken)
                 .ConfigureAwait(false);
             var resolved = versions.FindBestMatch(VersionRange.Parse(version), version => version);
