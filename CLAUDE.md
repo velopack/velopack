@@ -45,6 +45,9 @@ dotnet test --project test/Velopack.Packaging.Tests -- --filter-class "*MsiTests
 # Run a single test by name
 dotnet test --project test/Velopack.Tests -- --filter-method "*TestMethodName*"
 
+# C# coverage
+dotnet test --project test/Velopack.Tests --coverage --coverage-output-format cobertura --coverage-output $PWD/test/coverage/out.xml
+
 # Rust tests
 cargo test
 ```
