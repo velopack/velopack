@@ -45,7 +45,8 @@ namespace Velopack.Locators
             var psi = new ProcessStartInfo() {
                 CreateNoWindow = true,
                 FileName = exePath,
-                WorkingDirectory = workDir,
+                // .NET cannot set a working directory on Mac Catalyst ("Operation not supported")
+                WorkingDirectory = VelopackRuntimeInfo.IsMacCatalyst ? null : workDir,
             };
 
             psi.AppendArgumentListSafe(args, out var debugArgs);

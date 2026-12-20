@@ -25,6 +25,34 @@ public class CompatUtilTests
         return logger;
     }
 
+    [Theory]
+    [InlineData("SYNC_MAIN", false)]
+    [InlineData("ASYNC_TASK_MAIN", false)]
+    [InlineData("ASYNC_TASK_INT_MAIN", false)]
+    [InlineData("SYNC_MAIN_CALLING_ASYNC_HELPER", true)]
+    [InlineData("ASYNC_MAIN_WITH_UNRELATED_RUN", true)]
+    public void PublishEntryPoint(string entryPoint, bool expectWarning)
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
+        using var logger = GetCompat(out var compat);
+        using var _ = TempUtil.GetTempDirectory(out var dir);
+        var sample = PathHelper.GetTestRootPath("TestApp");
+        TestApp.WithPublishLock(() => Exe.InvokeAndThrowIfNonZero(
+            "dotnet",
+            ["publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
+                $"-p:TestEntryPoint={entryPoint}"],
+            sample));
+
+        compat.VerifyVelopackApp(Path.Combine(dir, "TestApp.exe"));
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(expectWarning ? LogLevel.Warning : LogLevel.Information, entry.LogLevel);
+        Assert.Contains("VelopackApp.Run()", entry.Message);
+        if (!expectWarning) {
+            Assert.Contains("Program::Main()", entry.Message);
+        }
+    }
+
     [Fact]
     public void NonDotnetBinaryPasses()
     {
@@ -42,8 +70,8 @@ public class CompatUtilTests
         var sample = PathHelper.GetAvaloniaSample();
         TestApp.WithPublishLock(() => Exe.InvokeAndThrowIfNonZero(
             "dotnet",
-            new string[] { "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
-                "-p:UseLocalVelopack=true", "-p:PublishSingleFile=true" },
+            [ "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
+                "-p:UseLocalVelopack=true", "-p:PublishSingleFile=true" ],
             sample));
 
         var path = Path.Combine(dir, "VelopackCSharpAvalonia.exe");
@@ -63,8 +91,8 @@ public class CompatUtilTests
         var sample = PathHelper.GetAvaloniaSample();
         TestApp.WithPublishLock(() => Exe.InvokeAndThrowIfNonZero(
             "dotnet",
-            new string[] { "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
-                "-p:UseLocalVelopack=true" },
+            [ "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
+                "-p:UseLocalVelopack=true" ],
             sample));
 
         var path = Path.Combine(dir, "VelopackCSharpAvalonia.exe");
@@ -84,7 +112,7 @@ public class CompatUtilTests
         var sample = PathHelper.GetWpfSample();
         TestApp.WithPublishLock(() => Exe.InvokeAndThrowIfNonZero(
             "dotnet",
-            new string[] { "publish", "-o", dir },
+            ["publish", "-o", dir],
             sample));
 
         var path = Path.Combine(dir, "VelopackCSharpWpf.exe");
@@ -109,8 +137,8 @@ public class CompatUtilTests
         var sample = PathHelper.GetTestRootPath("TestApp");
         TestApp.WithPublishLock(() => Exe.InvokeAndThrowIfNonZero(
             "dotnet",
-            new string[] { "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
-                "-p:NoVelopackApp=true" },
+            [ "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
+                "-p:NoVelopackApp=true" ],
             sample));
 
         var path = Path.Combine(dir, "TestApp.exe");
@@ -126,8 +154,8 @@ public class CompatUtilTests
         var sample = PathHelper.GetTestRootPath("TestApp");
         TestApp.WithPublishLock(() => Exe.InvokeAndThrowIfNonZero(
             "dotnet",
-            new string[] { "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
-                "-p:UseAsyncMain=true" },
+            [ "publish", "--no-self-contained", "-r", "win-x64", "-o", dir,
+                "-p:UseAsyncMain=true" ],
             sample));
 
         var path = Path.Combine(dir, "TestApp.exe");
@@ -136,5 +164,12 @@ public class CompatUtilTests
         var newPath = Path.Combine(dir, "CSharpWpf-asd2.exe");
         File.Move(path, newPath);
         Assert.NotNull(compat.Verify(newPath));
+
+        var entries = logger.Entries.Where(e => e.Message.Contains("VelopackApp")).ToArray();
+        Assert.Equal(2, entries.Length);
+        Assert.All(entries, e => {
+            Assert.Equal(LogLevel.Information, e.LogLevel);
+            Assert.Contains("Program::<Main>$(System.String[])", e.Message);
+        });
     }
 }
