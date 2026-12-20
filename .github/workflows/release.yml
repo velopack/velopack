@@ -188,7 +188,7 @@ jobs:
           foreach ($line in $lines) {
               if ($line -match 'Full Changelog') {
                   $changelog = $line
-              } elseif ($line -match '@renovate') {
+              } elseif ($line -match '^\* Update .*[Dd]ependencies') {
                   $dependenciesLines += $line
               } else {
                   $otherLines += $line

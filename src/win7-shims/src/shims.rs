@@ -161,7 +161,7 @@ mod fallback {
     pub unsafe fn process_prng(mut data: *mut u8, mut len: usize) -> BOOL {
         while len > 0 {
             let chunk = len.min(u32::MAX as usize);
-            if !RtlGenRandom(data.cast(), chunk as u32) {
+            if RtlGenRandom(data.cast(), chunk as u32) == 0 {
                 // std treats ProcessPrng as infallible, so there is no way to report this.
                 std::process::abort();
             }

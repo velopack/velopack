@@ -45,6 +45,9 @@ dotnet test --project test/Velopack.Packaging.Tests -- --filter-class "*MsiTests
 # Run a single test by name
 dotnet test --project test/Velopack.Tests -- --filter-method "*TestMethodName*"
 
+# C# coverage
+dotnet test --project test/Velopack.Tests --coverage --coverage-output-format cobertura --coverage-output $PWD/test/coverage/out.xml
+
 # Rust tests
 cargo test
 ```
@@ -105,6 +108,10 @@ samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
 
 3. **`UpdateManager.DownloadUpdatesAsync()`** acquires a lock (`PackagesDir/.velopack_lock`), downloads deltas (or falls back to full package), verifies checksums (SHA256 preferred, SHA1 fallback), then invokes the update binary's `patch` command to reconstruct the full package from deltas. On Windows, it also extracts the new `Update.exe` from the downloaded package. Local paths for feed assets always go through `PathUtil.GetSafeFilename` (C#, via `IVelopackLocator.GetLocalPackagePath`) / `misc::get_safe_filename` (Rust, via `local_package_path`): only the last path segment of `FileName` is kept, so a feed may reference packages in sub-folders or at absolute URLs (#596) and can never write outside `PackagesDir`. The raw `FileName` is still what gets resolved against the source's base URL/directory for the download.
 
+   HTTP in lib-rust uses ureq + rustls (aws-lc-rs provider). `download.rs` trusts Mozilla's roots (`webpki-root-certs`) plus the
+   OS trust store (`rustls-native-certs`): the bundled roots keep out-of-date systems (Windows 7) working, and the OS store keeps
+   TLS-inspecting enterprise proxies working.
+
 4. **`UpdateManager.ApplyUpdatesAndRestart()`** invokes the update binary's `apply` command with `--waitPid`, `--rootDir`, `--packageDir`, and optional `--package` and restart args, then exits the app. The update binary waits for the app to exit, extracts the package, calls the app's fast-exit hooks, and relaunches.
 
 ### Packaging Flow
@@ -144,8 +151,9 @@ icon when no app icon was found); warning/error dialogs keep `Warning`/`Error`.
 Our x86/x64 final artifacts — the binaries (update/setup/stub/testapp) and velopack_wix.dll (loaded by our MSI) — must
 keep working on Windows 7. They are built on stable for the regular `*-pc-windows-msvc` targets, whose std statically
 imports five Win8+ functions (`WaitOnAddress`/`WakeByAddressSingle`/`WakeByAddressAll`, `ProcessPrng`,
-`GetSystemTimePreciseAsFileTime`), and windows-core links `CoTaskMemAlloc`/`CoTaskMemFree`/`CoCreateFreeThreadedMarshaler`
-from `combase.dll` (Windows 8+; Windows 7 has them in ole32). `src/win7-shims` (`velopack_win7_shims::link_win7_shims!()`, invoked in the root of
+`GetSystemTimePreciseAsFileTime`), and windows-core 0.62 (still pulled in by xdialog) links `CoTaskMemAlloc`/`CoTaskMemFree`/
+`CoCreateFreeThreadedMarshaler` from `combase.dll` (Windows 8+; Windows 7 has them in ole32). windows-core 0.101, which our own
+crates use, links them from ole32 directly. `src/win7-shims` (`velopack_win7_shims::link_win7_shims!()`, invoked in the root of
 each of those crates) defines the `__imp_` symbols for them via `global_asm!`, so the imports vanish and calls go through
 shims that use the real function when present and a Win7 fallback otherwise. Do not move back to the tier 3
 `*-win7-windows-msvc` targets (nightly + `-Z build-std` only, and they break on nightly).
@@ -157,6 +165,8 @@ shims that use the real function when present and a Win7 fallback otherwise. Do 
 - If a new Rust version makes std import another Win8+ function, add a shim for it in `src/win7-shims` (both arch
   variants of the macro; x86 symbols are stdcall-decorated, e.g. `__imp__WaitOnAddress@16`).
 - Never statically import Windows 8+ APIs; resolve them at runtime with `libloading` (see `splash.rs`/`mitigate.rs`).
+- aws-lc (rustls' crypto provider) resolves `ProcessPrng` at runtime and calls `abort()` (exit code 3) when it is missing;
+  `.cargo/config.toml` sets `AWS_LC_SYS_CFLAGS_<x86/x64 msvc target>=-D_WIN32_WINNT=0x0601` so it uses `BCryptGenRandom` instead.
 - A new missing import shows up as setup/update exiting with `0xC0000139` (STATUS_ENTRYPOINT_NOT_FOUND) on Windows 7.
   If it comes from our own code or crates (e.g. xdialog), fix the caller there; shim only what std/windows-core link.
 - CI covers this with the `win7` job in `build-tests.yml`: it boots a Win7 SP1 qcow2 under QEMU/KVM and runs
@@ -214,6 +224,7 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Main branch**: `develop` (not `main`/`master`). Releases from `master`.
 - **Nullable reference types**: Enabled across all C# projects.
 - **C# lang version**: `latest`.
+- **Target frameworks**: `lib-csharp` (the Velopack NuGet package) targets netstandard2.0, net472, net8.0, net10.0 and net11.0. vpk and its libraries (`src/vpk/*`) target only in-support .NET (net10.0; the `vpk` tool multi-targets net10.0;net11.0), so their packages can track the newest .NET band. Tests target net10.0; `TestApp` stays on net8.0 so the lowest modern TFM of lib-csharp is exercised end-to-end.
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
 - **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits.
@@ -259,5 +270,5 @@ cargo run --no-default-features --features stub-gen --bin stub_gen   # writes ve
 ```
 
 - The DTO stubs/docstrings come from `///` comments on the Rust structs and are emitted by `src/code-generator/Templates/python_asset.hbs` — regenerate `types.rs` with the code-generator, do not hand-edit it.
-- **Requires Python ≥ 3.10** for generation (pyo3-stub-gen references `Py_3_10` types). The shipped wheel is still `abi3-py39` — the generator just builds `--no-default-features` (abi3 OFF) against the real interpreter. If only an older `python3` is on PATH, point pyo3 at a newer one, e.g. `PYO3_PYTHON=$(uv python find 3.12)`.
-- pyo3 features are split so this works: the default `extension` feature enables `pyo3/extension-module` + `abi3` + `abi3-py39`; `--no-default-features --features stub-gen` turns those off and pulls in the optional `pyo3-stub-gen`. CI (`build-python.yml` → `stub-check`, on Linux) fails if `velopack.pyi` is stale.
+- **Python ≥ 3.10** is the minimum, both for the shipped wheel (`requires-python = ">=3.10"`, `abi3-py310`) and for stub generation (pyo3-stub-gen references `Py_3_10` types). The generator builds `--no-default-features` (abi3 OFF) against the real interpreter. If only an older `python3` is on PATH, point pyo3 at a newer one, e.g. `PYO3_PYTHON=$(uv python find 3.12)`.
+- pyo3 features are split so this works: the default `extension` feature enables `pyo3/extension-module` + `abi3` + `abi3-py310`; `--no-default-features --features stub-gen` turns those off and pulls in the optional `pyo3-stub-gen`. CI (`build-python.yml` → `stub-check`, on Linux) fails if `velopack.pyi` is stale.

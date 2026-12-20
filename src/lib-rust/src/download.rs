@@ -1,9 +1,11 @@
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use ureq::tls::{Certificate, RootCerts, TlsConfig};
 
 use crate::{misc, Error};
 
@@ -92,16 +94,41 @@ pub fn download_url_as_string(url: &str, options: Option<&HttpOptions>) -> Resul
     Ok(r)
 }
 
+/// Mozilla's root certificates plus the OS trust store. The bundled Mozilla roots let out-of-date systems
+/// (eg. Windows 7) verify servers whose roots they don't have, and the OS store lets update downloads work
+/// behind TLS-inspecting proxies whose CA has been installed on the machine.
+fn root_certs() -> Arc<Vec<Certificate<'static>>> {
+    static ROOTS: OnceLock<Arc<Vec<Certificate<'static>>>> = OnceLock::new();
+    ROOTS
+        .get_or_init(|| {
+            let mut certs: Vec<Certificate<'static>> = webpki_root_certs::TLS_SERVER_ROOT_CERTS
+                .iter()
+                .map(|c| Certificate::from_der(c.as_ref()))
+                .collect();
+            let native = rustls_native_certs::load_native_certs();
+            for err in &native.errors {
+                warn!("Error loading certificates from the OS trust store: {}", err);
+            }
+            debug!("Loaded {} bundled and {} OS root certificates", certs.len(), native.certs.len());
+            certs.extend(native.certs.iter().map(|c| Certificate::from_der(c.as_ref()).to_owned()));
+            Arc::new(certs)
+        })
+        .clone()
+}
+
 fn get_download_agent(options: Option<&HttpOptions>) -> Result<ureq::Agent, Error> {
-    // let tls_builder = native_tls::TlsConnector::builder();
-    // let tls_connector = tls_builder.build()?;
-    // Ok(ureq::AgentBuilder::new().tls_connector(tls_connector.into()).build())
-    let mut config = ureq::Agent::config_builder();
+    let tls = TlsConfig::builder().root_certs(RootCerts::Specific(root_certs())).build();
+    let mut config = ureq::Agent::config_builder().tls_config(tls);
     let timeout_ms = options.map(|o| o.TimeoutMilliseconds).unwrap_or(0);
     if timeout_ms > 0 {
         config = config.timeout_global(Some(Duration::from_millis(timeout_ms)));
     }
     Ok(config.build().into())
+}
+
+#[test]
+fn test_root_certs_include_bundled_and_os_roots() {
+    assert!(root_certs().len() > webpki_root_certs::TLS_SERVER_ROOT_CERTS.len());
 }
 
 #[test]
