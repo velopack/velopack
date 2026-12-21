@@ -96,6 +96,7 @@ fn remove_dir_contents_impl(path: &Path, skip: Option<&OsStr>) -> io::Result<()>
 /// Bottom-up walk of everything below `dir` that removes what it can. Never follows links.
 #[cfg(windows)]
 fn remove_contents_walk(dir: &Path, failures: &mut Failures) {
+    use walkdir::os::windows::FileTypeExt;
     let walker = walkdir::WalkDir::new(dir)
         .min_depth(1)
         .contents_first(true)
@@ -105,7 +106,7 @@ fn remove_contents_walk(dir: &Path, failures: &mut Failures) {
         match entry {
             Ok(entry) => {
                 let ft = entry.file_type();
-                if let Err(e) = remove_entry(entry.path(), ft.is_dir() || is_dir_link(&ft)) {
+                if let Err(e) = remove_entry(entry.path(), ft.is_dir() || ft.is_symlink_dir()) {
                     failures.record(entry.path(), e);
                 }
             }

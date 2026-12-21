@@ -80,6 +80,11 @@ public class CrossCompile
         foreach (var file in feedFiles) {
             File.Copy(file, Path.Combine(feedDir, Path.GetFileName(file)));
         }
+
+        // a failed delta silently falls back to the full package (an AppImage has no base package, so it needs the full one)
+        if (rid.BaseRID == RuntimeOs.Windows) {
+            TestHelper.CorruptFullPackagesToForceDelta(feedDir, id, ["2.0.0"]);
+        }
     }
 
     [Theory]
