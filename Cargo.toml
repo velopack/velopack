@@ -70,7 +70,7 @@ tempfile = "3.27"
 ntest = "0.10"
 pretty_assertions = "1.4"
 waitpid-any = "0.3"
-xdialog = { version = "4.1.8", features = ["win32-direct"] }
+xdialog = { version = "4.1.9", features = ["win32-direct"] }
 fluent-bundle = "0.16"
 fluent = "0.17"
 fluent-langneg = { version = "0.14", features = ["cldr"] }
