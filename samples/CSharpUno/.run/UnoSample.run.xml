@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="UnoSample (Desktop)" type="LaunchSettings" factoryName=".NET Launch Settings Profile">
     <option name="LAUNCH_PROFILE_PROJECT_FILE_PATH" value="$PROJECT_DIR$/UnoSample/UnoSample.csproj" />
-    <option name="LAUNCH_PROFILE_TFM" value="net9.0-desktop" />
+    <option name="LAUNCH_PROFILE_TFM" value="net10.0-desktop" />
     <option name="LAUNCH_PROFILE_NAME" value="UnoSample (Desktop)" />
     <option name="USE_EXTERNAL_CONSOLE" value="0" />
     <option name="USE_MONO" value="0" />
@@ -16,7 +16,7 @@
   </configuration>
   <configuration default="false" name="UnoSample (WinAppSDK Unpackaged)" type="LaunchSettings" factoryName=".NET Launch Settings Profile">
     <option name="LAUNCH_PROFILE_PROJECT_FILE_PATH" value="$PROJECT_DIR$/UnoSample/UnoSample.csproj" />
-    <option name="LAUNCH_PROFILE_TFM" value="net9.0-windows10.0.26100.0" />
+    <option name="LAUNCH_PROFILE_TFM" value="net10.0-windows10.0.26100.0" />
     <option name="LAUNCH_PROFILE_NAME" value="UnoSample (WinAppSDK Unpackaged)" />
     <option name="USE_EXTERNAL_CONSOLE" value="0" />
     <option name="USE_MONO" value="0" />
