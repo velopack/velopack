@@ -21,7 +21,7 @@
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Serilog.Expressions" Version="5.1.1" />
-    <PackageReference Include="System.CommandLine" Version="3.0.0" />
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
     <PackageReference Include="NuGet.Protocol" Version="8.0.1" />
     <PackageReference Include="Spectre.Console" Version="0.57.2" />
     <PackageReference Include="Riok.Mapperly" Version="4.3.1" />
