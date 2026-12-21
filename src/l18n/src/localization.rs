@@ -10,8 +10,12 @@ static BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
 
 const DEFAULT_LOCALE: (&str, &str) = ("en-US", EN_US_FTL);
 
-fn negotiate_locale<'a>(requested: &str, available: &'a [(&'a str, &'a str)], default: (&'a str, &'a str)) -> (&'a str, &'a str) {
-    let requested = convert_vec_str_to_langids_lossy([requested]);
+fn negotiate_locale<'a, I, S>(requested: I, available: &'a [(&'a str, &'a str)], default: (&'a str, &'a str)) -> (&'a str, &'a str)
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<[u8]>,
+{
+    let requested = convert_vec_str_to_langids_lossy(requested);
     if requested.is_empty() {
         return default;
     }
@@ -30,13 +34,10 @@ fn negotiate_locale<'a>(requested: &str, available: &'a [(&'a str, &'a str)], de
     default
 }
 
-/// Detect the system locale and pick the best available .ftl resource.
-/// Falls back to en-US if no match.
+/// Pick the best available .ftl resource for the system's preferred UI languages, in order.
+/// Falls back to en-US if none match.
 fn select_locale() -> (&'static str, &'static str) {
-    match sys_locale::get_locale() {
-        Some(locale) => negotiate_locale(&locale, LOCALE_SOURCES, DEFAULT_LOCALE),
-        None => DEFAULT_LOCALE,
-    }
+    negotiate_locale(sys_locale::get_locales(), LOCALE_SOURCES, DEFAULT_LOCALE)
 }
 
 fn get_bundle() -> &'static FluentBundle<FluentResource> {
@@ -91,54 +92,74 @@ mod tests {
 
     #[test]
     fn exact_match_en_us() {
-        assert_eq!(negotiate_locale("en-US", TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
+        assert_eq!(negotiate_locale(["en-US"], TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
     }
 
     #[test]
     fn exact_match_ru() {
-        assert_eq!(negotiate_locale("ru", TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
+        assert_eq!(negotiate_locale(["ru"], TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
     }
 
     #[test]
     fn language_only_match_en_gb_to_en_us() {
-        assert_eq!(negotiate_locale("en-GB", TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
+        assert_eq!(negotiate_locale(["en-GB"], TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
     }
 
     #[test]
     fn language_only_match_ru_ru_to_ru() {
-        assert_eq!(negotiate_locale("ru-RU", TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
+        assert_eq!(negotiate_locale(["ru-RU"], TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
     }
 
     #[test]
     fn no_match_falls_back_to_default() {
-        assert_eq!(negotiate_locale("ja-JP", TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
+        assert_eq!(negotiate_locale(["ja-JP"], TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
     }
 
     #[test]
     fn invalid_locale_falls_back_to_default() {
-        assert_eq!(negotiate_locale("!!invalid!!", TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
+        assert_eq!(negotiate_locale(["!!invalid!!"], TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
     }
 
     #[test]
     fn empty_locale_falls_back_to_default() {
-        assert_eq!(negotiate_locale("", TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
+        assert_eq!(negotiate_locale([""], TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
     }
 
     #[test]
     fn exact_match_preferred_over_language_match() {
         let locales: &[(&str, &str)] = &[("en-US", "us"), ("en-GB", "gb")];
-        assert_eq!(negotiate_locale("en-GB", locales, ("en-US", "us")), ("en-GB", "gb"));
+        assert_eq!(negotiate_locale(["en-GB"], locales, ("en-US", "us")), ("en-GB", "gb"));
     }
 
     #[test]
     fn bare_language_matches() {
-        assert_eq!(negotiate_locale("en", TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
-        assert_eq!(negotiate_locale("ru", TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
+        assert_eq!(negotiate_locale(["en"], TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
+        assert_eq!(negotiate_locale(["ru"], TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
     }
 
     #[test]
     fn zh_hk_falls_back_to_zh_tw() {
         let locales: &[(&str, &str)] = &[("en-US", "english"), ("zh-CN", "simplified"), ("zh-TW", "traditional")];
-        assert_eq!(negotiate_locale("zh-HK", locales, ("en-US", "english")), ("zh-TW", "traditional"));
+        assert_eq!(negotiate_locale(["zh-HK"], locales, ("en-US", "english")), ("zh-TW", "traditional"));
+    }
+
+    #[test]
+    fn falls_through_to_later_preferred_language() {
+        assert_eq!(negotiate_locale(["ja-JP", "ru-RU"], TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
+    }
+
+    #[test]
+    fn invalid_preferred_language_is_skipped() {
+        assert_eq!(negotiate_locale(["!!invalid!!", "ru"], TEST_LOCALES, TEST_DEFAULT), ("ru", "russian"));
+    }
+
+    #[test]
+    fn earlier_language_match_beats_later_exact_match() {
+        assert_eq!(negotiate_locale(["en-GB", "ru"], TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
+    }
+
+    #[test]
+    fn no_preferred_languages_falls_back_to_default() {
+        assert_eq!(negotiate_locale(Vec::<String>::new(), TEST_LOCALES, TEST_DEFAULT), ("en-US", "english"));
     }
 }
