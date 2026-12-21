@@ -45,10 +45,10 @@
   ],
   "devDependencies": {
     "@tsconfig/node24": "24.0.6",
-    "@types/node": "25.9.12",
+    "@types/node": "25.9.13",
     "@vitest/coverage-v8": "5.1.2",
     "cross-env": "10.1.0",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
