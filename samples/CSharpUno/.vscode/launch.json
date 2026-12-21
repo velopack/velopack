@@ -13,7 +13,7 @@
       "request": "launch",
       "preLaunchTask": "build-desktop",
       // If you have changed target frameworks, make sure to update the program path.
-      "program": "${workspaceFolder}/UnoSample/bin/Debug/net9.0-desktop/UnoSample.dll",
+      "program": "${workspaceFolder}/UnoSample/bin/Debug/net10.0-desktop/UnoSample.dll",
       "args": [],
       "launchSettingsProfile": "UnoSample (Desktop)",
       "env": {

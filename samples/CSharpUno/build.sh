@@ -15,7 +15,7 @@ PUBLISH_DIR="$SCRIPT_DIR/UnoSample/publish"
 
 echo ""
 echo Compiling CSharpUno with dotnet...
-dotnet publish -c Release --framework net9.0-desktop -o "$PUBLISH_DIR" UnoSample/UnoSample.csproj
+dotnet publish -c Release --framework net10.0-desktop -o "$PUBLISH_DIR" UnoSample/UnoSample.csproj
 
 echo ""
 echo "Building Velopack Release v$BUILD_VERSION"
