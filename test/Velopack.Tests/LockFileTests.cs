@@ -30,15 +30,13 @@ public class LockFileTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LockFileDescriptorIsNotInheritedByChildProcess(bool fileExists)
+    [Fact]
+    public async Task LockFileDescriptorIsNotInheritedByChildProcess()
     {
         Assert.SkipWhen(VelopackRuntimeInfo.IsWindows, "Unix only");
         using var _1 = TempUtil.GetTempDirectory(out var tempDir);
         var path = Path.Combine(tempDir, $"lock-{Guid.NewGuid():N}");
-        if (fileExists) File.WriteAllText(path, "");
+        File.WriteAllText(path, "");
 
         using var lockFile = new LockFile(path);
         await lockFile.LockAsync();

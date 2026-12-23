@@ -87,23 +87,15 @@ namespace Velopack.Util
             int fd;
             do { fd = open(_filePath, O_RDWR | O_CLOEXEC); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
 
-            // if we cant open the file, try to create it. creat can't set O_CLOEXEC, so the file is then re-opened.
-            // (open with O_CREAT is variadic, which can't be called reliably via P/Invoke on arm64 macOS)
+            // if we cant open the file, try to create it...
             if (fd == -1) {
                 do { fd = creat(_filePath, filePermissionOctal); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
+            }
 
-                if (fd == -1) {
-                    int errno = Marshal.GetLastWin32Error();
-                    throw new IOException($"creat failed, errno: {errno}", new Win32Exception(errno));
-                }
-
+            if (fd == -1) {
+                int errno = Marshal.GetLastWin32Error();
                 close(fd);
-                do { fd = open(_filePath, O_RDWR | O_CLOEXEC); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
-
-                if (fd == -1) {
-                    int errno = Marshal.GetLastWin32Error();
-                    throw new IOException($"open failed, errno: {errno}", new Win32Exception(errno));
-                }
+                throw new IOException($"creat failed, errno: {errno}", new Win32Exception(errno));
             }
 
             int ret;
