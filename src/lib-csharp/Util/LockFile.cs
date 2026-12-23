@@ -1,10 +1,8 @@
 ﻿using System;
 using System.ComponentModel;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Velopack.Exceptions;
@@ -55,12 +53,12 @@ namespace Velopack.Util
         [SupportedOSPlatform("linux")]
         [SupportedOSPlatform("macos")]
         [DllImport("libc", SetLastError = true)]
-        private static extern int open(byte[] pathname, int flags);
+        private static extern int open(string pathname, int flags);
 
         [SupportedOSPlatform("linux")]
         [SupportedOSPlatform("macos")]
         [DllImport("libc", SetLastError = true)]
-        private static extern int creat(byte[] pathname, uint mode);
+        private static extern int creat(string pathname, uint mode);
 
         [SupportedOSPlatform("linux")]
         [SupportedOSPlatform("macos")]
@@ -80,26 +78,32 @@ namespace Velopack.Util
                 close(_fileDescriptor);
             }
 
-            var fileBytes = Encoding.UTF8.GetBytes(_filePath).ToArray();
-
             const int O_RDWR = 0x2;
-            const int O_CLOEXEC = 0x01000000;
             const int EINTR = 4;
+            int O_CLOEXEC = VelopackRuntimeInfo.IsOSX ? 0x01000000 : 0x00080000;
 
             var filePermissionOctal = Convert.ToUInt16("666", 8);
 
             int fd;
-            do { fd = open(fileBytes, O_RDWR | O_CLOEXEC); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
+            do { fd = open(_filePath, O_RDWR | O_CLOEXEC); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
 
-            // if we cant open the file, try to create it...
+            // if we cant open the file, try to create it. creat can't set O_CLOEXEC, so the file is then re-opened.
+            // (open with O_CREAT is variadic, which can't be called reliably via P/Invoke on arm64 macOS)
             if (fd == -1) {
-                do { fd = creat(fileBytes, filePermissionOctal); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
-            }
+                do { fd = creat(_filePath, filePermissionOctal); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
 
-            if (fd == -1) {
-                int errno = Marshal.GetLastWin32Error();
+                if (fd == -1) {
+                    int errno = Marshal.GetLastWin32Error();
+                    throw new IOException($"creat failed, errno: {errno}", new Win32Exception(errno));
+                }
+
                 close(fd);
-                throw new IOException($"creat failed, errno: {errno}", new Win32Exception(errno));
+                do { fd = open(_filePath, O_RDWR | O_CLOEXEC); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
+
+                if (fd == -1) {
+                    int errno = Marshal.GetLastWin32Error();
+                    throw new IOException($"open failed, errno: {errno}", new Win32Exception(errno));
+                }
             }
 
             int ret;
