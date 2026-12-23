@@ -1,6 +1,4 @@
-﻿
-using Velopack.Packaging;
-using Velopack.Packaging.Compression;
+﻿using Velopack.Packaging.Compression;
 
 namespace Velopack.Vpk.Commands.Packaging;
 
@@ -63,16 +61,19 @@ public abstract class PackCommand : PlatformCommand
     {
         PackIdOption = AddOption<string>((v) => PackId = v, ["--packId", "-u"])
            .SetDescription("Unique Id for application bundle.")
-           .SetArgumentHelpName("ID");
+           .SetArgumentHelpName("ID")
+;
 
         // TODO add parser straight to SemanticVersion
         PackVersionOption = AddOption<string>((v) => PackVersion = v, ["--packVersion", "-v"])
             .SetDescription("Current version for application bundle.")
-            .SetArgumentHelpName("VERSION");
+            .SetArgumentHelpName("VERSION")
+;
 
         PackDirectoryOption = AddOption<FileSystemInfo>((v) => PackDirectory = v.ToFullNameOrNull(), ["--packDir", "-p"])
             .SetDescription("Directory containing application files for release.")
-            .SetArgumentHelpName("DIR");
+            .SetArgumentHelpName("DIR")
+;
 
         PackAuthorsOption = AddOption<string>((v) => PackAuthors = v, ["--packAuthors"])
             .SetDescription("Company name or comma-delimited list of authors.")
