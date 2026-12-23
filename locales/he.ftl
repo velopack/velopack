@@ -9,10 +9,10 @@ btn-cancel = ביטול
 btn-install-update = התקן עדכון
 btn-install = התקן
 btn-update = עדכן
-btn-downgrade = הורד לגרסה קודמת
+btn-downgrade = חזור לגרסה קודמת
 btn-repair = תקן
 btn-open-log = פתח יומן
-btn-open-install-dir = פתח את ספריית ההתקנה
+btn-open-install-dir = פתח את תיקיית ההתקנה
 btn-ok = אישור
 # Elevation (dialogs_common.rs)
 elevate-header = נדרשת הרשאת מנהל מערכת
@@ -37,7 +37,7 @@ overwrite-repair-body = יישום זה כבר מותקן במחשב שלך. א�
 overwrite-older-installed = { $app_title } כבר מותקן
 overwrite-update-body = גרסה { $old_version } מותקנת כעת. האם ברצונך לעדכן לגרסה { $app_version }?
 overwrite-newer-installed = גרסה חדשה יותר של { $app_title } כבר מותקנת
-overwrite-downgrade-body = גרסה { $old_version } מותקנת כעת, שהיא חדשה יותר מתוכנית התקנה זו. הורדה לגרסה קודמת אינה מומלצת ועלולה לגרום לבעיות. האם להמשיך בכל זאת?
+overwrite-downgrade-body = כעת מותקנת גרסה { $old_version }, שהיא חדשה יותר מהגרסה שבתוכנית התקנה זו. חזרה לגרסה קודמת אינה מומלצת ועלולה לגרום לבעיות. האם להמשיך בכל זאת?
 overwrite-footer = הותקן ב: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -46,7 +46,7 @@ uninstall-body = היישום הוסר בהצלחה מהמחשב שלך.
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = מסיר את ההתקנה של { $app_title }
-uninstall-progress-body = מסיר קבצים וקיצורי דרך, אנא המתן...
+uninstall-progress-body = מסיר קבצים וקיצורי דרך, נא להמתין...
 
 # Install hook failed (install.rs)
 install-hook-header = ההתקנה הצליחה חלקית
@@ -58,7 +58,7 @@ splash-body = מגדיר את { $app_title } { $app_version }, נא להמתין
 
 # Dependency download (prerequisite.rs)
 deps-download-header = הורדת רכיב נדרש
-deps-download-body = הורדת { $dep_name }, נא להמתין...
+deps-download-body = מוריד את { $dep_name }, נא להמתין...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = התקנת עדכון
@@ -66,14 +66,14 @@ apply-body = מעדכן לגרסה { $app_version }, נא להמתין...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = ההתקנה פגומה
-start-corrupt-body = יישום זה אינו יכול להתחיל מאחר שחלק מהקבצים שלו חסרים או פגומים. נא להתקין מחדש את היישום כדי לפתור בעיה זו.
+start-corrupt-body = לא ניתן להפעיל יישום זה מאחר שחלק מהקבצים שלו חסרים או פגומים. נא להתקין מחדש את היישום כדי לפתור בעיה זו.
 
 # Generic error
 error-header = משהו השתבש
 
 # Setup error (wix msi)
 setup-error-header = ההתקנה לא יכלה להמשיך
-setup-disk-space-insufficient = { $app_title } דורש לפחות { $required_space } שטח דיסק לצורך ההתקנה. רק { $available_space } זמין.
+setup-disk-space-insufficient = { $app_title } דורש שטח דיסק של { $required_space } לפחות לצורך ההתקנה. שטח הדיסק הזמין הוא { $available_space } בלבד.
 setup-windows-version-unsupported = תוכנית התקנה זו דורשת Windows 7 SP1 ומעלה ולא ניתן להריץ אותה.
 setup-embedded-zip-missing = לא ניתן למצוא את קובץ ה-zip המוטבע. נא ליצור קשר עם מחבר היישום.
 setup-os-version-required = יישום זה דורש Windows { $os_version } ומעלה.
@@ -110,9 +110,9 @@ msi-prepare-title = ברוך הבא אל אשף ההתקנה של { $app_title }
 msi-prepare-description = נא המתן בעת שאשף ההתקנה מתכונן להנחות אותך בתהליך ההתקנה.
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = הסכם רשיון למשתמש קצה
-msi-license-description = קרא בעיון את הסכם הרשיון שלהלן.
-msi-license-checkbox = אני &מקבל את תנאי הסכם הרשיון
+msi-license-title = הסכם רישיון למשתמש קצה
+msi-license-description = קרא בעיון את הסכם הרישיון שלהלן.
+msi-license-checkbox = אני &מקבל את תנאי הסכם הרישיון
 
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = טווח התקנה
@@ -162,13 +162,13 @@ msi-maint-type-title = שינוי, תיקון או הסרה של ההתקנה
 msi-maint-type-description = בחר את הפעולה שברצונך לבצע.
 msi-maint-change-button = &שנה...
 msi-maint-change-text = מאפשר למשתמשים לשנות אילו תכונות תוכנית מותקנות ולשנות תכונות בודדות.
-msi-maint-change-disabled = שינוי כעת לא זמין.
+msi-maint-change-disabled = שינוי אינו זמין כעת.
 msi-maint-repair-button = &תקן
 msi-maint-repair-text = תיקון שגיאות בהתקנה האחרונה - תיקון קבצים, קיצורי דרך וערכי רישום חסרים או פגומים.
-msi-maint-repair-disabled = תיקון כעת לא זמין.
+msi-maint-repair-disabled = תיקון אינו זמין כעת.
 msi-maint-remove-button = ה&סר
 msi-maint-remove-text = הסרת { $app_title } מהמחשב.
-msi-maint-remove-disabled = הסרה כעת לא זמינה.
+msi-maint-remove-disabled = הסרה אינה זמינה כעת.
 
 # MSI Installer UI - Cancel Dialog
 msi-cancel-text = האם אתה בטוח שברצונך לבטל את ההתקנה של { $app_title }?
@@ -180,12 +180,12 @@ msi-browse-combo-label = &חפש ב:
 msi-browse-path-label = &שם תיקיה:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = ספריית היעד שצוינה אינה חוקית או נמצאת בסוג כונן שאינו נתמך.
+msi-invalid-dir-text = תיקיית היעד שצוינה אינה חוקית או נמצאת בסוג כונן שאינו נתמך.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = דרישות שטח דיסק
 msi-disk-cost-description = שטח הדיסק הנדרש להתקנת התכונות שנבחרו.
-msi-disk-cost-text = באמצעי האחסון המסומנים אין די שטח דיסק זמין עבור התכונות הנוכחיות שנבחרו. באפשרותך להסיר קבצים מסוימים מאמצעי האחסון המסומנים, להתקין פחות תכונות או לבחור כונן יעד אחר.
+msi-disk-cost-text = באמצעי האחסון המסומנים אין די שטח דיסק זמין עבור התכונות שנבחרו כעת. באפשרותך להסיר קבצים מסוימים מאמצעי האחסון המסומנים, להתקין פחות תכונות בכוננים מקומיים או לבחור כונן יעד אחר.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = מידע על תוכנית ההתקנה של { $app_title }
@@ -203,7 +203,7 @@ msi-user-exit-description2 = לחץ על לחצן 'סיום' כדי לצאת מ�
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = קבצים בשימוש
 msi-files-in-use-description = חלק מהקבצים שיש לעדכן נמצאים כעת בשימוש.
-msi-files-in-use-text = היישומים הבאים עושים שימוש בקבצים שתוכנית התקנה זו חייבת לעדכן. סגור יישומים אלה ולאחר מכן לחץ על 'נסה שוב' כדי להמשיך בהתקנה, או על 'ביטול' כדי לצאת ממנה.
+msi-files-in-use-text = היישומים הבאים משתמשים בקבצים שתוכנית התקנה זו צריכה לעדכן. סגור יישומים אלה ולאחר מכן לחץ על 'נסה שוב' כדי להמשיך בהתקנה, או על 'יציאה' כדי לבטל אותה.
 msi-files-in-use-exit = י&ציאה
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = קבצים בשימוש
 msi-rm-files-in-use-description = חלק מהקבצים שיש לעדכן נמצאים כעת בשימוש.
 msi-rm-files-in-use-text = היישומים הבאים משתמשים בקבצים שתוכנית התקנה זו צריכה לעדכן. באפשרותך לאפשר לאשף ההתקנה לסגור ולנסות להפעיל מחדש יישומים אלה באופן אוטומטי, או שתוכל לסגור אותם באופן ידני וללחוץ על 'אישור' כדי להמשיך בהתקנה.
 msi-rm-files-in-use-use-rm = &סגור באופן אוטומטי את היישומים ונסה להפעיל אותם מחדש לאחר השלמת ההתקנה.
-msi-rm-files-in-use-dont-use-rm = &אל תסגור את היישומים. (יידרש אתחול מחדש.)
+msi-rm-files-in-use-dont-use-rm = &אל תסגור את היישומים. (תידרש הפעלה מחדש של המחשב.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = חידוש פעולתו של אשף ההתקנה של { $app_title }
@@ -220,7 +220,7 @@ msi-resume-btn-install = ה&תקן
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = מידע חשוב
-msi-readme-description = אנא קראו את המידע הבא לפני שתמשיכו.
+msi-readme-description = קרא את המידע הבא לפני שתמשיך.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = גרסה חדשה יותר של { $app_title } כבר מותקנת.

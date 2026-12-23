@@ -244,6 +244,7 @@ mod tests {
     use super::*;
     use fluent_bundle::concurrent::FluentBundle;
     use fluent_bundle::FluentResource;
+    use std::collections::HashMap;
     use unic_langid::LanguageIdentifier as UnicLanguageIdentifier;
 
     #[test]
@@ -256,6 +257,88 @@ mod tests {
 
             for key in ALL_KEYS {
                 assert!(bundle.get_message(key).is_some(), "Locale '{lang_tag}' is missing key '{key}'");
+            }
+        }
+    }
+
+    /// Controls which are visible at the same time in the MSI dialogs (src/vpk/Velopack.Packaging.Windows/Msi/Templates).
+    const MSI_DIALOG_CONTROLS: &[&[&str]] = &[
+        &[MSI_SCOPE_PER_USER, MSI_SCOPE_PER_MACHINE, MSI_BTN_BACK, MSI_BTN_NEXT, MSI_BTN_CANCEL],
+        &[MSI_LICENSE_CHECKBOX, MSI_BTN_BACK, MSI_BTN_NEXT, MSI_BTN_CANCEL],
+        &[
+            MSI_MAINT_CHANGE_BUTTON,
+            MSI_MAINT_REPAIR_BUTTON,
+            MSI_MAINT_REMOVE_BUTTON,
+            MSI_BTN_BACK,
+            MSI_BTN_NEXT,
+            MSI_BTN_CANCEL,
+        ],
+        &[MSI_READY_BTN_INSTALL, MSI_BTN_BACK, MSI_BTN_CANCEL],
+        &[MSI_READY_BTN_CHANGE, MSI_BTN_BACK, MSI_BTN_CANCEL],
+        &[MSI_READY_BTN_REPAIR, MSI_BTN_BACK, MSI_BTN_CANCEL],
+        &[MSI_READY_BTN_REMOVE, MSI_BTN_BACK, MSI_BTN_CANCEL],
+        &[MSI_READY_BTN_UPDATE, MSI_BTN_BACK, MSI_BTN_CANCEL],
+        &[MSI_RESUME_BTN_INSTALL, MSI_BTN_CANCEL],
+        &[MSI_BROWSE_COMBO_LABEL, MSI_BROWSE_PATH_LABEL, MSI_BTN_OK, MSI_BTN_CANCEL],
+        &[MSI_BTN_RETRY, MSI_BTN_IGNORE, MSI_FILES_IN_USE_EXIT],
+        &[MSI_RM_FILES_IN_USE_USE_RM, MSI_RM_FILES_IN_USE_DONT_USE_RM, MSI_BTN_OK, MSI_BTN_CANCEL],
+        &[MSI_BTN_RETRY, MSI_BTN_IGNORE, MSI_BTN_CANCEL],
+        &[MSI_BTN_YES, MSI_BTN_NO, MSI_BTN_CANCEL],
+    ];
+
+    fn messages(ftl_source: &str) -> HashMap<&str, &str> {
+        ftl_source
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| l.split_once(" = "))
+            .collect()
+    }
+
+    fn accelerator(label: &str) -> Option<String> {
+        let (_, rest) = label.split_once('&')?;
+        rest.chars().next().map(|c| c.to_lowercase().collect())
+    }
+
+    fn placeholders(message: &str) -> Vec<&str> {
+        let mut found: Vec<&str> = message.split('{').skip(1).filter_map(|s| s.split('}').next()).map(str::trim).collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn msi_accelerators_are_unique_within_each_dialog() {
+        let mut clashes = Vec::new();
+        for (lang_tag, ftl_source) in LOCALE_SOURCES {
+            let messages = messages(ftl_source);
+            for controls in MSI_DIALOG_CONTROLS {
+                let mut seen = HashMap::new();
+                for key in *controls {
+                    if let Some(letter) = accelerator(messages[key]) {
+                        if let Some(other) = seen.insert(letter.clone(), key) {
+                            clashes.push(format!("{lang_tag}: '{letter}' is used by both {other} and {key}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(clashes.is_empty(), "Duplicate MSI accelerators:\n{}", clashes.join("\n"));
+    }
+
+    #[test]
+    fn placeholders_and_accelerators_match_en_us() {
+        let english = messages(EN_US_FTL);
+        for (lang_tag, ftl_source) in LOCALE_SOURCES {
+            let messages = messages(ftl_source);
+            for key in ALL_KEYS {
+                let (expected, actual) = (english[key], messages[key]);
+                assert_eq!(placeholders(expected), placeholders(actual), "Locale '{lang_tag}' key '{key}'");
+                if key.starts_with("msi-") {
+                    assert_eq!(
+                        expected.matches('&').count(),
+                        actual.matches('&').count(),
+                        "Locale '{lang_tag}' key '{key}'"
+                    );
+                }
             }
         }
     }

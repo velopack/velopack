@@ -11,11 +11,11 @@ btn-install = Installa
 btn-update = Aggiorna
 btn-downgrade = Esegui downgrade
 btn-repair = Ripara
-btn-open-log = Apri registro
+btn-open-log = Apri file di log
 btn-open-install-dir = Apri cartella di installazione
 btn-ok = OK
 # Elevation (dialogs_common.rs)
-elevate-header = Autorizzazione amministratore richiesta
+elevate-header = Autorizzazione di amministratore richiesta
 elevate-body = { $app_title } richiede l'autorizzazione di amministratore per installare la versione { $app_version }. Consentire la continuazione dell'aggiornamento?
 
 # Restart required (prerequisite.rs)
@@ -45,8 +45,8 @@ uninstall-header = Disinstallazione completata
 uninstall-body = L'applicazione è stata rimossa correttamente dal computer.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = Disinstallazione di { $app_title }
-uninstall-progress-body = Rimozione di file e collegamenti, attendere...
+uninstall-progress-header = Disinstallazione di { $app_title } in corso
+uninstall-progress-body = Rimozione di file e collegamenti in corso, attendere...
 
 # Install hook failed (install.rs)
 install-hook-header = Installazione parzialmente riuscita
@@ -62,7 +62,7 @@ deps-download-body = Download di { $dep_name } in corso, attendere...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Installazione dell'aggiornamento in corso
-apply-body = Aggiornamento alla versione { $app_version }, attendere...
+apply-body = Aggiornamento alla versione { $app_version } in corso, attendere...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Installazione danneggiata
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = Impossibile trovare il file zip incorporato. Contat
 setup-os-version-required = Questa applicazione richiede Windows { $os_version } o versioni successive.
 setup-cpu-arch-unsupported = Questa applicazione ({ $machine_arch }) non supporta l'architettura della CPU in uso.
 setup-stop-app-failed = Impossibile arrestare l'applicazione ({ $error }). Chiudere l'applicazione e provare a eseguire di nuovo il programma di installazione.
-setup-remove-dir-failed = Impossibile rimuovere la directory esistente dell'applicazione. Chiudere l'applicazione e provare a eseguire di nuovo il programma di installazione. Se il problema persiste, provare prima a disinstallare tramite Programmi e funzionalità, oppure riavviare il computer.
+setup-remove-dir-failed = Impossibile rimuovere la cartella esistente dell'applicazione. Chiudere l'applicazione e provare a eseguire di nuovo il programma di installazione. Se il problema persiste, provare prima a disinstallare l'applicazione tramite Programmi e funzionalità oppure riavviare il computer.
 setup-update-exe-missing = In questo programma di installazione manca un file binario essenziale (Update.exe). Contattare l'autore dell'applicazione.
 setup-main-exe-missing = Impossibile trovare l'eseguibile principale nel pacchetto. Contattare l'autore dell'applicazione.
 
@@ -110,9 +110,9 @@ msi-prepare-title = Installazione guidata di { $app_title }
 msi-prepare-description = Attendere. È in corso la preparazione dell'Installazione guidata.
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = Contratto di Licenza con l'utente finale
-msi-license-description = Leggere attentamente il Contratto di Licenza.
-msi-license-checkbox = &Accetto i termini del Contratto di Licenza
+msi-license-title = Contratto di licenza con l'utente finale
+msi-license-description = Leggere attentamente il seguente contratto di licenza.
+msi-license-checkbox = Accetto i &termini del contratto di licenza
 
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Ambito di installazione
@@ -158,7 +158,7 @@ msi-maint-welcome-title = Installazione guidata di { $app_title }
 msi-maint-welcome-description = L'Installazione guidata consente di riparare o rimuovere { $app_title }. Fare clic su Avanti per continuare oppure su Annulla per uscire dall'Installazione guidata.
 
 # MSI Installer UI - Maintenance Type Dialog
-msi-maint-type-title = Modifica, riparazione o rimozione installazione
+msi-maint-type-title = Modifica, riparazione o rimozione dell'installazione
 msi-maint-type-description = Selezionare l'operazione che si desidera eseguire.
 msi-maint-change-button = &Cambia...
 msi-maint-change-text = Consente agli utenti di modificare le funzionalità del programma installate e di modificare singole funzionalità.
@@ -180,7 +180,7 @@ msi-browse-combo-label = &Cerca in:
 msi-browse-path-label = &Nome cartella:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = La directory di destinazione specificata non è valida o si trova su un tipo di unità non supportata.
+msi-invalid-dir-text = La cartella di destinazione specificata non è valida o si trova su un tipo di unità non supportato.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Requisiti di spazio su disco
@@ -203,19 +203,19 @@ msi-user-exit-description2 = Fare clic sul pulsante Fine per uscire dall'Install
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = File in uso
 msi-files-in-use-description = Alcuni file che richiedono l'aggiornamento sono attualmente in uso.
-msi-files-in-use-text = Le applicazioni seguenti stanno utilizzando file che devono essere aggiornati da questa installazione. Chiudere le applicazioni, quindi fare clic su Riprova per continuare l'installazione. Per uscire dall'installazione, fare clic su Annulla.
+msi-files-in-use-text = Le applicazioni seguenti stanno utilizzando file che devono essere aggiornati da questa installazione. Chiudere le applicazioni, quindi fare clic su Riprova per continuare l'installazione o su Esci per annullarla.
 msi-files-in-use-exit = E&sci
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = File in uso
 msi-rm-files-in-use-description = Alcuni file che richiedono l'aggiornamento sono attualmente in uso.
-msi-rm-files-in-use-text = Le applicazioni seguenti utilizzano file che devono essere aggiornati da questa installazione. È possibile consentire all'Installazione guidata di chiudere e tentare di riavviare automaticamente queste applicazioni oppure chiuderle manualmente e fare clic su OK per continuare l'installazione.
+msi-rm-files-in-use-text = Le applicazioni seguenti stanno utilizzando file che devono essere aggiornati da questa installazione. È possibile consentire all'Installazione guidata di chiudere e tentare di riavviare automaticamente queste applicazioni oppure chiuderle manualmente e fare clic su OK per continuare l'installazione.
 msi-rm-files-in-use-use-rm = &Chiudi automaticamente le applicazioni e tenta di riavviarle al termine dell'installazione.
 msi-rm-files-in-use-dont-use-rm = &Non chiudere le applicazioni. (Sarà necessario riavviare il sistema.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Ripresa dell'Installazione guidata di { $app_title }
-msi-resume-description = L'Installazione guidata completerà l'installazione di { $app_title } nel computer in uso. Fare clic su Installa per continuare oppure su Annulla per uscire dall'Installazione guidata.
+msi-resume-description = L'Installazione guidata completerà l'installazione di { $app_title } nel computer. Fare clic su Installa per continuare oppure su Annulla per uscire dall'Installazione guidata.
 msi-resume-btn-install = &Installa
 
 # MSI Installer UI - Readme Dialog

@@ -1,8 +1,8 @@
 # Shared titles
-title-update = Aktualizace { $app_title }
-title-setup = Instalace { $app_title }
-title-uninstall = Odinstalování { $app_title }
-error-title = Chyba { $program_name }
+title-update = Aktualizace produktu { $app_title }
+title-setup = Instalace produktu { $app_title }
+title-uninstall = Odinstalace produktu { $app_title }
+error-title = Chyba programu { $program_name }
 
 # Shared buttons
 btn-cancel = Storno
@@ -12,11 +12,11 @@ btn-update = Aktualizovat
 btn-downgrade = Snížit verzi
 btn-repair = Opravit
 btn-open-log = Otevřít protokol
-btn-open-install-dir = Otevřít instalační adresář
+btn-open-install-dir = Otevřít instalační složku
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Vyžadováno oprávnění správce
-elevate-body = { $app_title } potřebuje oprávnění správce k instalaci verze { $app_version }. Povolit pokračování této aktualizace?
+elevate-body = Produkt { $app_title } potřebuje oprávnění správce k instalaci verze { $app_version }. Povolit pokračování této aktualizace?
 
 # Restart required (prerequisite.rs)
 restart-header = Vyžadováno restartování
@@ -24,7 +24,7 @@ restart-body = Před pokračováním instalace je nutné restartovat počítač.
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Vyžadovány další součásti
-missing-deps-body = Pro { $app_title } je nejprve nutné nainstalovat následující: { $deps }. Chcete je nyní stáhnout a nainstalovat?
+missing-deps-body = Pro produkt { $app_title } je nejprve nutné nainstalovat následující: { $deps }. Chcete je nyní stáhnout a nainstalovat?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Odinstalace dokončena s problémy
@@ -32,9 +32,9 @@ uninstall-errors-body = Produkt { $app_title } byl odinstalován, ale některé 
 uninstall-errors-log = Podrobnosti byly uloženy do: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } je již nainstalován
+overwrite-already-installed = Produkt { $app_title } je již nainstalován
 overwrite-repair-body = Tato aplikace je již nainstalována v počítači. Pokud nefunguje správně, můžete ji zkusit opravit opětovnou instalací.
-overwrite-older-installed = { $app_title } je již nainstalován
+overwrite-older-installed = Produkt { $app_title } je již nainstalován
 overwrite-update-body = Aktuálně je nainstalována verze { $old_version }. Chcete aktualizovat na verzi { $app_version }?
 overwrite-newer-installed = Novější verze produktu { $app_title } je již nainstalována
 overwrite-downgrade-body = Aktuálně je nainstalována verze { $old_version }, která je novější než tento instalační program. Snížení verze se nedoporučuje a může způsobit problémy. Přesto pokračovat?
@@ -45,20 +45,20 @@ uninstall-header = Odinstalace dokončena
 uninstall-body = Aplikace byla úspěšně odebrána z počítače.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = Odinstalace { $app_title }
-uninstall-progress-body = Odebírání souborů a zástupců, čekejte prosím...
+uninstall-progress-header = Odinstalace produktu { $app_title }
+uninstall-progress-body = Odebírání souborů a zástupců, počkejte prosím...
 
 # Install hook failed (install.rs)
 install-hook-header = Instalace částečně úspěšná
-install-hook-body = Instalace byla dokončena, ale některé kroky se nemusely zdařit. Pokud aplikace nepracuje správně, můžete ji zkusit znovu nainstalovat nebo kontaktovat autora aplikace.
+install-hook-body = Instalace byla dokončena, ale některé kroky se nemusely zdařit. Pokud aplikace nefunguje správně, můžete ji zkusit znovu nainstalovat nebo kontaktovat autora aplikace.
 
 # Splash fallback (splash.rs)
-splash-header = Instalace { $app_title }
-splash-body = Probíhá nastavování { $app_title } { $app_version }, počkejte prosím...
+splash-header = Instalace produktu { $app_title }
+splash-body = Probíhá instalace produktu { $app_title } { $app_version }, počkejte prosím...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Stahování požadované součásti
-deps-download-body = Probíhá stahování { $dep_name }, počkejte prosím...
+deps-download-body = Probíhá stahování součásti { $dep_name }, počkejte prosím...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Instalace aktualizace
@@ -73,7 +73,7 @@ error-header = Něco se nepovedlo
 
 # Setup error (wix msi)
 setup-error-header = Instalaci nelze dokončit
-setup-disk-space-insufficient = Aplikace { $app_title } vyžaduje k instalaci alespoň { $required_space } místa na disku. K dispozici je pouze { $available_space }.
+setup-disk-space-insufficient = Produkt { $app_title } vyžaduje k instalaci alespoň { $required_space } místa na disku. K dispozici je pouze { $available_space }.
 setup-windows-version-unsupported = Tento instalační program vyžaduje Windows 7 SP1 nebo novější a nelze jej spustit.
 setup-embedded-zip-missing = Vložený soubor zip se nepodařilo najít. Kontaktujte prosím autora aplikace.
 setup-os-version-required = Tato aplikace vyžaduje Windows { $os_version } nebo novější.
@@ -103,7 +103,7 @@ msi-welcome-update-description = Průvodce instalací aktualizuje v počítači 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = Průvodce instalací produktu { $app_title } byl dokončen
 msi-exit-description = Kliknutím na tlačítko Dokončit Průvodce instalací ukončete.
-msi-exit-launch-checkbox = Spustit { $app_title }
+msi-exit-launch-checkbox = Spustit aplikaci { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Vítá vás Průvodce instalací produktu { $app_title }
@@ -132,10 +132,10 @@ msi-ready-repair-title = Oprava produktu { $app_title } je připravena
 msi-ready-repair-text = Chcete-li zahájit opravu, klikněte na tlačítko Opravit. Jestliže chcete zkontrolovat nebo změnit nastavení instalace, klikněte na tlačítko Zpět.
 msi-ready-remove-title = Odebrání produktu { $app_title } je připraveno
 msi-ready-remove-text = Chcete-li odebrat produkt { $app_title } z počítače, klikněte na tlačítko Odebrat. Jestliže chcete zkontrolovat nebo změnit nastavení instalace, klikněte na tlačítko Zpět.
-msi-ready-update-title = Připraveno k aktualizaci produktu { $app_title }
+msi-ready-update-title = Aktualizace produktu { $app_title } je připravena
 msi-ready-update-text = Chcete-li zahájit aktualizaci, klikněte na tlačítko Aktualizovat. Jestliže chcete zkontrolovat nebo změnit nastavení instalace, klikněte na tlačítko Zpět.
 msi-ready-btn-install = &Nainstalovat
-msi-ready-btn-change = &Změnit
+msi-ready-btn-change = Z&měnit
 msi-ready-btn-repair = O&pravit
 msi-ready-btn-remove = &Odebrat
 msi-ready-btn-update = &Aktualizovat
@@ -160,7 +160,7 @@ msi-maint-welcome-description = Pomocí Průvodce instalací můžete opravit ne
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = Změna, oprava nebo odebrání instalace
 msi-maint-type-description = Vyberte operaci, kterou chcete provést.
-msi-maint-change-button = &Změnit...
+msi-maint-change-button = Z&měnit...
 msi-maint-change-text = Umožňuje uživatelům změnit, které součásti programu jsou nainstalovány, a změnit jednotlivé součásti.
 msi-maint-change-disabled = Změna je v současné době zakázána.
 msi-maint-repair-button = O&pravit
@@ -176,11 +176,11 @@ msi-cancel-text = Opravdu chcete zrušit instalaci produktu { $app_title }?
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Změnit aktuální cílovou složku
 msi-browse-description = Umožňuje přejít do cílové složky.
-msi-browse-combo-label = &Oblast hledání:
+msi-browse-combo-label = &Hledat v:
 msi-browse-path-label = &Název složky:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Zadaný cílový adresář je neplatný nebo se nachází na nepodporovaném typu jednotky.
+msi-invalid-dir-text = Zadaná cílová složka je neplatná nebo se nachází na nepodporovaném typu jednotky.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Požadavky na místo na disku
@@ -188,7 +188,7 @@ msi-disk-cost-description = Místo na disku potřebné k instalaci vybraných so
 msi-disk-cost-text = Na zvýrazněných svazcích není dostatek místa pro aktuálně vybrané součásti. Můžete odebrat některé soubory ze zvýrazněných svazků, nainstalovat méně součástí na místní disk(y) nebo vybrat jiné cílové jednotky.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = Instalátor produktu { $app_title } – informace
+msi-error-dlg-title = Instalační program produktu { $app_title } – informace
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Průvodce instalací produktu { $app_title } byl předčasně ukončen
@@ -203,19 +203,19 @@ msi-user-exit-description2 = Kliknutím na tlačítko Dokončit Průvodce instal
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Používané soubory
 msi-files-in-use-description = Některé soubory, které je třeba aktualizovat, jsou právě používány.
-msi-files-in-use-text = Následující aplikace používají soubory, které je třeba při instalaci aktualizovat. Ukončete tyto aplikace a pokračujte v instalaci kliknutím na tlačítko Opakovat, nebo kliknutím na tlačítko Storno instalaci ukončete.
+msi-files-in-use-text = Následující aplikace používají soubory, které je třeba při instalaci aktualizovat. Ukončete tyto aplikace a pokračujte v instalaci kliknutím na tlačítko Opakovat, nebo kliknutím na tlačítko Konec instalaci ukončete.
 msi-files-in-use-exit = &Konec
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Používané soubory
 msi-rm-files-in-use-description = Některé soubory, které je třeba aktualizovat, jsou právě používány.
-msi-rm-files-in-use-text = Následující aplikace používají soubory, které je třeba při instalaci aktualizovat. Můžete nechat Průvodce instalací, aby je automaticky zavřel a pokusil se je po dokončení instalace znovu spustit, nebo je můžete zavřít ručně a kliknout na OK pro pokračování v instalaci.
+msi-rm-files-in-use-text = Následující aplikace používají soubory, které je třeba při instalaci aktualizovat. Můžete nechat Průvodce instalací, aby je automaticky ukončil a pokusil se je po dokončení instalace znovu spustit, nebo je můžete ukončit ručně a pokračovat v instalaci kliknutím na tlačítko OK.
 msi-rm-files-in-use-use-rm = Automaticky &ukončit aplikace a pokusit se je po dokončení instalace znovu spustit.
 msi-rm-files-in-use-dont-use-rm = &Neukončovat aplikace. (Bude nutné restartovat počítač.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Pokračování Průvodce instalací produktu { $app_title }
-msi-resume-description = Průvodce instalací dokončí instalaci produktu { $app_title } do počítače. Pokračujte kliknutím na tlačítko Nainstalovat, nebo kliknutím na tlačítko Storno ukončete Průvodce instalací.
+msi-resume-description = Průvodce instalací dokončí instalaci produktu { $app_title } do počítače. Pokračujte kliknutím na tlačítko Nainstalovat, nebo kliknutím na tlačítko Storno Průvodce instalací ukončete.
 msi-resume-btn-install = &Nainstalovat
 
 # MSI Installer UI - Readme Dialog

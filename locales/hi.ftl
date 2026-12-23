@@ -8,8 +8,8 @@ error-title = { $program_name } त्रुटि
 btn-cancel = रद्द करें
 btn-install-update = अद्यतन स्थापित करें
 btn-install = स्थापित करें
-btn-update = अद्यतन
-btn-downgrade = डाउनग्रेड
+btn-update = अद्यतन करें
+btn-downgrade = डाउनग्रेड करें
 btn-repair = सुधारें
 btn-open-log = लॉग खोलें
 btn-open-install-dir = स्थापना निर्देशिका खोलें
@@ -24,11 +24,11 @@ restart-body = सेटअप जारी रखने से पहले आ
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = अतिरिक्त घटक आवश्यक हैं
-missing-deps-body = { $app_title } को पहले निम्नलिखित स्थापित करने की आवश्यकता है: { $deps }. क्या आप उन्हें अभी डाउनलोड और स्थापित करना चाहेंगे?
+missing-deps-body = { $app_title } के लिए पहले निम्नलिखित घटकों का स्थापित होना आवश्यक है: { $deps }. क्या आप उन्हें अभी डाउनलोड और स्थापित करना चाहेंगे?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = समस्याओं के साथ अनइंस्टॉल पूर्ण
-uninstall-errors-body = { $app_title } को अनइंस्टॉल कर दिया गया था, लेकिन कुछ फ़ाइलें या फ़ोल्डर निकाले नहीं जा सके. आप उन्हें मैन्युअल रूप से हटा सकते हैं, या अनुप्रयोग पुनः स्थापित कर अनइंस्टॉल का प्रयास फिर से कर सकते हैं.
+uninstall-errors-body = { $app_title } को अनइंस्टॉल कर दिया गया है, लेकिन कुछ फ़ाइलें या फ़ोल्डर निकाले नहीं जा सके. आप उन्हें मैन्युअल रूप से हटा सकते हैं, या अनुप्रयोग पुनः स्थापित कर अनइंस्टॉल का प्रयास फिर से कर सकते हैं.
 uninstall-errors-log = विवरण यहाँ सहेजे गए: { $path }
 
 # Overwrite/repair dialog (install.rs)
@@ -38,31 +38,31 @@ overwrite-older-installed = { $app_title } पहले से स्थाप�
 overwrite-update-body = वर्तमान में संस्करण { $old_version } स्थापित है. क्या आप संस्करण { $app_version } में अद्यतन करना चाहेंगे?
 overwrite-newer-installed = { $app_title } का एक नया संस्करण पहले से स्थापित है
 overwrite-downgrade-body = वर्तमान में संस्करण { $old_version } स्थापित है, जो इस इंस्टॉलर से नया है. डाउनग्रेड करने की अनुशंसा नहीं की जाती है और इससे समस्याएँ हो सकती हैं. क्या फिर भी जारी रखें?
-overwrite-footer = स्थापित: { $path }
+overwrite-footer = स्थापना स्थान: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = अनइंस्टॉल पूर्ण
 uninstall-body = अनुप्रयोग आपके कंप्यूटर से सफलतापूर्वक निकाल दिया गया है.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = { $app_title } की स्थापना रद्द की जा रही है
+uninstall-progress-header = { $app_title } को अनइंस्टॉल किया जा रहा है
 uninstall-progress-body = फ़ाइलें और शॉर्टकट हटाए जा रहे हैं, कृपया प्रतीक्षा करें...
 
 # Install hook failed (install.rs)
 install-hook-header = स्थापना आंशिक रूप से सफल हुई
-install-hook-body = स्थापना पूर्ण हो गई है, लेकिन कुछ चरण विफल हो सकते हैं. यदि अनुप्रयोग सही ढंग से कार्य नहीं करता है, तो आप पुनः स्थापित करने का प्रयास कर सकते हैं या अनुप्रयोग लेखक से संपर्क कर सकते हैं.
+install-hook-body = स्थापना पूर्ण हो गई है, लेकिन संभव है कि कुछ चरण विफल हो गए हों. यदि अनुप्रयोग सही ढंग से कार्य नहीं करता है, तो आप पुनः स्थापित करने का प्रयास कर सकते हैं या अनुप्रयोग लेखक से संपर्क कर सकते हैं.
 
 # Splash fallback (splash.rs)
-splash-header = { $app_title } स्थापित कर रहा है
-splash-body = { $app_title } { $app_version } सेट कर रहा है, कृपया प्रतीक्षा करें...
+splash-header = { $app_title } को स्थापित किया जा रहा है
+splash-body = { $app_title } { $app_version } को सेट अप किया जा रहा है, कृपया प्रतीक्षा करें...
 
 # Dependency download (prerequisite.rs)
-deps-download-header = आवश्यक घटक डाउनलोड कर रहा है
-deps-download-body = { $dep_name } डाउनलोड कर रहा है, कृपया प्रतीक्षा करें...
+deps-download-header = आवश्यक घटक डाउनलोड किया जा रहा है
+deps-download-body = { $dep_name } को डाउनलोड किया जा रहा है, कृपया प्रतीक्षा करें...
 
 # Apply progress (apply_*_impl.rs)
-apply-header = अद्यतन स्थापित कर रहा है
-apply-body = संस्करण { $app_version } में अद्यतन कर रहा है, कृपया प्रतीक्षा करें...
+apply-header = अद्यतन स्थापित किया जा रहा है
+apply-body = संस्करण { $app_version } में अद्यतन किया जा रहा है, कृपया प्रतीक्षा करें...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = स्थापना क्षतिग्रस्त है
@@ -74,7 +74,7 @@ error-header = कुछ गलत हुआ
 # Setup error (wix msi)
 setup-error-header = सेटअप जारी नहीं रह सका
 setup-disk-space-insufficient = { $app_title } को स्थापित करने के लिए कम से कम { $required_space } डिस्क स्थान आवश्यक है. केवल { $available_space } ही उपलब्ध है.
-setup-windows-version-unsupported = इस इंस्टॉलर के लिए Windows 7 SP1 या बाद का संस्करण आवश्यक है और यह नहीं चल सकता.
+setup-windows-version-unsupported = यह इंस्टॉलर नहीं चल सकता, क्योंकि इसके लिए Windows 7 SP1 या बाद का संस्करण आवश्यक है.
 setup-embedded-zip-missing = एम्बेडेड zip फ़ाइल नहीं मिली. कृपया अनुप्रयोग लेखक से संपर्क करें.
 setup-os-version-required = इस अनुप्रयोग के लिए Windows { $os_version } या बाद का संस्करण आवश्यक है.
 setup-cpu-arch-unsupported = यह अनुप्रयोग ({ $machine_arch }) आपके CPU आर्किटेक्चर का समर्थन नहीं करता.
@@ -85,7 +85,7 @@ setup-main-exe-missing = पैकेज में मुख्य निष्�
 
 # MSI Installer UI - Common
 msi-dlg-title = { $app_title } सेटअप
-msi-btn-back = &पीछे
+msi-btn-back = &वापस
 msi-btn-next = &अगला
 msi-btn-cancel = रद्द करें
 msi-btn-finish = &समाप्त करें
@@ -102,17 +102,17 @@ msi-welcome-update-description = सेटअप विज़ार्ड { $app
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = { $app_title } सेटअप विज़ार्ड पूरा हुआ
-msi-exit-description = सेटअप विज़ार्ड से बाहर निकलने के लिए समाप्ति बटन क्लिक करें.
+msi-exit-description = सेटअप विज़ार्ड से बाहर निकलने के लिए समाप्त करें बटन क्लिक करें.
 msi-exit-launch-checkbox = { $app_title } प्रारंभ करें
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = { $app_title } सेटअप विज़ार्ड में स्वागत है
-msi-prepare-description = सेटअप विज़ार्ड आपको स्थापना में सहायता करे, तब तक कृपया प्रतीक्षा करें.
+msi-prepare-description = सेटअप विज़ार्ड स्थापना में आपका मार्गदर्शन करने की तैयारी कर रहा है, कृपया प्रतीक्षा करें.
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = एंड-यूज़र लाइसेंस एग्रीमेंट
+msi-license-title = अंतिम उपयोगकर्ता लाइसेंस अनुबंध
 msi-license-description = कृपया निम्न लाइसेंस अनुबंध को ध्यानपूर्वक पढ़ें.
-msi-license-checkbox = मुझे &लायसेंस एग्रीमेंट की शर्तें स्वीकार हैं
+msi-license-checkbox = मुझे &लाइसेंस अनुबंध की शर्तें स्वीकार हैं
 
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = स्थापना क्षेत्र
@@ -133,24 +133,24 @@ msi-ready-repair-text = सुधार प्रारंभ करने क�
 msi-ready-remove-title = { $app_title } निकालने के लिए तैयार
 msi-ready-remove-text = अपने कंप्यूटर से { $app_title } निकालने के लिए निकालें क्लिक करें. अपनी स्थापना सेटिंग देखने या बदलने के लिए वापस क्लिक करें.
 msi-ready-update-title = { $app_title } अद्यतन करने के लिए तैयार
-msi-ready-update-text = अद्यतन प्रारंभ करने के लिए अद्यतन क्लिक करें. अपनी स्थापना सेटिंग देखने या बदलने के लिए वापस क्लिक करें.
+msi-ready-update-text = अद्यतन प्रारंभ करने के लिए अद्यतन करें क्लिक करें. अपनी स्थापना सेटिंग देखने या बदलने के लिए वापस क्लिक करें.
 msi-ready-btn-install = &स्थापित करें
 msi-ready-btn-change = &बदलें
 msi-ready-btn-repair = सु&धारें
 msi-ready-btn-remove = &निकालें
-msi-ready-btn-update = &अद्यतन
+msi-ready-btn-update = &अद्यतन करें
 
 # MSI Installer UI - Progress Dialog
-msi-progress-installing-title = { $app_title } स्थापित कर रहा है
-msi-progress-installing-text = कृपया प्रतीक्षा करें जबकि सेटअप विज़ार्ड { $app_title } स्थापित कर रहा है.
-msi-progress-changing-title = { $app_title } बदल रहा है
-msi-progress-changing-text = कृपया प्रतीक्षा करें जबकि सेटअप विज़ार्ड { $app_title } बदल रहा है.
-msi-progress-repairing-title = { $app_title } सुधार रहा है
-msi-progress-repairing-text = कृपया प्रतीक्षा करें जबकि सेटअप विज़ार्ड { $app_title } सुधार रहा है.
-msi-progress-removing-title = { $app_title } निकाल रहा है
-msi-progress-removing-text = कृपया प्रतीक्षा करें जबकि सेटअप विज़ार्ड { $app_title } निकाल रहा है.
-msi-progress-updating-title = { $app_title } को अद्यतन कर रहा है
-msi-progress-updating-text = कृपया प्रतीक्षा करें जबकि सेटअप विज़ार्ड { $app_title } अद्यतन कर रहा है.
+msi-progress-installing-title = { $app_title } को स्थापित किया जा रहा है
+msi-progress-installing-text = सेटअप विज़ार्ड { $app_title } को स्थापित कर रहा है, कृपया प्रतीक्षा करें.
+msi-progress-changing-title = { $app_title } को बदला जा रहा है
+msi-progress-changing-text = सेटअप विज़ार्ड { $app_title } को बदल रहा है, कृपया प्रतीक्षा करें.
+msi-progress-repairing-title = { $app_title } को सुधारा जा रहा है
+msi-progress-repairing-text = सेटअप विज़ार्ड { $app_title } को सुधार रहा है, कृपया प्रतीक्षा करें.
+msi-progress-removing-title = { $app_title } को निकाला जा रहा है
+msi-progress-removing-text = सेटअप विज़ार्ड { $app_title } को निकाल रहा है, कृपया प्रतीक्षा करें.
+msi-progress-updating-title = { $app_title } को अद्यतन किया जा रहा है
+msi-progress-updating-text = सेटअप विज़ार्ड { $app_title } को अद्यतन कर रहा है, कृपया प्रतीक्षा करें.
 msi-progress-status = स्थिति:
 
 # MSI Installer UI - Maintenance Welcome Dialog
@@ -161,10 +161,10 @@ msi-maint-welcome-description = सेटअप विज़ार्ड आप�
 msi-maint-type-title = स्थापना बदलें, सुधारें या निकालें
 msi-maint-type-description = आप जो कार्रवाई करना चाहते हैं, उसका चयन करें.
 msi-maint-change-button = &बदलें...
-msi-maint-change-text = उपयोगकर्ताओं को यह बदलने की अनुमति देता है कि कौन सी प्रोग्राम सुविधाएँ स्थापित हैं और व्यक्तिगत सुविधाओं को बदलने की.
+msi-maint-change-text = उपयोगकर्ताओं को स्थापित प्रोग्राम सुविधाओं का चयन बदलने और अलग-अलग सुविधाओं को बदलने की अनुमति देता है.
 msi-maint-change-disabled = बदलना वर्तमान में अक्षम है.
 msi-maint-repair-button = सु&धारें
-msi-maint-repair-text = सबसे हाल की स्थापना में त्रुटियों को सुधारता है - गुम या दूषित फ़ाइलें, शॉर्टकट और रजिस्ट्री प्रविष्टियों को ठीक करता है.
+msi-maint-repair-text = सबसे हाल की स्थापना में त्रुटियों को सुधारता है - गुम या क्षतिग्रस्त फ़ाइलों, शॉर्टकट और रजिस्ट्री प्रविष्टियों को ठीक करता है.
 msi-maint-repair-disabled = सुधार वर्तमान में अक्षम है.
 msi-maint-remove-button = नि&कालें
 msi-maint-remove-text = आपके कंप्यूटर से { $app_title } को निकालता है.
@@ -191,36 +191,36 @@ msi-disk-cost-text = हाइलाइट किए गए वॉल्यू�
 msi-error-dlg-title = { $app_title } इंस्टॉलर जानकारी
 
 # MSI Installer UI - Fatal Error Dialog
-msi-fatal-title = { $app_title } सेटअप विज़ार्ड समय के पहले ही रुक गया
-msi-fatal-description1 = { $app_title } सेटअप बाधित हो गया था. आपका सिस्टम संशोधित नहीं किया गया है. यह प्रोग्राम बाद में स्थापित करने के लिए, कृपया सेटअप फिर से चलाएँ.
-msi-fatal-description2 = सेटअप विज़ार्ड से बाहर निकलने के लिए समाप्ति बटन क्लिक करें.
+msi-fatal-title = { $app_title } सेटअप विज़ार्ड समय से पहले ही समाप्त हो गया
+msi-fatal-description1 = { $app_title } सेटअप बाधित हो गया था. आपका सिस्टम संशोधित नहीं किया गया है. यह प्रोग्राम बाद में स्थापित करने के लिए कृपया सेटअप फिर से चलाएँ.
+msi-fatal-description2 = सेटअप विज़ार्ड से बाहर निकलने के लिए समाप्त करें बटन क्लिक करें.
 
 # MSI Installer UI - User Exit Dialog
 msi-user-exit-title = { $app_title } सेटअप विज़ार्ड बाधित हुआ था
 msi-user-exit-description1 = { $app_title } सेटअप बाधित हो गया था. आपका सिस्टम संशोधित नहीं किया गया है. यह प्रोग्राम बाद में स्थापित करने के लिए कृपया सेटअप फिर से चलाएँ.
-msi-user-exit-description2 = सेटअप विज़ार्ड से बाहर निकलने के लिए समाप्ति बटन क्लिक करें.
+msi-user-exit-description2 = सेटअप विज़ार्ड से बाहर निकलने के लिए समाप्त करें बटन क्लिक करें.
 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = फ़ाइलें उपयोग में
 msi-files-in-use-description = कुछ ऐसी फ़ाइलें अभी उपयोग में हैं, जिन्हें अद्यतन करने की आवश्यकता है.
-msi-files-in-use-text = निम्न अनुप्रयोगों द्वारा उपयोग की जाने वाली फ़ाइलों का इस सेटअप से अद्यतन होना आवश्यक है. इन अनुप्रयोगों को बंद करें और फिर स्थापना जारी रखने के लिए पुनर्प्रयास करें क्लिक करें या उससे बाहर निकलने के लिए रद्द करें क्लिक करें.
+msi-files-in-use-text = निम्न अनुप्रयोग ऐसी फ़ाइलों का उपयोग कर रहे हैं, जिन्हें इस सेटअप द्वारा अद्यतन किया जाना आवश्यक है. इन अनुप्रयोगों को बंद करें और फिर स्थापना जारी रखने के लिए पुनर्प्रयास करें क्लिक करें या उसे रद्द करने के लिए बाहर जाएँ क्लिक करें.
 msi-files-in-use-exit = बा&हर जाएँ
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = फ़ाइलें उपयोग में
 msi-rm-files-in-use-description = कुछ ऐसी फ़ाइलें अभी उपयोग में हैं, जिन्हें अद्यतन करने की आवश्यकता है.
-msi-rm-files-in-use-text = निम्न अनुप्रयोगों द्वारा उपयोग की जाने वाली फ़ाइलों का इस सेटअप से अद्यतन होना आवश्यक है. आप सेटअप विज़ार्ड को स्वतः इन्हें बंद करने और फिर से प्रारंभ करने का प्रयास करने दे सकते हैं या आप उन्हें मैन्युअल रूप से बंद कर सकते हैं और स्थापना जारी रखने के लिए ठीक क्लिक कर सकते हैं.
+msi-rm-files-in-use-text = निम्न अनुप्रयोग ऐसी फ़ाइलों का उपयोग कर रहे हैं, जिन्हें इस सेटअप द्वारा अद्यतन किया जाना आवश्यक है. आप सेटअप विज़ार्ड को ये अनुप्रयोग स्वतः बंद करने और इन्हें फिर से प्रारंभ करने का प्रयास करने दे सकते हैं या आप इन्हें मैन्युअल रूप से बंद कर सकते हैं और स्थापना जारी रखने के लिए ठीक क्लिक कर सकते हैं.
 msi-rm-files-in-use-use-rm = स्वतः अनुप्रयोग &बंद करें और सेटअप पूरा होने के बाद उन्हें फिर से प्रारंभ करने का प्रयास करें.
 msi-rm-files-in-use-dont-use-rm = अनुप्रयोग बंद &न करें. (एक रीबूट की आवश्यकता होगी.)
 
 # MSI Installer UI - Resume Dialog
-msi-resume-title = { $app_title } सेटअप विज़ार्ड फिर से शुरू कर रहा है
+msi-resume-title = { $app_title } सेटअप विज़ार्ड को फिर से शुरू किया जा रहा है
 msi-resume-description = सेटअप विज़ार्ड आपके कंप्यूटर पर { $app_title } की स्थापना पूरी करेगा. जारी रखने के लिए स्थापित करें क्लिक करें या सेटअप विज़ार्ड से बाहर निकलने के लिए रद्द करें क्लिक करें.
 msi-resume-btn-install = &स्थापित करें
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = महत्वपूर्ण जानकारी
-msi-readme-description = कृपया आगे बढ़ने से पहले निम्नलिखित जानकारी पढ़ें।
+msi-readme-description = कृपया आगे बढ़ने से पहले निम्नलिखित जानकारी पढ़ें.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = { $app_title } का एक नया संस्करण पहले से स्थापित है.

@@ -1,8 +1,8 @@
 # Shared titles
 title-update = { $app_title } Update
 title-setup = { $app_title } Setup
-title-uninstall = { $app_title } Deinstallation
-error-title = { $program_name } Fehler
+title-uninstall = Deinstallation von { $app_title }
+error-title = Fehler in { $program_name }
 
 # Shared buttons
 btn-cancel = Abbrechen
@@ -24,7 +24,7 @@ restart-body = Ihr Computer muss neu gestartet werden, bevor das Setup fortgeset
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Zusätzliche Komponenten erforderlich
-missing-deps-body = { $app_title } benötigt zunächst die Installation von Folgendem: { $deps }. Möchten Sie diese jetzt herunterladen und installieren?
+missing-deps-body = { $app_title } benötigt zunächst die Installation folgender Komponenten: { $deps }. Möchten Sie diese jetzt herunterladen und installieren?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Deinstallation mit Problemen abgeschlossen
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = Die eingebettete Zip-Datei konnte nicht gefunden we
 setup-os-version-required = Diese Anwendung erfordert Windows { $os_version } oder höher.
 setup-cpu-arch-unsupported = Diese Anwendung ({ $machine_arch }) unterstützt Ihre CPU-Architektur nicht.
 setup-stop-app-failed = Die Anwendung konnte nicht beendet werden ({ $error }). Bitte schließen Sie die Anwendung und führen Sie den Installer erneut aus.
-setup-remove-dir-failed = Das vorhandene Anwendungsverzeichnis konnte nicht entfernt werden. Bitte schließen Sie die Anwendung und führen Sie den Installer erneut aus. Falls das Problem weiterhin besteht, versuchen Sie zuerst eine Deinstallation über „Programme und Features“ oder starten Sie den Computer neu.
+setup-remove-dir-failed = Das vorhandene Anwendungsverzeichnis konnte nicht entfernt werden. Bitte schließen Sie die Anwendung und führen Sie den Installer erneut aus. Falls das Problem weiterhin besteht, versuchen Sie zuerst eine Deinstallation über "Programme und Features" oder starten Sie den Computer neu.
 setup-update-exe-missing = Diesem Installer fehlt eine kritische Binärdatei (Update.exe). Bitte kontaktieren Sie den Anwendungsautor.
 setup-main-exe-missing = Die ausführbare Hauptdatei wurde im Paket nicht gefunden. Bitte kontaktieren Sie den Anwendungsautor.
 
@@ -96,17 +96,17 @@ msi-btn-retry = &Wiederholen
 msi-btn-ignore = &Ignorieren
 
 # MSI Installer UI - Welcome Dialog
-msi-welcome-title = Willkommen beim { $app_title } Setup-Assistenten
+msi-welcome-title = Willkommen beim Setup-Assistenten für { $app_title }
 msi-welcome-description = Der Setup-Assistent installiert { $app_title } auf Ihrem Computer. Klicken Sie auf "Weiter", um fortzufahren, oder auf "Abbrechen", um den Setup-Assistenten zu beenden.
 msi-welcome-update-description = Der Setup-Assistent aktualisiert { $app_title } auf Ihrem Computer. Klicken Sie auf "Weiter", um fortzufahren, oder auf "Abbrechen", um den Setup-Assistenten zu beenden.
 
 # MSI Installer UI - Exit Dialog
-msi-exit-title = Der { $app_title } Setup-Assistent wurde abgeschlossen
+msi-exit-title = Der Setup-Assistent für { $app_title } wurde abgeschlossen
 msi-exit-description = Klicken Sie auf "Fertig stellen", um den Setup-Assistenten zu beenden.
 msi-exit-launch-checkbox = { $app_title } starten
 
 # MSI Installer UI - Prepare Dialog
-msi-prepare-title = Willkommen beim { $app_title } Setup-Assistenten
+msi-prepare-title = Willkommen beim Setup-Assistenten für { $app_title }
 msi-prepare-description = Bitte warten Sie, während der Setup-Assistent die Installation vorbereitet.
 
 # MSI Installer UI - License Agreement Dialog
@@ -130,7 +130,7 @@ msi-ready-change-title = Bereit zur Änderung von { $app_title }
 msi-ready-change-text = Klicken Sie auf "Ändern", um die Änderung der Installation zu starten. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
 msi-ready-repair-title = Bereit zur Reparatur von { $app_title }
 msi-ready-repair-text = Klicken Sie auf "Reparieren", um die Reparatur zu starten. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
-msi-ready-remove-title = Bereit zur Entfernung von { $app_title }
+msi-ready-remove-title = Bereit zum Entfernen von { $app_title }
 msi-ready-remove-text = Klicken Sie auf "Entfernen", um { $app_title } von Ihrem Computer zu entfernen. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
 msi-ready-update-title = Bereit zum Aktualisieren von { $app_title }
 msi-ready-update-text = Klicken Sie auf "Aktualisieren", um das Update zu starten. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
@@ -154,17 +154,17 @@ msi-progress-updating-text = Bitte warten Sie, während der Setup-Assistent { $a
 msi-progress-status = Status:
 
 # MSI Installer UI - Maintenance Welcome Dialog
-msi-maint-welcome-title = Willkommen beim { $app_title } Setup-Assistenten
+msi-maint-welcome-title = Willkommen beim Setup-Assistenten für { $app_title }
 msi-maint-welcome-description = Der Setup-Assistent ermöglicht es Ihnen, { $app_title } zu reparieren oder zu entfernen. Klicken Sie auf "Weiter", um fortzufahren, oder auf "Abbrechen", um den Setup-Assistenten zu beenden.
 
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = Ändern, Reparieren oder Entfernen der Installation
 msi-maint-type-description = Wählen Sie den gewünschten Vorgang aus.
 msi-maint-change-button = &Ändern...
-msi-maint-change-text = Ermöglicht Benutzern, die zu installierenden Programmfunktionen zu ändern und einzelne Funktionen zu ändern.
+msi-maint-change-text = Ermöglicht Benutzern, die Auswahl der installierten Programmfunktionen sowie einzelne Funktionen zu ändern.
 msi-maint-change-disabled = Ändern ist derzeit deaktiviert.
 msi-maint-repair-button = Re&parieren
-msi-maint-repair-text = Repariert Fehler der letzten Installation - behebt fehlende oder beschädigte Dateien, Verknüpfungen und Registrierungseinträge.
+msi-maint-repair-text = Behebt Fehler der letzten Installation – ersetzt fehlende oder beschädigte Dateien, Verknüpfungen und Registrierungseinträge.
 msi-maint-repair-disabled = Reparieren ist derzeit deaktiviert.
 msi-maint-remove-button = &Entfernen
 msi-maint-remove-text = Entfernt { $app_title } von Ihrem Computer.
@@ -185,36 +185,36 @@ msi-invalid-dir-text = Das angegebene Zielverzeichnis ist entweder ungültig ode
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Speicherplatzbedarf
 msi-disk-cost-description = Der für die Installation der ausgewählten Funktionen erforderliche Speicherplatz.
-msi-disk-cost-text = Die hervorgehobenen Volumes verfügen nicht über genügend Speicherplatz für die aktuell ausgewählten Funktionen. Sie können entweder einige Dateien von den hervorgehobenen Volumes entfernen, weniger Funktionen auf das/die lokale(n) Laufwerk(e) installieren oder andere Ziellaufwerk(e) auswählen.
+msi-disk-cost-text = Die hervorgehobenen Volumes verfügen nicht über genügend Speicherplatz für die aktuell ausgewählten Funktionen. Sie können entweder einige Dateien von den hervorgehobenen Volumes entfernen, weniger Funktionen auf den lokalen Laufwerken installieren oder andere Ziellaufwerke auswählen.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = { $app_title } Installer-Information
+msi-error-dlg-title = Installationsinformationen für { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
-msi-fatal-title = Der { $app_title } Setup-Assistent wurde vorzeitig beendet
+msi-fatal-title = Der Setup-Assistent für { $app_title } wurde vorzeitig beendet
 msi-fatal-description1 = Das Setup von { $app_title } wurde unterbrochen. Ihr System wurde nicht verändert. Um dieses Programm zu einem späteren Zeitpunkt zu installieren, führen Sie das Setup bitte erneut aus.
 msi-fatal-description2 = Klicken Sie auf "Fertig stellen", um den Setup-Assistenten zu beenden.
 
 # MSI Installer UI - User Exit Dialog
-msi-user-exit-title = Der { $app_title } Setup-Assistent wurde unterbrochen
+msi-user-exit-title = Der Setup-Assistent für { $app_title } wurde unterbrochen
 msi-user-exit-description1 = Das Setup von { $app_title } wurde unterbrochen. Ihr System wurde nicht verändert. Um dieses Programm zu einem späteren Zeitpunkt zu installieren, führen Sie das Setup bitte erneut aus.
 msi-user-exit-description2 = Klicken Sie auf "Fertig stellen", um den Setup-Assistenten zu beenden.
 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Dateien werden verwendet
 msi-files-in-use-description = Einige Dateien, die aktualisiert werden müssen, werden zurzeit verwendet.
-msi-files-in-use-text = Folgende Anwendungen verwenden Dateien, die von diesem Setup aktualisiert werden müssen. Schließen Sie diese Anwendungen und klicken Sie dann auf "Wiederholen", um die Installation fortzusetzen, oder auf "Abbrechen", um sie zu beenden.
+msi-files-in-use-text = Folgende Anwendungen verwenden Dateien, die von diesem Setup aktualisiert werden müssen. Schließen Sie diese Anwendungen und klicken Sie dann auf "Wiederholen", um die Installation fortzusetzen, oder auf "Beenden", um sie abzubrechen.
 msi-files-in-use-exit = Be&enden
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Dateien werden verwendet
 msi-rm-files-in-use-description = Einige Dateien, die aktualisiert werden müssen, werden zurzeit verwendet.
-msi-rm-files-in-use-text = Folgende Anwendungen verwenden Dateien, die von diesem Setup aktualisiert werden müssen. Sie können den Setup-Assistenten diese Anwendungen automatisch schließen und neu starten lassen, oder Sie können sie manuell schließen und auf "OK" klicken, um die Installation fortzusetzen.
-msi-rm-files-in-use-use-rm = Anwendungen automatisch &schließen und nach Abschluss des Setups neu starten.
+msi-rm-files-in-use-text = Folgende Anwendungen verwenden Dateien, die von diesem Setup aktualisiert werden müssen. Der Setup-Assistent kann diese Anwendungen automatisch schließen und versuchen, sie neu zu starten. Alternativ können Sie sie manuell schließen und auf "OK" klicken, um die Installation fortzusetzen.
+msi-rm-files-in-use-use-rm = Anwendungen automatisch &schließen und versuchen, sie nach Abschluss des Setups neu zu starten.
 msi-rm-files-in-use-dont-use-rm = Anwendungen &nicht schließen. (Ein Neustart wird erforderlich sein.)
 
 # MSI Installer UI - Resume Dialog
-msi-resume-title = Der { $app_title } Setup-Assistent wird fortgesetzt
+msi-resume-title = Der Setup-Assistent für { $app_title } wird fortgesetzt
 msi-resume-description = Der Setup-Assistent wird die Installation von { $app_title } auf Ihrem Computer abschließen. Klicken Sie auf "Installieren", um fortzufahren, oder auf "Abbrechen", um den Setup-Assistenten zu beenden.
 msi-resume-btn-install = &Installieren
 

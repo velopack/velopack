@@ -1,8 +1,8 @@
 # Shared titles
-title-update = { $app_title } Uppdatering
-title-setup = { $app_title } Installation
-title-uninstall = { $app_title } Avinstallation
-error-title = { $program_name } Fel
+title-update = Uppdatering av { $app_title }
+title-setup = Installation av { $app_title }
+title-uninstall = Avinstallation av { $app_title }
+error-title = Fel i { $program_name }
 
 # Shared buttons
 btn-cancel = Avbryt
@@ -16,7 +16,7 @@ btn-open-install-dir = Öppna installationsmapp
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Administratörsbehörighet krävs
-elevate-body = { $app_title } behöver administratörsbehörighet för att installera version { $app_version }. Tillåt att denna uppdatering fortsätter?
+elevate-body = { $app_title } behöver administratörsbehörighet för att installera version { $app_version }. Vill du tillåta att uppdateringen fortsätter?
 
 # Restart required (prerequisite.rs)
 restart-header = Omstart krävs
@@ -24,7 +24,7 @@ restart-body = Din dator måste startas om innan installationen kan fortsätta. 
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Ytterligare komponenter krävs
-missing-deps-body = { $app_title } behöver att följande installeras först: { $deps }. Vill du ladda ner och installera dem nu?
+missing-deps-body = { $app_title } kräver att följande komponenter installeras först: { $deps }. Vill du hämta och installera dem nu?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Avinstallationen slutfördes med problem
@@ -37,8 +37,8 @@ overwrite-repair-body = Det här programmet är redan installerat på din dator.
 overwrite-older-installed = { $app_title } är redan installerat
 overwrite-update-body = Version { $old_version } är installerad för närvarande. Vill du uppdatera till version { $app_version }?
 overwrite-newer-installed = En nyare version av { $app_title } är redan installerad
-overwrite-downgrade-body = Version { $old_version } är installerad för närvarande, vilket är nyare än det här installationsprogrammet. Nedgradering rekommenderas inte och kan orsaka problem. Vill du fortsätta ändå?
-overwrite-footer = Installerad på: { $path }
+overwrite-downgrade-body = Version { $old_version } är installerad för närvarande och är nyare än versionen i det här installationsprogrammet. Nedgradering rekommenderas inte och kan orsaka problem. Vill du fortsätta ändå?
+overwrite-footer = Installationsplats: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Avinstallation klar
@@ -54,15 +54,15 @@ install-hook-body = Installationen har slutförts, men några steg kan ha missly
 
 # Splash fallback (splash.rs)
 splash-header = Installerar { $app_title }
-splash-body = Konfigurerar { $app_title } { $app_version }, vänligen vänta...
+splash-body = Konfigurerar { $app_title } { $app_version }, vänta...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Hämtar nödvändig komponent
-deps-download-body = Hämtar { $dep_name }, vänligen vänta...
+deps-download-body = Hämtar { $dep_name }, vänta...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Installerar uppdatering
-apply-body = Uppdaterar till version { $app_version }, vänligen vänta...
+apply-body = Uppdaterar till version { $app_version }, vänta...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Installationen är skadad
@@ -79,12 +79,12 @@ setup-embedded-zip-missing = Den inbäddade zip-filen kunde inte hittas. Kontakt
 setup-os-version-required = Det här programmet kräver Windows { $os_version } eller senare.
 setup-cpu-arch-unsupported = Det här programmet ({ $machine_arch }) stöder inte din CPU-arkitektur.
 setup-stop-app-failed = Programmet kunde inte stoppas ({ $error }). Stäng programmet och försök köra installationsprogrammet igen.
-setup-remove-dir-failed = Den befintliga programkatalogen kunde inte tas bort. Stäng programmet och försök köra installationsprogrammet igen. Om problemet kvarstår kan du prova att avinstallera först via Program och funktioner, eller starta om datorn.
+setup-remove-dir-failed = Den befintliga programmappen kunde inte tas bort. Stäng programmet och försök köra installationsprogrammet igen. Om problemet kvarstår kan du prova att avinstallera först via Program och funktioner, eller starta om datorn.
 setup-update-exe-missing = Det här installationsprogrammet saknar en kritisk binärfil (Update.exe). Kontakta programmets utgivare.
 setup-main-exe-missing = Den huvudsakliga körbara filen kunde inte hittas i paketet. Kontakta programmets utgivare.
 
 # MSI Installer UI - Common
-msi-dlg-title = { $app_title } Installation
+msi-dlg-title = Installation av { $app_title }
 msi-btn-back = &Föregående
 msi-btn-next = &Nästa
 msi-btn-cancel = Avbryt
@@ -107,7 +107,7 @@ msi-exit-launch-checkbox = Starta { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Välkommen till installationsguiden för { $app_title }
-msi-prepare-description = Vänta medan installationsguiden förbereder att guida dig genom installationen.
+msi-prepare-description = Vänta medan installationsguiden förbereder sig för att guida dig genom installationen.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Licensavtal för slutanvändare
@@ -120,8 +120,8 @@ msi-scope-description = Välj installationsomfattning.
 msi-scope-per-user = Installera bara för &dig
 msi-scope-per-machine = Installera för &alla användare
 msi-scope-per-user-description = Installerar endast för den aktuella användaren
-msi-scope-no-per-user-description = Kräver administratörsprivilegier
-msi-scope-per-machine-description = Kräver administratörsprivilegier
+msi-scope-no-per-user-description = Kräver administratörsbehörighet
+msi-scope-per-machine-description = Kräver administratörsbehörighet
 
 # MSI Installer UI - Verify Ready Dialog
 msi-ready-install-title = Klart för installation av { $app_title }
@@ -129,11 +129,11 @@ msi-ready-install-text = Klicka på Installera för att påbörja installationen
 msi-ready-change-title = Klart för ändring av { $app_title }
 msi-ready-change-text = Klicka på Ändra för att börja ändra installationen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-repair-title = Klart för reparation av { $app_title }
-msi-ready-repair-text = Klicka på Reparera för att börja reparationen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
+msi-ready-repair-text = Klicka på Reparera för att påbörja reparationen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-remove-title = Klart för borttagning av { $app_title }
 msi-ready-remove-text = Klicka på Ta bort för att ta bort { $app_title } från din dator. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-update-title = Klart för uppdatering av { $app_title }
-msi-ready-update-text = Klicka på Uppdatera för att börja uppdateringen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
+msi-ready-update-text = Klicka på Uppdatera för att påbörja uppdateringen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-btn-install = &Installera
 msi-ready-btn-change = &Ändra
 msi-ready-btn-repair = Re&parera
@@ -161,7 +161,7 @@ msi-maint-welcome-description = Installationsguiden låter dig reparera eller ta
 msi-maint-type-title = Ändra, reparera eller ta bort installationen
 msi-maint-type-description = Välj den åtgärd du vill utföra.
 msi-maint-change-button = &Ändra
-msi-maint-change-text = Här kan du ändra hur olika programfunktioner är installerade.
+msi-maint-change-text = Här kan du ändra vilka programfunktioner som är installerade och ändra enskilda funktioner.
 msi-maint-change-disabled = Ändra är inte tillgängligt för närvarande.
 msi-maint-repair-button = Re&parera
 msi-maint-repair-text = Reparerar fel i den senaste installationen genom att åtgärda saknade eller skadade filer, genvägar och registerposter.
@@ -180,15 +180,15 @@ msi-browse-combo-label = &Sök i:
 msi-browse-path-label = &Mappnamn:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Den angivna målkatalogen är antingen ogiltig eller på en typ av enhet som inte stöds.
+msi-invalid-dir-text = Den angivna målmappen är antingen ogiltig eller på en typ av enhet som inte stöds.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Diskutrymmeskrav
 msi-disk-cost-description = Det diskutrymme som krävs för installation av de valda funktionerna.
-msi-disk-cost-text = De markerade volymerna har inte tillräckligt med diskutrymme för de valda funktionerna. Du kan antingen ta bort några filer från de markerade volymerna, välja att installera färre funktioner till de lokala enheterna eller välja andra målenheter.
+msi-disk-cost-text = De markerade volymerna har inte tillräckligt med diskutrymme för de valda funktionerna. Du kan antingen ta bort några filer från de markerade volymerna, välja att installera färre funktioner på de lokala enheterna eller välja andra målenheter.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = { $app_title } Installationsinformation
+msi-error-dlg-title = Installationsinformation för { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Installationsguiden för { $app_title } avslutades för tidigt
@@ -203,14 +203,14 @@ msi-user-exit-description2 = Klicka på knappen Slutför för att avsluta instal
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Filer som används
 msi-files-in-use-description = Några filer som behöver uppdateras används just nu.
-msi-files-in-use-text = Följande program använder filer som behöver uppdateras av den här installationen. Stäng dessa program och klicka sedan på Försök igen för att fortsätta installationen eller Avbryt för att avsluta.
+msi-files-in-use-text = Följande program använder filer som behöver uppdateras av den här installationen. Stäng dessa program och klicka sedan på Försök igen för att fortsätta installationen eller Avsluta för att avbryta den.
 msi-files-in-use-exit = A&vsluta
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Filer som används
 msi-rm-files-in-use-description = Några filer som behöver uppdateras används just nu.
 msi-rm-files-in-use-text = Följande program använder filer som behöver uppdateras av den här installationen. Du kan låta installationsguiden automatiskt stänga och försöka starta om dessa program eller så kan du stänga dem manuellt och klicka på OK för att fortsätta installationen.
-msi-rm-files-in-use-use-rm = Stäng &automatiskt program och försök starta om dem efter att installationen är klar.
+msi-rm-files-in-use-use-rm = Stäng programmen &automatiskt och försök starta om dem när installationen är klar.
 msi-rm-files-in-use-dont-use-rm = Stäng &inte programmen. (En omstart kommer att krävas.)
 
 # MSI Installer UI - Resume Dialog
