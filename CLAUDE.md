@@ -261,6 +261,12 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
   `test_string.txt` file at pack time, not compiled in), but that publish still writes referenced
   projects' outputs to the shared `build/{Configuration}/` dir, so concurrent processes can race.
 
+## CI runners
+
+- macOS jobs run on the self-hosted `caesay-runners` pool, `runs-on: csr-mac-arm64-<size>` (a size suffix is required, or the
+  job queues forever). Use `sm` by default and `md` for the long-running `vpk*` test jobs.
+- `build-samples.yml` is the exception: its macOS jobs use GitHub-hosted `macos-latest`.
+
 ## Supply-chain audit
 
 - `.github/scripts/supply_chain_audit.py` audits advisories for Rust (`cargo deny`), npm (`src/lib-nodejs`) and Python (`src/lib-python`, pip-audit).

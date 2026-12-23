@@ -164,7 +164,7 @@ jobs:
         uses: ./.github/actions/cancel-workflow
 
   macos:
-    runs-on: blacksmith-6vcpu-macos-latest
+    runs-on: csr-mac-arm64-sm
     steps:
       - uses: actions/checkout@v7
         with:

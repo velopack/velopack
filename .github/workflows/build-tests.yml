@@ -25,7 +25,7 @@ jobs:
           - os: ubuntu
             runner: ubuntu-latest
           - os: macos
-            runner: macos-latest
+            runner: csr-mac-arm64-sm
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -124,7 +124,7 @@ jobs:
           - os: ubuntu
             runner: ubuntu-latest
           - os: macos
-            runner: macos-latest
+            runner: csr-mac-arm64-md
     runs-on: ${{ matrix.runner }}
     env:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
@@ -252,7 +252,7 @@ jobs:
           - os: ubuntu
             runner: ubuntu-latest
           - os: macos
-            runner: macos-latest
+            runner: csr-mac-arm64-md
     runs-on: ${{ matrix.runner }}
     env:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
@@ -477,7 +477,7 @@ jobs:
           - os: ubuntu
             runner: ubuntu-latest
           - os: macos
-            runner: macos-latest
+            runner: csr-mac-arm64-md
     runs-on: ${{ matrix.runner }}
     env:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
@@ -588,7 +588,7 @@ jobs:
           - os: ubuntu
             runner: ubuntu-latest
           - os: macos
-            runner: macos-latest
+            runner: csr-mac-arm64-sm
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7

@@ -157,10 +157,9 @@ jobs:
           path: src/lib-python/dist
           retention-days: 1
 
-  # Single blacksmith job cross-building both arches (the arm64 runner compiles x86_64 fine),
-  # so this does not consume the limited github-hosted macos runner pool.
+  # Single job cross-building both arches (the arm64 runner compiles x86_64 fine).
   macos:
-    runs-on: blacksmith-6vcpu-macos-latest
+    runs-on: csr-mac-arm64-sm
     steps:
       - uses: actions/checkout@v7
         with:
