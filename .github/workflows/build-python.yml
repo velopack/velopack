@@ -169,6 +169,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: 3.x
+      # maturin-action otherwise assumes /Applications/Xcode.app, which csr runners don't have
+      - name: Set Xcode Paths
+        run: |
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+          echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
       - name: Build wheels (aarch64)
         uses: PyO3/maturin-action@v1
         with:
