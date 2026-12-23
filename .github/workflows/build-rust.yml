@@ -17,16 +17,14 @@ jobs:
           # bin_suffix must match what Velopack.Packaging expects in the vendor dir. testapp is not vendored and is
           # always arch-suffixed (testapp_x86.exe too), so the cross-compile tests can tell the builds apart.
           - target: x86
-            runner: blacksmith-4vcpu-windows-2025
+            runner: windows-latest
             rust_target: i686-pc-windows-msvc
             bin_suffix: ""
           - target: x64
-            runner: blacksmith-4vcpu-windows-2025
+            runner: windows-latest
             rust_target: x86_64-pc-windows-msvc
             bin_suffix: "_x64"
           - target: arm64
-            # Native arm64 GitHub runner (free for public repos): blacksmith is x64-only and its
-            # image lacks the arm64 cross toolchain (cc-rs finds neither cl nor clang for aarch64).
             runner: windows-11-arm
             rust_target: aarch64-pc-windows-msvc
             bin_suffix: "_arm64"

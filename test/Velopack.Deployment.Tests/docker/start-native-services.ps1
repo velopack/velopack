@@ -159,8 +159,8 @@ function Start-Azurite {
         # the npm global bin dir is usually already on PATH, so try that first
         $shim = Get-Command $shimName -ErrorAction SilentlyContinue
         if (-not $shim) {
-            # `npm prefix -g` prints an empty string on some runner images (e.g. blacksmith
-            # windows), so fall back to `npm config get prefix`
+            # `npm prefix -g` prints an empty string on some Windows runner images,
+            # so fall back to `npm config get prefix`
             $npmBin = "$(& npm prefix -g)".Trim()
             if (-not $npmBin) { $npmBin = "$(& npm config get prefix)".Trim() }
             if (-not $npmBin) { throw "could not determine the npm global prefix" }

@@ -471,9 +471,7 @@ jobs:
         os: [windows, ubuntu, macos]
         include:
           - os: windows
-            # paid runner: needs the node + java toolchains that start-native-services.ps1
-            # uses to host the deployment-test services natively (blacksmith mirrors the GitHub image).
-            runner: blacksmith-4vcpu-windows-2025
+            runner: windows-latest
           - os: ubuntu
             runner: ubuntu-latest
           - os: macos
