@@ -79,7 +79,7 @@ setup-embedded-zip-missing = Impossible de trouver le fichier zip intégré. Veu
 setup-os-version-required = Cette application nécessite Windows { $os_version } ou ultérieur.
 setup-cpu-arch-unsupported = Cette application ({ $machine_arch }) ne prend pas en charge l'architecture de votre processeur.
 setup-stop-app-failed = Impossible d'arrêter l'application ({ $error }), veuillez fermer l'application et réessayer d'exécuter l'installateur.
-setup-remove-dir-failed = Impossible de supprimer le répertoire existant de l'application, veuillez fermer l'application et réessayer d'exécuter l'installateur. Si le problème persiste, essayez d'abord de désinstaller via Programmes et fonctionnalités, ou de redémarrer votre ordinateur.
+setup-remove-dir-failed = Impossible de supprimer le dossier existant de l'application, veuillez fermer l'application et réessayer d'exécuter l'installateur. Si le problème persiste, essayez d'abord de désinstaller via Programmes et fonctionnalités, ou de redémarrer votre ordinateur.
 setup-update-exe-missing = Il manque un fichier binaire essentiel (Update.exe) à cet installateur. Veuillez contacter l'auteur de l'application.
 setup-main-exe-missing = L'exécutable principal est introuvable dans le paquet. Veuillez contacter l'auteur de l'application.
 
@@ -110,7 +110,7 @@ msi-prepare-title = Bienvenue dans l'Assistant Installation de { $app_title }
 msi-prepare-description = Veuillez patienter pendant que l'Assistant Installation se prépare pour vous guider dans l'installation.
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = Contrat de Licence Utilisateur Final
+msi-license-title = Contrat de licence utilisateur final
 msi-license-description = Lisez attentivement le contrat de licence suivant.
 msi-license-checkbox = J'&accepte les termes du contrat de licence
 
@@ -136,7 +136,7 @@ msi-ready-update-title = Prêt à mettre à jour { $app_title }
 msi-ready-update-text = Cliquez sur Mettre à jour pour lancer la mise à jour. Cliquez sur Précédent pour vérifier ou modifier vos paramètres d'installation.
 msi-ready-btn-install = &Installer
 msi-ready-btn-change = &Modifier
-msi-ready-btn-repair = Ré&parer
+msi-ready-btn-repair = &Réparer
 msi-ready-btn-remove = &Supprimer
 msi-ready-btn-update = Mettre à jo&ur
 
@@ -163,10 +163,10 @@ msi-maint-type-description = Sélectionnez l'opération à exécuter.
 msi-maint-change-button = &Modifier...
 msi-maint-change-text = Permet aux utilisateurs de modifier les composants de programme installés et de modifier des composants individuels.
 msi-maint-change-disabled = Modifier est actuellement désactivé.
-msi-maint-repair-button = Ré&parer
+msi-maint-repair-button = &Réparer
 msi-maint-repair-text = Corrige les erreurs de l'installation la plus récente en réparant les fichiers, raccourcis et entrées de Registre manquants ou endommagés.
 msi-maint-repair-disabled = Réparer est actuellement désactivé.
-msi-maint-remove-button = &Supprimer
+msi-maint-remove-button = S&upprimer
 msi-maint-remove-text = Supprime { $app_title } de votre ordinateur.
 msi-maint-remove-disabled = Supprimer est actuellement désactivé.
 
@@ -176,11 +176,11 @@ msi-cancel-text = Êtes-vous sûr de vouloir annuler l'installation de { $app_ti
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Modifier le dossier de destination actuel
 msi-browse-description = Sélectionnez le dossier de destination.
-msi-browse-combo-label = &Regarder dans :
+msi-browse-combo-label = &Dans :
 msi-browse-path-label = &Nom du dossier :
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Le répertoire de destination spécifié est invalide ou se trouve sur un type de lecteur non pris en charge.
+msi-invalid-dir-text = Le dossier de destination spécifié est invalide ou se trouve sur un type de lecteur non pris en charge.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Espace disque nécessaire
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Cliquez sur le bouton Terminer pour quitter l'Assis
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Fichiers en cours d'utilisation
 msi-files-in-use-description = Certains fichiers qui doivent être mis à jour sont en cours d'utilisation.
-msi-files-in-use-text = Les applications suivantes utilisent des fichiers qui doivent être mis à jour par ce programme d'installation. Fermez ces applications et cliquez sur Réessayer pour continuer l'installation, ou cliquez sur Annuler pour la quitter.
+msi-files-in-use-text = Les applications suivantes utilisent des fichiers qui doivent être mis à jour par ce programme d'installation. Fermez ces applications et cliquez sur Réessayer pour continuer l'installation, ou sur Quitter pour l'annuler.
 msi-files-in-use-exit = &Quitter
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

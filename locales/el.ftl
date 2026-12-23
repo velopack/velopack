@@ -46,7 +46,7 @@ uninstall-body = Η εφαρμογή καταργήθηκε με επιτυχί�
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = Κατάργηση εγκατάστασης του { $app_title }
-uninstall-progress-body = Κατάργηση αρχείων και συντομεύσεων, παρακαλώ περιμένετε...
+uninstall-progress-body = Κατάργηση αρχείων και συντομεύσεων, περιμένετε…
 
 # Install hook failed (install.rs)
 install-hook-header = Η εγκατάσταση ολοκληρώθηκε εν μέρει
@@ -86,7 +86,7 @@ setup-main-exe-missing = Το κύριο εκτελέσιμο αρχείο δε�
 # MSI Installer UI - Common
 msi-dlg-title = Πρόγραμμα εγκατάστασης του { $app_title }
 msi-btn-back = &Πίσω
-msi-btn-next = Ε&πόμενο
+msi-btn-next = &Επόμενο
 msi-btn-cancel = Άκυρο
 msi-btn-finish = &Τέλος
 msi-btn-ok = ΟΚ
@@ -118,7 +118,7 @@ msi-license-checkbox = &Αποδέχομαι τους όρους της άδει
 msi-scope-title = Εμβέλεια εγκατάστασης
 msi-scope-description = Επιλέξτε την εμβέλεια εγκατάστασης.
 msi-scope-per-user = Εγκατάσταση &μόνο για εσάς
-msi-scope-per-machine = Εγκατάσταση για &όλους τους χρήστες
+msi-scope-per-machine = Εγκατάσταση για ό&λους τους χρήστες
 msi-scope-per-user-description = Εγκατάσταση μόνο για τον τρέχοντα χρήστη
 msi-scope-no-per-user-description = Απαιτούνται δικαιώματα διαχειριστή
 msi-scope-per-machine-description = Απαιτούνται δικαιώματα διαχειριστή
@@ -176,16 +176,16 @@ msi-cancel-text = Είστε βέβαιοι ότι θέλετε να ακυρώ�
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Αλλαγή του τρέχοντος φακέλου προορισμού
 msi-browse-description = Αναζήτηση του φακέλου προορισμού.
-msi-browse-combo-label = &Αναζήτηση σε:
+msi-browse-combo-label = &Θέση:
 msi-browse-path-label = Ό&νομα φακέλου:
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Ο καθορισμένος κατάλογος προορισμού δεν είναι έγκυρος ή βρίσκεται σε τύπο μονάδας δίσκου που δεν υποστηρίζεται.
 
 # MSI Installer UI - Disk Cost Dialog
-msi-disk-cost-title = Απαιτήσεις χώρου στο δίσκο
-msi-disk-cost-description = Ο χώρος στο δίσκο που απαιτείται για την εγκατάσταση των επιλεγμένων δυνατοτήτων.
-msi-disk-cost-text = Οι τόμοι που επισημαίνονται δεν έχουν αρκετό διαθέσιμο χώρο στο δίσκο για τις τρέχουσες επιλεγμένες δυνατότητες. Μπορείτε να καταργήσετε μερικά αρχεία από τους τόμους που επισημαίνονται, να επιλέξετε εγκατάσταση λιγότερων δυνατοτήτων σε τοπικές μονάδες δίσκου ή να επιλέξετε διαφορετικές μονάδες δίσκου προορισμού.
+msi-disk-cost-title = Απαιτήσεις χώρου στον δίσκο
+msi-disk-cost-description = Ο χώρος στον δίσκο που απαιτείται για την εγκατάσταση των επιλεγμένων δυνατοτήτων.
+msi-disk-cost-text = Οι τόμοι που επισημαίνονται δεν έχουν αρκετό διαθέσιμο χώρο στον δίσκο για τις τρέχουσες επιλεγμένες δυνατότητες. Μπορείτε να καταργήσετε μερικά αρχεία από τους τόμους που επισημαίνονται, να επιλέξετε εγκατάσταση λιγότερων δυνατοτήτων σε τοπικές μονάδες δίσκου ή να επιλέξετε διαφορετικές μονάδες δίσκου προορισμού.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = Πληροφορίες προγράμματος εγκατάστασης του { $app_title }
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Κάντε κλικ στο κουμπί «Τέλο�
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Αρχεία σε χρήση
 msi-files-in-use-description = Κάποια αρχεία που πρέπει να ενημερωθούν βρίσκονται σε χρήση αυτήν τη στιγμή.
-msi-files-in-use-text = Οι ακόλουθες εφαρμογές χρησιμοποιούν αρχεία που πρέπει να ενημερωθούν από αυτό το πρόγραμμα εγκατάστασης. Κλείστε αυτές τις εφαρμογές και μετά κάντε κλικ στο κουμπί «Επανάληψη» για να συνεχίσετε την εγκατάσταση ή στο κουμπί «Άκυρο» για να βγείτε από αυτήν.
+msi-files-in-use-text = Οι ακόλουθες εφαρμογές χρησιμοποιούν αρχεία που πρέπει να ενημερωθούν από αυτό το πρόγραμμα εγκατάστασης. Κλείστε τις και μετά κάντε κλικ στο κουμπί «Επανάληψη» για να συνεχίσετε την εγκατάσταση ή στο κουμπί «Έξοδος» για να την ακυρώσετε.
 msi-files-in-use-exit = Έ&ξοδος
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -220,7 +220,7 @@ msi-resume-btn-install = &Εγκατάσταση
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Πληροφορίες
-msi-readme-description = Παρακαλούμε διαβάστε τις ακόλουθες πληροφορίες πριν συνεχίσετε.
+msi-readme-description = Διαβάστε τις ακόλουθες πληροφορίες πριν συνεχίσετε.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = Μια νεότερη έκδοση του { $app_title } είναι ήδη εγκατεστημένη.

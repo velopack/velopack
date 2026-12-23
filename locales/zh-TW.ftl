@@ -79,7 +79,7 @@ setup-embedded-zip-missing = 找不到內嵌的 zip 檔案。請聯絡應用程�
 setup-os-version-required = 此應用程式需要 Windows { $os_version } 或更新版本。
 setup-cpu-arch-unsupported = 此應用程式 ({ $machine_arch }) 不支援您的 CPU 架構。
 setup-stop-app-failed = 無法停止應用程式 ({ $error })，請關閉應用程式後再次執行安裝程式。
-setup-remove-dir-failed = 無法移除現有的應用程式目錄，請關閉應用程式後再次執行安裝程式。如果問題持續發生，請先透過「程式和功能集」解除安裝，或重新啟動電腦。
+setup-remove-dir-failed = 無法移除現有的應用程式目錄，請關閉應用程式後再次執行安裝程式。如果問題持續發生，請先透過「程式和功能集」解除安裝，或將電腦重新開機。
 setup-update-exe-missing = 此安裝程式缺少重要的二進位檔案 (Update.exe)。請聯絡應用程式作者。
 setup-main-exe-missing = 在套件中找不到主要執行檔。請聯絡應用程式作者。
 
@@ -203,7 +203,7 @@ msi-user-exit-description2 = 按一下 [完成] 按鈕結束安裝精靈。
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = 檔案使用中
 msi-files-in-use-description = 有些需要更新的檔案目前正在使用中。
-msi-files-in-use-text = 下列應用程式正在使用要由此安裝程式更新的檔案。請關閉這些應用程式，然後按一下 [重試] 繼續安裝，或按一下 [取消] 結束安裝。
+msi-files-in-use-text = 下列應用程式正在使用要由此安裝程式更新的檔案。請關閉這些應用程式，然後按一下 [重試] 繼續安裝，或按一下 [結束] 取消安裝。
 msi-files-in-use-exit = 結束(&X)
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

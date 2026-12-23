@@ -1,8 +1,8 @@
 # Shared titles
-title-update = Ažuriranje { $app_title }
-title-setup = Instalacija { $app_title }
-title-uninstall = Deinstalacija { $app_title }
-error-title = Greška { $program_name }
+title-update = Ažuriranje aplikacije { $app_title }
+title-setup = Instalacija aplikacije { $app_title }
+title-uninstall = Deinstalacija aplikacije { $app_title }
+error-title = Greška programa { $program_name }
 
 # Shared buttons
 btn-cancel = Otkaži
@@ -28,15 +28,15 @@ missing-deps-body = { $app_title } zahteva da prvo budu instalirane sledeće sta
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Deinstalacija je završena sa problemima
-uninstall-errors-body = { $app_title } je deinstaliran, ali neke datoteke ili fascikle nisu mogle biti uklonjene. Možete ih ručno izbrisati ili ponovo instalirati aplikaciju i pokušati deinstalaciju ponovo.
+uninstall-errors-body = Aplikacija { $app_title } je deinstalirana, ali neke datoteke ili fascikle nisu mogle biti uklonjene. Možete ih ručno izbrisati ili ponovo instalirati aplikaciju i pokušati deinstalaciju ponovo.
 uninstall-errors-log = Detalji su sačuvani u: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } je već instaliran
+overwrite-already-installed = Aplikacija { $app_title } je već instalirana
 overwrite-repair-body = Ova aplikacija je već instalirana na vašem računaru. Ako ne radi ispravno, možete je pokušati popraviti tako što ćete je ponovo instalirati.
-overwrite-older-installed = { $app_title } je već instaliran
+overwrite-older-installed = Aplikacija { $app_title } je već instalirana
 overwrite-update-body = Trenutno je instalirana verzija { $old_version }. Želite li da ažurirate na verziju { $app_version }?
-overwrite-newer-installed = Novija verzija { $app_title } je već instalirana
+overwrite-newer-installed = Novija verzija aplikacije { $app_title } je već instalirana
 overwrite-downgrade-body = Trenutno je instalirana verzija { $old_version }, koja je novija od ovog instalatera. Vraćanje na stariju verziju se ne preporučuje i može izazvati probleme. Nastaviti ipak?
 overwrite-footer = Instalirano u: { $path }
 
@@ -53,12 +53,12 @@ install-hook-header = Instalacija je delimično uspela
 install-hook-body = Instalacija je dovršena, ali su neki koraci možda neuspeli. Ako aplikacija ne radi ispravno, možete pokušati ponovnu instalaciju ili se obratiti autoru aplikacije.
 
 # Splash fallback (splash.rs)
-splash-header = Instaliranje { $app_title }
-splash-body = Podešavanje { $app_title } { $app_version }, sačekajte...
+splash-header = Instaliranje aplikacije { $app_title }
+splash-body = Podešavanje aplikacije { $app_title } { $app_version }, sačekajte...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Preuzimanje potrebne komponente
-deps-download-body = Preuzimanje { $dep_name }, sačekajte...
+deps-download-body = Preuzimanje komponente { $dep_name }, sačekajte...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Instaliranje ažuriranja
@@ -84,7 +84,7 @@ setup-update-exe-missing = Ovom instalateru nedostaje ključna binarna datoteka 
 setup-main-exe-missing = Glavna izvršna datoteka nije pronađena u paketu. Obratite se autoru aplikacije.
 
 # MSI Installer UI - Common
-msi-dlg-title = Instalacija programa { $app_title }
+msi-dlg-title = Instalacija proizvoda { $app_title }
 msi-btn-back = &Nazad
 msi-btn-next = &Dalje
 msi-btn-cancel = Otkaži
@@ -117,7 +117,7 @@ msi-license-checkbox = Prihv&atam uslove navedene u ugovoru o licenciranju
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Opseg instalacije
 msi-scope-description = Izaberite opseg instalacije.
-msi-scope-per-user = Instaliraj &samo za vas
+msi-scope-per-user = Instaliraj samo za &vas
 msi-scope-per-machine = Instaliraj za &sve korisnike
 msi-scope-per-user-description = Instalira se samo za trenutnog korisnika
 msi-scope-no-per-user-description = Zahteva administratorske privilegije
@@ -163,7 +163,7 @@ msi-maint-type-description = Izaberite operaciju koju želite da izvršite.
 msi-maint-change-button = &Promeni...
 msi-maint-change-text = Omogućava korisnicima da promene koje su funkcije programa instalirane i da promene pojedinačne funkcije.
 msi-maint-change-disabled = Promena je trenutno onemogućena.
-msi-maint-repair-button = Po&pravi
+msi-maint-repair-button = P&opravi
 msi-maint-repair-text = Popravlja greške u najnovijoj instalaciji - popravlja datoteke, prečice i stavke registratora koje nedostaju ili koje su oštećene.
 msi-maint-repair-disabled = Popravka je trenutno onemogućena.
 msi-maint-remove-button = &Ukloni
@@ -203,14 +203,14 @@ msi-user-exit-description2 = Kliknite na dugme „Završi“ da biste izašli iz
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Datoteke u upotrebi
 msi-files-in-use-description = Neke datoteke koje treba ažurirati trenutno se koriste.
-msi-files-in-use-text = Sledeće aplikacije koriste datoteke koje ova instalacija treba da ažurira. Zatvorite ove aplikacije, a zatim kliknite na dugme „Pokušaj opet“ da biste nastavili sa instalacijom ili na dugme „Otkaži“ da biste izašli iz nje.
+msi-files-in-use-text = Sledeće aplikacije koriste datoteke koje ova instalacija treba da ažurira. Zatvorite ove aplikacije, a zatim kliknite na dugme „Pokušaj opet“ da biste nastavili instalaciju ili na dugme „Izađi“ da biste je otkazali.
 msi-files-in-use-exit = I&zađi
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Datoteke u upotrebi
 msi-rm-files-in-use-description = Neke datoteke koje treba ažurirati trenutno se koriste.
-msi-rm-files-in-use-text = Sledeće aplikacije koriste datoteke koje ova instalacija treba da ažurira. Možete dozvoliti čarobnjaku za instalaciju da automatski zatvori i pokuša ponovo da ih pokrene ili ih možete ručno zatvoriti i kliknuti na dugme „U redu“ da biste nastavili sa instalacijom.
-msi-rm-files-in-use-use-rm = Automatski &zatvori aplikacije i pokušaj ponovo da ih pokreneš nakon završetka instalacije.
+msi-rm-files-in-use-text = Sledeće aplikacije koriste datoteke koje ova instalacija treba da ažurira. Možete dozvoliti čarobnjaku za instalaciju da ih automatski zatvori i pokuša da ih ponovo pokrene ili ih možete ručno zatvoriti i kliknuti na dugme „U redu“ da biste nastavili sa instalacijom.
+msi-rm-files-in-use-use-rm = Automatski &zatvori aplikacije i pokušaj da ih ponovo pokreneš nakon završetka instalacije.
 msi-rm-files-in-use-dont-use-rm = &Ne zatvaraj aplikacije. (Biće potrebno ponovno pokretanje sistema.)
 
 # MSI Installer UI - Resume Dialog
@@ -220,7 +220,7 @@ msi-resume-btn-install = &Instaliraj
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Važne informacije
-msi-readme-description = Molimo pročitajte sledeće informacije pre nego što nastavite.
+msi-readme-description = Pročitajte sledeće informacije pre nego što nastavite.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = Novija verzija proizvoda { $app_title } je već instalirana.

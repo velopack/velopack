@@ -24,28 +24,28 @@ restart-body = Datoram ir jāveic restartēšana, pirms uzstādīšana var turpi
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Nepieciešami papildu komponenti
-missing-deps-body = Lietojumprogrammai { $app_title } vispirms ir jāinstalē šie komponenti: { $deps }. Vai vēlaties tos lejupielādēt un instalēt tagad?
+missing-deps-body = Lai lietojumprogramma { $app_title } darbotos, vispirms ir jāinstalē šie komponenti: { $deps }. Vai vēlaties tos lejupielādēt un instalēt tagad?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Atinstalēšana pabeigta ar problēmām
-uninstall-errors-body = { $app_title } tika atinstalēts, taču dažus failus vai mapes nevarēja noņemt. Tos var izdzēst manuāli vai pārinstalēt lietojumprogrammu un mēģināt atinstalēt vēlreiz.
+uninstall-errors-body = Lietojumprogramma { $app_title } tika atinstalēta, taču dažus failus vai mapes nevarēja noņemt. Varat tos izdzēst manuāli vai pārinstalēt lietojumprogrammu un mēģināt atinstalēt vēlreiz.
 uninstall-errors-log = Detalizēta informācija tika saglabāta šeit: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } jau ir instalēts
+overwrite-already-installed = Lietojumprogramma { $app_title } jau ir instalēta
 overwrite-repair-body = Šī lietojumprogramma jau ir instalēta datorā. Ja tā nedarbojas pareizi, varat mēģināt to labot, atkārtoti instalējot.
-overwrite-older-installed = { $app_title } jau ir instalēts
+overwrite-older-installed = Lietojumprogramma { $app_title } jau ir instalēta
 overwrite-update-body = Pašlaik ir instalēta versija { $old_version }. Vai vēlaties atjaunināt uz versiju { $app_version }?
 overwrite-newer-installed = Jaunāka { $app_title } versija jau ir instalēta
 overwrite-downgrade-body = Pašlaik ir instalēta versija { $old_version }, kas ir jaunāka par šo instalētāju. Versijas pazemināšana nav ieteicama un var radīt problēmas. Vai tomēr turpināt?
-overwrite-footer = Instalēts vietā: { $path }
+overwrite-footer = Instalēšanas vieta: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Atinstalēšana pabeigta
 uninstall-body = Lietojumprogramma ir veiksmīgi noņemta no datora.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = Tiek atinstalēta { $app_title }
+uninstall-progress-header = Notiek { $app_title } atinstalēšana
 uninstall-progress-body = Tiek noņemti faili un saīsnes, lūdzu, uzgaidiet...
 
 # Install hook failed (install.rs)
@@ -54,7 +54,7 @@ install-hook-body = Instalēšana ir pabeigta, taču dažas darbības, iespējam
 
 # Splash fallback (splash.rs)
 splash-header = Notiek { $app_title } instalēšana
-splash-body = Notiek { $app_title } { $app_version } iestatīšana, lūdzu, uzgaidiet...
+splash-body = Notiek { $app_title } { $app_version } uzstādīšana, lūdzu, uzgaidiet...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Notiek nepieciešamā komponenta lejupielāde
@@ -66,7 +66,7 @@ apply-body = Atjaunināšana uz versiju { $app_version }, lūdzu, uzgaidiet...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Instalācija bojāta
-start-corrupt-body = Šo lietojumprogrammu nevar palaist, jo daži no tās failiem trūkst vai ir bojāti. Lūdzu, pārinstalējiet lietojumprogrammu, lai novērstu šo problēmu.
+start-corrupt-body = Šo lietojumprogrammu nevar palaist, jo dažu tās failu trūkst vai tie ir bojāti. Lūdzu, pārinstalējiet lietojumprogrammu, lai novērstu šo problēmu.
 
 # Generic error
 error-header = Kaut kas nogāja greizi
@@ -97,17 +97,17 @@ msi-btn-ignore = &Ignorēt
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Esiet sveicināts { $app_title } uzstādīšanas vednī!
-msi-welcome-description = Izmantojot uzstādīšanas vedni, datorā tiks instalēts { $app_title }. Noklikšķiniet uz Tālāk, lai turpinātu, vai uz Atcelt, lai izietu no uzstādīšanas vedņa.
-msi-welcome-update-description = Izmantojot uzstādīšanas vedni, datorā tiks atjaunināts { $app_title }. Noklikšķiniet uz Tālāk, lai turpinātu, vai uz Atcelt, lai izietu no uzstādīšanas vedņa.
+msi-welcome-description = Izmantojot uzstādīšanas vedni, datorā tiks instalēta lietojumprogramma { $app_title }. Noklikšķiniet uz Tālāk, lai turpinātu, vai uz Atcelt, lai izietu no uzstādīšanas vedņa.
+msi-welcome-update-description = Izmantojot uzstādīšanas vedni, datorā tiks atjaunināta lietojumprogramma { $app_title }. Noklikšķiniet uz Tālāk, lai turpinātu, vai uz Atcelt, lai izietu no uzstādīšanas vedņa.
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = { $app_title } uzstādīšanas vednis ir pabeigts
-msi-exit-description = Noklikšķiniet uz pogas Pabeigt, lai izietu no Uzstādīšanas vedņa.
+msi-exit-description = Noklikšķiniet uz pogas Pabeigt, lai izietu no uzstādīšanas vedņa.
 msi-exit-launch-checkbox = Palaist { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Esiet sveicināts { $app_title } uzstādīšanas vednī!
-msi-prepare-description = Uzgaidiet, līdz Uzstādīšanas vednī tiek sagatavoti instalēšanas norādījumi.
+msi-prepare-description = Uzgaidiet, līdz uzstādīšanas vednī tiek sagatavoti instalēšanas norādījumi.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Lietotāja licences līgums
@@ -180,7 +180,7 @@ msi-browse-combo-label = &Skatīt šeit:
 msi-browse-path-label = &Mapes nosaukums:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Norādītais mērķa direktorijs ir nederīgs vai atrodas neatbalstītā diskdziņa tipā.
+msi-invalid-dir-text = Norādītā mērķa mape ir nederīga vai atrodas neatbalstīta tipa diskdzinī.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Nepieciešamā vieta diskā
@@ -193,17 +193,17 @@ msi-error-dlg-title = { $app_title } instalētāja informācija
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = { $app_title } uzstādīšanas vednis darbību beidza priekšlaikus
 msi-fatal-description1 = { $app_title } uzstādīšana tika pārtraukta. Jūsu sistēma nav modificēta. Lai instalētu šo programmu vēlāk, lūdzu, palaidiet uzstādīšanu vēlreiz.
-msi-fatal-description2 = Noklikšķiniet uz pogas Pabeigt, lai izietu no Uzstādīšanas vedņa.
+msi-fatal-description2 = Noklikšķiniet uz pogas Pabeigt, lai izietu no uzstādīšanas vedņa.
 
 # MSI Installer UI - User Exit Dialog
 msi-user-exit-title = { $app_title } uzstādīšanas vedņa darbība tika pārtraukta
 msi-user-exit-description1 = { $app_title } uzstādīšana tika pārtraukta. Jūsu sistēma nav modificēta. Lai instalētu šo programmu vēlāk, lūdzu, palaidiet uzstādīšanu vēlreiz.
-msi-user-exit-description2 = Noklikšķiniet uz pogas Pabeigt, lai izietu no Uzstādīšanas vedņa.
+msi-user-exit-description2 = Noklikšķiniet uz pogas Pabeigt, lai izietu no uzstādīšanas vedņa.
 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Faili, kas tiek lietoti
 msi-files-in-use-description = Daži no failiem, kas jāatjaunina, pašlaik tiek lietoti.
-msi-files-in-use-text = Tālāk norādītās lietojumprogrammas izmanto failus, kas ir jāatjaunina šajā uzstādīšanā. Aizveriet šīs lietojumprogrammas un pēc tam noklikšķiniet uz Mēģināt vēlreiz, lai turpinātu instalēšanu, vai uz Atcelt, lai izietu no tās.
+msi-files-in-use-text = Tālāk norādītās lietojumprogrammas izmanto failus, kas ir jāatjaunina šajā uzstādīšanā. Aizveriet šīs lietojumprogrammas un pēc tam noklikšķiniet uz Mēģināt vēlreiz, lai turpinātu instalēšanu, vai uz Iziet, lai to atceltu.
 msi-files-in-use-exit = I&ziet
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = Faili, kas tiek lietoti
 msi-rm-files-in-use-description = Daži no failiem, kas jāatjaunina, pašlaik tiek lietoti.
 msi-rm-files-in-use-text = Tālāk norādītās lietojumprogrammas izmanto failus, kas ir jāatjaunina šajā uzstādīšanā. Varat ļaut uzstādīšanas vednim automātiski aizvērt un mēģināt restartēt tās, vai arī varat aizvērt tās manuāli un noklikšķināt uz Labi, lai turpinātu instalēšanu.
 msi-rm-files-in-use-use-rm = &Automātiski aizvērt lietojumprogrammas un mēģināt tās restartēt pēc uzstādīšanas pabeigšanas.
-msi-rm-files-in-use-dont-use-rm = &Neaizveriet lietojumprogrammas. (Būs jāveic atkārtota sāknēšana.)
+msi-rm-files-in-use-dont-use-rm = &Neaizvērt lietojumprogrammas. (Būs jāveic atkārtota sāknēšana.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Notiek { $app_title } uzstādīšanas vedņa atsākšana

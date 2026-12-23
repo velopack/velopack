@@ -16,7 +16,7 @@ btn-open-install-dir = Avaa asennuskansio
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Järjestelmänvalvojan oikeudet vaaditaan
-elevate-body = { $app_title } tarvitsee järjestelmänvalvojan oikeudet versiota { $app_version } asennettaessa. Salli päivityksen jatkua?
+elevate-body = { $app_title } tarvitsee järjestelmänvalvojan oikeudet version { $app_version } asentamiseen. Sallitaanko päivityksen jatkaminen?
 
 # Restart required (prerequisite.rs)
 restart-header = Uudelleenkäynnistys vaaditaan
@@ -37,7 +37,7 @@ overwrite-repair-body = Tämä sovellus on jo asennettu tietokoneeseesi. Jos se 
 overwrite-older-installed = { $app_title } on jo asennettu
 overwrite-update-body = Versio { $old_version } on tällä hetkellä asennettuna. Haluatko päivittää versioon { $app_version }?
 overwrite-newer-installed = Tuotteesta { $app_title } on jo asennettu uudempi versio
-overwrite-downgrade-body = Versio { $old_version } on tällä hetkellä asennettuna, ja se on uudempi kuin tämä asennusohjelma. Aiemman version asentamista ei suositella ja se voi aiheuttaa ongelmia. Jatketaanko silti?
+overwrite-downgrade-body = Versio { $old_version } on tällä hetkellä asennettuna, ja se on uudempi kuin tämä asennusohjelma. Aiemman version asentamista ei suositella, ja se voi aiheuttaa ongelmia. Jatketaanko silti?
 overwrite-footer = Asennettu sijaintiin: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -117,7 +117,7 @@ msi-license-checkbox = &Hyväksyn käyttöoikeussopimuksen ehdot
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Asennuksen laajuus
 msi-scope-description = Valitse asennuksen laajuus.
-msi-scope-per-user = Asenna vain &sinulle
+msi-scope-per-user = Asenna &vain sinulle
 msi-scope-per-machine = Asenna &kaikille käyttäjille
 msi-scope-per-user-description = Asentaa vain nykyiselle käyttäjälle
 msi-scope-no-per-user-description = Vaatii järjestelmänvalvojan oikeudet
@@ -162,13 +162,13 @@ msi-maint-type-title = Korjaa tai poista asennus tai muuta sitä
 msi-maint-type-description = Valitse suoritettava toiminto.
 msi-maint-change-button = &Muuta
 msi-maint-change-text = Antaa käyttäjien muuttaa, mitkä ohjelmaominaisuudet asennetaan, ja muuttaa yksittäisiä ominaisuuksia.
-msi-maint-change-disabled = Muuta ei ole tällä hetkellä käytettävissä.
+msi-maint-change-disabled = Muuttaminen ei ole tällä hetkellä käytettävissä.
 msi-maint-repair-button = &Korjaa
 msi-maint-repair-text = Korjaa uusimman asennuksen virheitä korjaamalla puuttuvia tai vioittuneita tiedostoja, pikakuvakkeita ja rekisterimerkintöjä.
-msi-maint-repair-disabled = Korjaa ei ole tällä hetkellä käytettävissä.
+msi-maint-repair-disabled = Korjaaminen ei ole tällä hetkellä käytettävissä.
 msi-maint-remove-button = &Poista
 msi-maint-remove-text = Poistaa tuotteen { $app_title } tietokoneesta.
-msi-maint-remove-disabled = Poista ei ole tällä hetkellä käytettävissä.
+msi-maint-remove-disabled = Poistaminen ei ole tällä hetkellä käytettävissä.
 
 # MSI Installer UI - Cancel Dialog
 msi-cancel-text = Haluatko varmasti peruuttaa tuotteen { $app_title } asennuksen?
@@ -177,7 +177,7 @@ msi-cancel-text = Haluatko varmasti peruuttaa tuotteen { $app_title } asennuksen
 msi-browse-title = Vaihda nykyistä kohdekansiota
 msi-browse-description = Selaa kohdekansioon.
 msi-browse-combo-label = &Kohde:
-msi-browse-path-label = &Kansion nimi:
+msi-browse-path-label = Kansion &nimi:
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Määritetty kohdehakemisto on joko virheellinen tai sellaisessa asematyypissä, jota ei tueta.
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Lopeta ohjattu asennus valitsemalla Valmis.
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Tiedostoja on käytössä
 msi-files-in-use-description = Jotkin päivitettävät tiedostot ovat tällä hetkellä käytössä.
-msi-files-in-use-text = Seuraavat sovellukset käyttävät tiedostoja, jotka tämän asennuksen on päivitettävä. Sulje sovellukset ja jatka sitten asennusta valitsemalla Yritä uudelleen tai lopeta valitsemalla Peruuta.
+msi-files-in-use-text = Seuraavat sovellukset käyttävät tiedostoja, jotka tämän asennuksen on päivitettävä. Sulje sovellukset ja jatka sitten asennusta valitsemalla Yritä uudelleen tai peruuta se valitsemalla Lopeta.
 msi-files-in-use-exit = &Lopeta
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

@@ -28,7 +28,7 @@ missing-deps-body = { $app_title } necessita que s'instal·lin primer els elemen
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = La desinstal·lació ha finalitzat amb problemes
-uninstall-errors-body = S'ha desinstal·lat { $app_title }, però no s'han pogut suprimir alguns fitxers o carpetes. Podeu suprimir-los manualment o reinstal·lar l'aplicació i provar a desinstal·lar-la de nou.
+uninstall-errors-body = S'ha desinstal·lat { $app_title }, però no s'han pogut suprimir alguns fitxers o carpetes. Podeu suprimir-los manualment o reinstal·lar l'aplicació i provar de desinstal·lar-la de nou.
 uninstall-errors-log = Els detalls s'han desat a: { $path }
 
 # Overwrite/repair dialog (install.rs)
@@ -46,7 +46,7 @@ uninstall-body = L'aplicació s'ha suprimit correctament de l'ordinador.
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = S'està desinstal·lant { $app_title }
-uninstall-progress-body = S'estan eliminant fitxers i dreceres, espereu...
+uninstall-progress-body = S'estan suprimint fitxers i dreceres, espereu...
 
 # Install hook failed (install.rs)
 install-hook-header = La instal·lació ha estat parcialment satisfactòria
@@ -86,13 +86,13 @@ setup-main-exe-missing = No s'ha pogut trobar l'executable principal al paquet. 
 # MSI Installer UI - Common
 msi-dlg-title = Instal·lació de { $app_title }
 msi-btn-back = &Endarrere
-msi-btn-next = &Endavant
+msi-btn-next = En&davant
 msi-btn-cancel = Cancel·la
-msi-btn-finish = &Final
+msi-btn-finish = &Finalitza
 msi-btn-ok = D'acord
 msi-btn-yes = &Sí
 msi-btn-no = &No
-msi-btn-retry = &Torna-ho a provar
+msi-btn-retry = &Reintenta
 msi-btn-ignore = &Ignora-ho
 
 # MSI Installer UI - Welcome Dialog
@@ -102,7 +102,7 @@ msi-welcome-update-description = L'auxiliar d'instal·lació actualitzarà { $ap
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = S'ha completat l'auxiliar d'instal·lació de { $app_title }
-msi-exit-description = Feu clic al botó Final per sortir de l'auxiliar d'instal·lació.
+msi-exit-description = Feu clic al botó Finalitza per sortir de l'auxiliar d'instal·lació.
 msi-exit-launch-checkbox = Inicia { $app_title }
 
 # MSI Installer UI - Prepare Dialog
@@ -175,7 +175,7 @@ msi-cancel-text = Esteu segur que voleu cancel·lar la instal·lació de { $app_
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Canvia la carpeta de destinació actual
-msi-browse-description = Navega a la carpeta de destinació.
+msi-browse-description = Navegueu a la carpeta de destinació.
 msi-browse-combo-label = &Mira a:
 msi-browse-path-label = &Nom de la carpeta:
 
@@ -193,17 +193,17 @@ msi-error-dlg-title = Informació de l'instal·lador de { $app_title }
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = L'auxiliar d'instal·lació de { $app_title } ha finalitzat abans d'hora
 msi-fatal-description1 = S'ha interromput la instal·lació de { $app_title }. No s'ha modificat el sistema. Per instal·lar aquest programa en un altre moment, torneu a executar la instal·lació.
-msi-fatal-description2 = Feu clic al botó Final per sortir de l'auxiliar d'instal·lació.
+msi-fatal-description2 = Feu clic al botó Finalitza per sortir de l'auxiliar d'instal·lació.
 
 # MSI Installer UI - User Exit Dialog
 msi-user-exit-title = S'ha interromput l'auxiliar d'instal·lació de { $app_title }
 msi-user-exit-description1 = S'ha interromput la instal·lació de { $app_title }. No s'ha modificat el sistema. Per instal·lar aquest programa en un altre moment, torneu a executar la instal·lació.
-msi-user-exit-description2 = Feu clic al botó Final per sortir de l'auxiliar d'instal·lació.
+msi-user-exit-description2 = Feu clic al botó Finalitza per sortir de l'auxiliar d'instal·lació.
 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Fitxers en ús
 msi-files-in-use-description = S'estan utilitzant alguns fitxers que cal actualitzar.
-msi-files-in-use-text = Les següents aplicacions fan servir fitxers que cal actualitzar en aquesta instal·lació. Tanqueu aquestes aplicacions i feu clic a Torna-ho a provar per continuar amb la instal·lació o bé a Cancel·la per sortir-ne.
+msi-files-in-use-text = Les següents aplicacions fan servir fitxers que cal actualitzar en aquesta instal·lació. Tanqueu aquestes aplicacions i feu clic a Reintenta per continuar amb la instal·lació o bé a Surt per cancel·lar-la.
 msi-files-in-use-exit = &Surt
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

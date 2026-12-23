@@ -12,7 +12,7 @@ btn-update = עדכן
 btn-downgrade = הורד לגרסה קודמת
 btn-repair = תקן
 btn-open-log = פתח יומן
-btn-open-install-dir = פתח את ספריית ההתקנה
+btn-open-install-dir = פתח את תיקיית ההתקנה
 btn-ok = אישור
 # Elevation (dialogs_common.rs)
 elevate-header = נדרשת הרשאת מנהל מערכת
@@ -46,7 +46,7 @@ uninstall-body = היישום הוסר בהצלחה מהמחשב שלך.
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = מסיר את ההתקנה של { $app_title }
-uninstall-progress-body = מסיר קבצים וקיצורי דרך, אנא המתן...
+uninstall-progress-body = מסיר קבצים וקיצורי דרך, נא להמתין...
 
 # Install hook failed (install.rs)
 install-hook-header = ההתקנה הצליחה חלקית
@@ -66,7 +66,7 @@ apply-body = מעדכן לגרסה { $app_version }, נא להמתין...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = ההתקנה פגומה
-start-corrupt-body = יישום זה אינו יכול להתחיל מאחר שחלק מהקבצים שלו חסרים או פגומים. נא להתקין מחדש את היישום כדי לפתור בעיה זו.
+start-corrupt-body = לא ניתן להפעיל יישום זה מאחר שחלק מהקבצים שלו חסרים או פגומים. נא להתקין מחדש את היישום כדי לפתור בעיה זו.
 
 # Generic error
 error-header = משהו השתבש
@@ -180,7 +180,7 @@ msi-browse-combo-label = &חפש ב:
 msi-browse-path-label = &שם תיקיה:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = ספריית היעד שצוינה אינה חוקית או נמצאת בסוג כונן שאינו נתמך.
+msi-invalid-dir-text = תיקיית היעד שצוינה אינה חוקית או נמצאת בסוג כונן שאינו נתמך.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = דרישות שטח דיסק
@@ -203,7 +203,7 @@ msi-user-exit-description2 = לחץ על לחצן 'סיום' כדי לצאת מ�
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = קבצים בשימוש
 msi-files-in-use-description = חלק מהקבצים שיש לעדכן נמצאים כעת בשימוש.
-msi-files-in-use-text = היישומים הבאים עושים שימוש בקבצים שתוכנית התקנה זו חייבת לעדכן. סגור יישומים אלה ולאחר מכן לחץ על 'נסה שוב' כדי להמשיך בהתקנה, או על 'ביטול' כדי לצאת ממנה.
+msi-files-in-use-text = היישומים הבאים עושים שימוש בקבצים שתוכנית התקנה זו חייבת לעדכן. סגור יישומים אלה ולאחר מכן לחץ על 'נסה שוב' כדי להמשיך בהתקנה, או על 'יציאה' כדי לבטל אותה.
 msi-files-in-use-exit = י&ציאה
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -220,7 +220,7 @@ msi-resume-btn-install = ה&תקן
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = מידע חשוב
-msi-readme-description = אנא קראו את המידע הבא לפני שתמשיכו.
+msi-readme-description = קרא את המידע הבא לפני שתמשיך.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = גרסה חדשה יותר של { $app_title } כבר מותקנת.

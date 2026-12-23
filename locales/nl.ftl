@@ -1,8 +1,8 @@
 # Shared titles
-title-update = { $app_title } Update
-title-setup = { $app_title } Installatie
-title-uninstall = { $app_title } Verwijderen
-error-title = { $program_name } Fout
+title-update = Update van { $app_title }
+title-setup = Installatie van { $app_title }
+title-uninstall = { $app_title } verwijderen
+error-title = Fout in { $program_name }
 
 # Shared buttons
 btn-cancel = Annuleren
@@ -15,8 +15,8 @@ btn-open-log = Logboek openen
 btn-open-install-dir = Installatiemap openen
 btn-ok = OK
 # Elevation (dialogs_common.rs)
-elevate-header = Administratorrechten vereist
-elevate-body = { $app_title } heeft administratorrechten nodig om versie { $app_version } te installeren. Toestaan dat deze update wordt voortgezet?
+elevate-header = Beheerdersrechten vereist
+elevate-body = { $app_title } heeft beheerdersrechten nodig om versie { $app_version } te installeren. Toestaan dat deze update wordt voortgezet?
 
 # Restart required (prerequisite.rs)
 restart-header = Opnieuw opstarten vereist
@@ -54,7 +54,7 @@ install-hook-body = De installatie is voltooid, maar sommige stappen kunnen zijn
 
 # Splash fallback (splash.rs)
 splash-header = { $app_title } wordt geïnstalleerd
-splash-body = { $app_title } { $app_version } wordt ingesteld, een ogenblik geduld...
+splash-body = { $app_title } { $app_version } wordt geïnstalleerd, een ogenblik geduld...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Vereist onderdeel wordt gedownload
@@ -84,9 +84,9 @@ setup-update-exe-missing = In dit installatieprogramma ontbreekt een essentieel 
 setup-main-exe-missing = Het uitvoerbare hoofdbestand is niet gevonden in het pakket. Neem contact op met de auteur van de toepassing.
 
 # MSI Installer UI - Common
-msi-dlg-title = { $app_title } Installatie
+msi-dlg-title = Installatie van { $app_title }
 msi-btn-back = V&orige
-msi-btn-next = V&olgende
+msi-btn-next = Vo&lgende
 msi-btn-cancel = Annuleren
 msi-btn-finish = &Voltooien
 msi-btn-ok = OK
@@ -188,7 +188,7 @@ msi-disk-cost-description = De benodigde schijfruimte voor de installatie van de
 msi-disk-cost-text = De gemarkeerde volumes beschikken niet over voldoende schijfruimte voor de momenteel geselecteerde onderdelen. U kunt bestanden van de gemarkeerde volumes verwijderen, ervoor kiezen minder onderdelen op het/de lokale station(s) te installeren, of andere doelstations selecteren.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = { $app_title } Installatie-informatie
+msi-error-dlg-title = Installatie-informatie voor { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = De wizard Setup van { $app_title } is voortijdig beëindigd
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Klik op de knop Voltooien om de wizard Setup af te 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Bestanden in gebruik
 msi-files-in-use-description = Bepaalde bestanden die moeten worden bijgewerkt, zijn momenteel in gebruik.
-msi-files-in-use-text = De volgende toepassingen gebruiken bestanden die moeten worden bijgewerkt door deze installatie. Sluit deze toepassingen en klik op Opnieuw om de installatie voort te zetten of op Annuleren om de installatie af te sluiten.
+msi-files-in-use-text = De volgende toepassingen gebruiken bestanden die moeten worden bijgewerkt door deze installatie. Sluit deze toepassingen en klik op Opnieuw om de installatie voort te zetten of op Afsluiten om de installatie te annuleren.
 msi-files-in-use-exit = &Afsluiten
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

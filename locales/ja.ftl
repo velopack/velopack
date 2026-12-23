@@ -27,7 +27,7 @@ missing-deps-header = 追加のコンポーネントが必要です
 missing-deps-body = { $app_title } を実行するには、まず以下をインストールする必要があります: { $deps }。今すぐダウンロードしてインストールしますか?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = アンインストールが問題と共に完了しました
+uninstall-errors-header = アンインストールは完了しましたが、問題が発生しました
 uninstall-errors-body = { $app_title } はアンインストールされましたが、一部のファイルまたはフォルダーを削除できませんでした。手動で削除するか、アプリケーションを再インストールしてからアンインストールを再試行してください。
 uninstall-errors-log = 詳細は次に保存されました: { $path }
 
@@ -203,7 +203,7 @@ msi-user-exit-description2 = セットアップ ウィザードを終了する�
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = 使用中のファイル
 msi-files-in-use-description = 更新する必要のある一部のファイルは現在使用中です。
-msi-files-in-use-text = 以下のアプリケーションが、このセットアップで更新する必要のあるファイルを使用しています。これらのアプリケーションを閉じてから、[再試行] をクリックしてインストールを続行するか、[キャンセル] をクリックして終了してください。
+msi-files-in-use-text = 以下のアプリケーションが、このセットアップで更新する必要のあるファイルを使用しています。これらのアプリケーションを閉じてから、インストールを続行するには [再試行] を、キャンセルするには [終了] をクリックしてください。
 msi-files-in-use-exit = 終了(&X)
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

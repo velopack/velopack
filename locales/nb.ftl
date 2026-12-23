@@ -1,8 +1,8 @@
 # Shared titles
-title-update = { $app_title } Oppdatering
-title-setup = { $app_title } Installasjon
-title-uninstall = { $app_title } Avinstallasjon
-error-title = { $program_name } Feil
+title-update = Oppdatering av { $app_title }
+title-setup = Installasjon av { $app_title }
+title-uninstall = Avinstallasjon av { $app_title }
+error-title = Feil i { $program_name }
 
 # Shared buttons
 btn-cancel = Avbryt
@@ -37,7 +37,7 @@ overwrite-repair-body = Dette programmet er allerede installert på datamaskinen
 overwrite-older-installed = { $app_title } er allerede installert
 overwrite-update-body = Versjon { $old_version } er installert for øyeblikket. Vil du oppdatere til versjon { $app_version }?
 overwrite-newer-installed = En nyere versjon av { $app_title } er allerede installert
-overwrite-downgrade-body = Versjon { $old_version } er installert for øyeblikket, som er nyere enn denne installasjonen. Nedgradering anbefales ikke og kan forårsake problemer. Fortsette likevel?
+overwrite-downgrade-body = Versjon { $old_version }, som er nyere enn dette installasjonsprogrammet, er installert for øyeblikket. Nedgradering anbefales ikke og kan forårsake problemer. Fortsette likevel?
 overwrite-footer = Installert på: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -74,17 +74,17 @@ error-header = Noe gikk galt
 # Setup error (wix msi)
 setup-error-header = Installasjonen kunne ikke fortsette
 setup-disk-space-insufficient = { $app_title } krever minst { $required_space } diskplass for å installeres. Det er bare { $available_space } tilgjengelig.
-setup-windows-version-unsupported = Denne installasjonen krever Windows 7 SP1 eller nyere og kan ikke kjøre.
+setup-windows-version-unsupported = Dette installasjonsprogrammet krever Windows 7 SP1 eller nyere og kan ikke kjøres.
 setup-embedded-zip-missing = Fant ikke den innebygde zip-filen. Kontakt programmets utgiver.
 setup-os-version-required = Dette programmet krever Windows { $os_version } eller nyere.
 setup-cpu-arch-unsupported = Dette programmet ({ $machine_arch }) støtter ikke CPU-arkitekturen din.
 setup-stop-app-failed = Kunne ikke stoppe programmet ({ $error }). Lukk programmet og prøv å kjøre installasjonen igjen.
 setup-remove-dir-failed = Kunne ikke fjerne den eksisterende programmappen. Lukk programmet og prøv å kjøre installasjonen igjen. Hvis problemet vedvarer, kan du prøve å avinstallere først via Programmer og funksjoner, eller starte datamaskinen på nytt.
-setup-update-exe-missing = Denne installasjonen mangler en kritisk binærfil (Update.exe). Kontakt programmets utgiver.
+setup-update-exe-missing = Dette installasjonsprogrammet mangler en kritisk binærfil (Update.exe). Kontakt programmets utgiver.
 setup-main-exe-missing = Fant ikke hovedprogramfilen i pakken. Kontakt programmets utgiver.
 
 # MSI Installer UI - Common
-msi-dlg-title = { $app_title } Installasjon
+msi-dlg-title = Installasjon av { $app_title }
 msi-btn-back = &Tilbake
 msi-btn-next = &Neste
 msi-btn-cancel = Avbryt
@@ -107,7 +107,7 @@ msi-exit-launch-checkbox = Start { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Velkommen til installasjonsveiviseren for { $app_title }
-msi-prepare-description = Vent mens installasjonsveiviseren forbereder å lede deg gjennom installasjonen.
+msi-prepare-description = Vent mens installasjonsveiviseren forbereder seg på å lede deg gjennom installasjonen.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Lisensavtale for sluttbrukere
@@ -188,7 +188,7 @@ msi-disk-cost-description = Diskplassen som kreves for installasjon av de valgte
 msi-disk-cost-text = De merkede volumene har ikke nok ledig diskplass til de valgte funksjonene. Du kan enten fjerne noen filer fra de merkede volumene, velge å installere færre funksjoner til de lokale stasjonene eller velge andre målstasjoner.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = { $app_title } Installasjonsinformasjon
+msi-error-dlg-title = Installasjonsinformasjon for { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Installasjonsveiviseren for { $app_title } ble avsluttet for tidlig
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Klikk knappen Fullfør for å avslutte installasjon
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Filer i bruk
 msi-files-in-use-description = Noen av filene som må oppdateres, er for tiden i bruk.
-msi-files-in-use-text = Følgende programmer bruker filer som må oppdateres av denne installasjonen. Lukk disse programmene og klikk deretter Prøv på nytt for å fortsette installasjonen eller Avbryt for å avslutte.
+msi-files-in-use-text = Følgende programmer bruker filer som må oppdateres av denne installasjonen. Lukk disse programmene og klikk deretter Prøv på nytt for å fortsette installasjonen eller Avslutt for å avbryte den.
 msi-files-in-use-exit = &Avslutt
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

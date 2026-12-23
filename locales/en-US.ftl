@@ -73,7 +73,7 @@ error-header = Something Went Wrong
 
 # Setup error (wix msi)
 setup-error-header = Setup Could Not Continue
-setup-disk-space-insufficient = { $app_title } requires at least { $required_space } disk space to be installed. There is only { $available_space } available.
+setup-disk-space-insufficient = { $app_title } requires at least { $required_space } of disk space to be installed. There is only { $available_space } available.
 setup-windows-version-unsupported = This installer requires Windows 7 SP1 or later and cannot run.
 setup-embedded-zip-missing = Could not find embedded zip file. Please contact the application author.
 setup-os-version-required = This application requires Windows { $os_version } or later.
@@ -189,7 +189,7 @@ msi-invalid-dir-text = The specified destination directory is either invalid or 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Disk Space Requirements
 msi-disk-cost-description = The disk space required for the installation of the selected features.
-msi-disk-cost-text = The highlighted volumes do not have enough disk space available for the currently selected features. You can either remove some files from the highlighted volumes, or choose to install less features onto local drive(s), or select different destination drive(s).
+msi-disk-cost-text = The highlighted volumes do not have enough disk space available for the currently selected features. You can either remove some files from the highlighted volumes, or choose to install fewer features onto local drive(s), or select different destination drive(s).
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = { $app_title } Installer Information
@@ -207,13 +207,13 @@ msi-user-exit-description2 = Click the Finish button to exit the Setup Wizard.
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Files In Use
 msi-files-in-use-description = Some files that need to be updated are currently in use.
-msi-files-in-use-text = The following applications are using files that need to be updated by this setup. Close these applications and then click Retry to continue the installation or Cancel to exit it.
+msi-files-in-use-text = The following applications are using files that need to be updated by this setup. Close these applications and then click Retry to continue the installation or Exit to cancel it.
 msi-files-in-use-exit = E&xit
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Files In Use
 msi-rm-files-in-use-description = Some files that need to be updated are currently in use.
-msi-rm-files-in-use-text = The following applications are using files that need to be updated by this setup. You can let Setup Wizard automatically close and attempt to restart these applications or you can close them manually and click OK to continue the installation.
+msi-rm-files-in-use-text = The following applications are using files that need to be updated by this setup. You can let the Setup Wizard automatically close and attempt to restart these applications or you can close them manually and click OK to continue the installation.
 msi-rm-files-in-use-use-rm = Automatically &close applications and attempt to restart them after setup is complete.
 msi-rm-files-in-use-dont-use-rm = &Do not close applications. (A reboot will be required.)
 

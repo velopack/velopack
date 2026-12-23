@@ -24,7 +24,7 @@ restart-body = Bạn cần khởi động lại máy tính trước khi tiếp t
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Cần cài thêm thành phần
-missing-deps-body = { $app_title } cần cài đặt các thành phần sau trước: { $deps }. Bạn có muốn tải xuống và cài đặt ngay không?
+missing-deps-body = { $app_title } cần các thành phần sau được cài đặt trước: { $deps }. Bạn có muốn tải xuống và cài đặt ngay không?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Đã gỡ cài đặt nhưng có lỗi
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = Không tìm thấy tệp zip nhúng. Vui lòng liê
 setup-os-version-required = Ứng dụng này yêu cầu Windows { $os_version } trở lên.
 setup-cpu-arch-unsupported = Ứng dụng này ({ $machine_arch }) không hỗ trợ kiến trúc CPU của bạn.
 setup-stop-app-failed = Không thể dừng ứng dụng ({ $error }). Vui lòng đóng ứng dụng rồi chạy lại trình cài đặt.
-setup-remove-dir-failed = Không thể xóa thư mục ứng dụng hiện có. Vui lòng đóng ứng dụng rồi chạy lại trình cài đặt. Nếu vẫn gặp lỗi, hãy thử gỡ cài đặt trước trong Programs & Features hoặc khởi động lại máy tính.
+setup-remove-dir-failed = Không thể xóa thư mục ứng dụng hiện có. Vui lòng đóng ứng dụng rồi chạy lại trình cài đặt. Nếu vẫn gặp lỗi, hãy thử gỡ cài đặt trước trong Chương trình và Tính năng hoặc khởi động lại máy tính.
 setup-update-exe-missing = Trình cài đặt này thiếu một tệp thực thi quan trọng (Update.exe). Vui lòng liên hệ với tác giả ứng dụng.
 setup-main-exe-missing = Không tìm thấy tệp thực thi chính trong gói cài đặt. Vui lòng liên hệ với tác giả ứng dụng.
 
@@ -164,7 +164,7 @@ msi-maint-welcome-description = Trình hướng dẫn cho phép bạn sửa ch�
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = Thay đổi, sửa chữa hoặc gỡ bản cài đặt
 msi-maint-type-description = Chọn thao tác bạn muốn thực hiện.
-msi-maint-change-button = &Thay đổi...
+msi-maint-change-button = T&hay đổi...
 msi-maint-change-text = Cho phép thay đổi những tính năng được cài đặt của chương trình và thay đổi từng tính năng.
 msi-maint-change-disabled = Tính năng Thay đổi hiện đang bị tắt.
 msi-maint-repair-button = &Sửa chữa
@@ -207,7 +207,7 @@ msi-user-exit-description2 = Bấm nút Hoàn tất để thoát Trình hướng
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Tệp đang được sử dụng
 msi-files-in-use-description = Một số tệp cần cập nhật hiện đang được sử dụng.
-msi-files-in-use-text = Các ứng dụng sau đang sử dụng những tệp mà trình cài đặt cần cập nhật. Hãy đóng các ứng dụng này rồi bấm Thử lại để tiếp tục cài đặt, hoặc bấm Hủy để thoát.
+msi-files-in-use-text = Các ứng dụng sau đang sử dụng những tệp mà trình cài đặt cần cập nhật. Hãy đóng các ứng dụng này rồi bấm Thử lại để tiếp tục cài đặt, hoặc bấm Thoát để hủy cài đặt.
 msi-files-in-use-exit = T&hoát
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

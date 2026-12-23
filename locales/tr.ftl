@@ -1,7 +1,7 @@
 # Shared titles
-title-update = { $app_title } Güncelleme
+title-update = { $app_title } Güncellemesi
 title-setup = { $app_title } Kurulumu
-title-uninstall = { $app_title } Kaldırma
+title-uninstall = { $app_title } Kaldırma İşlemi
 error-title = { $program_name } Hatası
 
 # Shared buttons
@@ -54,15 +54,15 @@ install-hook-body = Yükleme tamamlandı, ancak bazı adımlar başarısız olmu
 
 # Splash fallback (splash.rs)
 splash-header = { $app_title } yükleniyor
-splash-body = { $app_title } { $app_version } kuruluyor, lütfen bekleyin…
+splash-body = { $app_title } { $app_version } kuruluyor, lütfen bekleyin...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Gerekli Bileşen İndiriliyor
-deps-download-body = { $dep_name } indiriliyor, lütfen bekleyin…
+deps-download-body = { $dep_name } indiriliyor, lütfen bekleyin...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Güncelleme Yükleniyor
-apply-body = { $app_version } sürümüne güncelleniyor, lütfen bekleyin…
+apply-body = { $app_version } sürümüne güncelleniyor, lütfen bekleyin...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Yükleme Hasarlı
@@ -98,12 +98,12 @@ msi-btn-ignore = &Yoksay
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = { $app_title } Kurulum Sihirbazı'na Hoş Geldiniz
 msi-welcome-description = Kurulum Sihirbazı { $app_title } ürününü bilgisayarınıza yükleyecek. Devam etmek için İleri'yi, Kurulum Sihirbazı'ndan çıkmak içinse İptal'i tıklatın.
-msi-welcome-update-description = Kurulum Sihirbazı { $app_title } ürününü bilgisayarınızda güncelleştirecek. Devam etmek için İleri'yi, Kurulum Sihirbazı'ndan çıkmak içinse İptal'i tıklatın.
+msi-welcome-update-description = Kurulum Sihirbazı { $app_title } ürününü bilgisayarınızda güncelleyecek. Devam etmek için İleri'yi, Kurulum Sihirbazı'ndan çıkmak içinse İptal'i tıklatın.
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = { $app_title } Kurulum Sihirbazı tamamlandı
 msi-exit-description = Kurulum Sihirbazı'ndan çıkmak için Son düğmesini tıklatın.
-msi-exit-launch-checkbox = { $app_title } başlat
+msi-exit-launch-checkbox = { $app_title } uygulamasını başlat
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = { $app_title } Kurulum Sihirbazı'na Hoş Geldiniz
@@ -138,7 +138,7 @@ msi-ready-btn-install = Yü&kle
 msi-ready-btn-change = &Değiştir
 msi-ready-btn-repair = &Onar
 msi-ready-btn-remove = &Kaldır
-msi-ready-btn-update = &Güncelle
+msi-ready-btn-update = Gü&ncelle
 
 # MSI Installer UI - Progress Dialog
 msi-progress-installing-title = { $app_title } yükleniyor
@@ -202,14 +202,14 @@ msi-user-exit-description2 = Kurulum Sihirbazı'ndan çıkmak için Son düğmes
 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Kullanılan Dosyalar
-msi-files-in-use-description = Güncelleştirilmesi gereken bazı dosyalar şu anda kullanılıyor.
-msi-files-in-use-text = Aşağıdaki uygulamalar, bu kurulum tarafından güncelleştirilmesi gereken dosyaları kullanıyor. Söz konusu uygulamaları kapatın ve yükleme işlemine devam etmek için Yeniden Dene'yi veya yüklemeden çıkmak için İptal'i tıklatın.
+msi-files-in-use-description = Güncellenmesi gereken bazı dosyalar şu anda kullanılıyor.
+msi-files-in-use-text = Aşağıdaki uygulamalar, bu kurulum tarafından güncellenmesi gereken dosyaları kullanıyor. Söz konusu uygulamaları kapatın ve yükleme işlemine devam etmek için Yeniden Dene'yi veya yüklemeyi iptal etmek için Çıkış'ı tıklatın.
 msi-files-in-use-exit = Çı&kış
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Kullanılan Dosyalar
-msi-rm-files-in-use-description = Güncelleştirilmesi gereken bazı dosyalar şu anda kullanılıyor.
-msi-rm-files-in-use-text = Aşağıdaki uygulamalar, bu kurulum tarafından güncelleştirilmesi gereken dosyaları kullanıyor. Kurulum Sihirbazı'nın söz konusu uygulamaları otomatik olarak kapatmasına ve yeniden başlatmayı denemesine izin verebilir veya bunları el ile kapatıp yükleme işlemine devam etmek için Tamam'ı tıklatabilirsiniz.
+msi-rm-files-in-use-description = Güncellenmesi gereken bazı dosyalar şu anda kullanılıyor.
+msi-rm-files-in-use-text = Aşağıdaki uygulamalar, bu kurulum tarafından güncellenmesi gereken dosyaları kullanıyor. Kurulum Sihirbazı'nın söz konusu uygulamaları otomatik olarak kapatmasına ve yeniden başlatmayı denemesine izin verebilir veya bunları el ile kapatıp yükleme işlemine devam etmek için Tamam'ı tıklatabilirsiniz.
 msi-rm-files-in-use-use-rm = Uygulamaları otomatik olarak &kapat ve kurulum tamamlandıktan sonra yeniden başlatmayı dene.
 msi-rm-files-in-use-dont-use-rm = Uygula&maları kapatma. (Yeniden başlatma gerekecek.)
 
@@ -219,7 +219,7 @@ msi-resume-description = Kurulum Sihirbazı { $app_title } ürününü bilgisaya
 msi-resume-btn-install = Yü&kle
 
 # MSI Installer UI - Readme Dialog
-msi-readme-title = Önemli Bilgiler
+msi-readme-title = Benioku Bilgileri
 msi-readme-description = Devam etmeden önce lütfen aşağıdaki bilgileri okuyun.
 
 # MSI Installer UI - Downgrade Error

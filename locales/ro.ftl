@@ -6,13 +6,13 @@ error-title = Eroare { $program_name }
 
 # Shared buttons
 btn-cancel = Revocare
-btn-install-update = Instalează actualizarea
+btn-install-update = Instalare actualizare
 btn-install = Instalare
 btn-update = Actualizare
 btn-downgrade = Retrogradare
 btn-repair = Reparare
 btn-open-log = Deschidere jurnal
-btn-open-install-dir = Deschide directorul de instalare
+btn-open-install-dir = Deschidere folder de instalare
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Sunt necesare permisiuni de administrator
@@ -28,16 +28,16 @@ missing-deps-body = { $app_title } necesită ca următoarele să fie instalate m
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Dezinstalarea s-a încheiat cu probleme
-uninstall-errors-body = { $app_title } a fost dezinstalat, dar unele fișiere sau foldere nu au putut fi eliminate. Le puteți șterge manual sau puteți reinstala aplicația și încerca din nou dezinstalarea.
+uninstall-errors-body = Aplicația { $app_title } a fost dezinstalată, dar unele fișiere sau foldere nu au putut fi eliminate. Le puteți șterge manual sau puteți reinstala aplicația și încerca din nou dezinstalarea.
 uninstall-errors-log = Detaliile au fost salvate la: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } este deja instalat
+overwrite-already-installed = Aplicația { $app_title } este deja instalată
 overwrite-repair-body = Această aplicație este deja instalată pe computer. Dacă nu funcționează corect, puteți încerca să o reparați prin reinstalare.
-overwrite-older-installed = { $app_title } este deja instalat
+overwrite-older-installed = Aplicația { $app_title } este deja instalată
 overwrite-update-body = Versiunea { $old_version } este instalată în prezent. Doriți să actualizați la versiunea { $app_version }?
-overwrite-newer-installed = O versiune mai nouă a { $app_title } este deja instalată
-overwrite-downgrade-body = Versiunea { $old_version } este instalată în prezent, care este mai nouă decât acest program de instalare. Retrogradarea nu este recomandată și poate cauza probleme. Continuați oricum?
+overwrite-newer-installed = O versiune mai nouă a aplicației { $app_title } este deja instalată
+overwrite-downgrade-body = În prezent este instalată versiunea { $old_version }, care este mai nouă decât acest program de instalare. Retrogradarea nu este recomandată și poate cauza probleme. Continuați oricum?
 overwrite-footer = Instalat la: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -54,15 +54,15 @@ install-hook-body = Instalarea s-a încheiat, dar este posibil ca unele etape s�
 
 # Splash fallback (splash.rs)
 splash-header = Se instalează { $app_title }
-splash-body = Se configurează { $app_title } { $app_version }, vă rugăm așteptați...
+splash-body = Se configurează { $app_title } { $app_version }, vă rugăm să așteptați...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Se descarcă componenta necesară
-deps-download-body = Se descarcă { $dep_name }, vă rugăm așteptați...
+deps-download-body = Se descarcă { $dep_name }, vă rugăm să așteptați...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Se instalează actualizarea
-apply-body = Se actualizează la versiunea { $app_version }, vă rugăm așteptați...
+apply-body = Se actualizează la versiunea { $app_version }, vă rugăm să așteptați...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Instalare deteriorată
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = Fișierul zip încorporat nu a putut fi găsit. Con
 setup-os-version-required = Această aplicație necesită Windows { $os_version } sau o versiune ulterioară.
 setup-cpu-arch-unsupported = Această aplicație ({ $machine_arch }) nu este compatibilă cu arhitectura procesorului dvs.
 setup-stop-app-failed = Aplicația nu a putut fi oprită ({ $error }). Închideți aplicația și încercați să executați din nou programul de instalare.
-setup-remove-dir-failed = Directorul existent al aplicației nu a putut fi eliminat. Închideți aplicația și încercați să executați din nou programul de instalare. Dacă problema persistă, încercați mai întâi să dezinstalați din Programe și caracteristici sau reporniți computerul.
+setup-remove-dir-failed = Folderul existent al aplicației nu a putut fi eliminat. Închideți aplicația și încercați să executați din nou programul de instalare. Dacă problema persistă, încercați mai întâi să dezinstalați din Programe și caracteristici sau reporniți computerul.
 setup-update-exe-missing = Acestui program de instalare îi lipsește un fișier binar esențial (Update.exe). Contactați autorul aplicației.
 setup-main-exe-missing = Fișierul executabil principal nu a fost găsit în pachet. Contactați autorul aplicației.
 
@@ -117,7 +117,7 @@ msi-license-checkbox = &Accept termenii din Acordul de licență
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Aria de instalare
 msi-scope-description = Selectați aria de instalare.
-msi-scope-per-user = Instalare &numai pentru dvs.
+msi-scope-per-user = Instalare numai pentru &dvs.
 msi-scope-per-machine = Instalare pentru &toți utilizatorii
 msi-scope-per-user-description = Instalează numai pentru utilizatorul curent
 msi-scope-no-per-user-description = Necesită privilegii de administrator
@@ -180,15 +180,15 @@ msi-browse-combo-label = &Privire în:
 msi-browse-path-label = &Nume folder:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Directorul destinație specificat este nevalid sau se află pe un tip de unitate neacceptat.
+msi-invalid-dir-text = Folderul destinație specificat este nevalid sau se află pe un tip de unitate neacceptat.
 
 # MSI Installer UI - Disk Cost Dialog
-msi-disk-cost-title = Cerințe de spațiu-disc
-msi-disk-cost-description = Spațiul-disc necesar instalării caracteristicilor selectate.
-msi-disk-cost-text = Volumele evidențiate nu au suficient spațiu-disc disponibil pentru caracteristicile selectate momentan. Aveți posibilitatea să eliminați unele fișiere din volumele evidențiate, să instalați mai puține caracteristici pe unitatea/unitățile locale sau să selectați altă unitate de destinație.
+msi-disk-cost-title = Cerințe de spațiu pe disc
+msi-disk-cost-description = Spațiul pe disc necesar instalării caracteristicilor selectate.
+msi-disk-cost-text = Volumele evidențiate nu au suficient spațiu pe disc disponibil pentru caracteristicile selectate momentan. Aveți posibilitatea să eliminați unele fișiere din volumele evidențiate, să instalați mai puține caracteristici pe unitatea/unitățile locale sau să selectați altă unitate de destinație.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = { $app_title } Informații despre program de instalare
+msi-error-dlg-title = Informații despre programul de instalare { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Expertul de instalare { $app_title } s-a încheiat prematur
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Faceți clic pe Terminare pentru a ieși din Expert
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Fișiere în uz
 msi-files-in-use-description = Unele fișiere care trebuie actualizate sunt momentan în uz.
-msi-files-in-use-text = Aplicațiile următoare utilizează fișiere care trebuie actualizate de această instalare. Închideți aceste aplicații și faceți clic pe Reîncercare pentru a continua instalarea sau pe Revocare pentru a ieși.
+msi-files-in-use-text = Aplicațiile următoare utilizează fișiere care trebuie actualizate de această instalare. Închideți aceste aplicații și faceți clic pe Reîncercare pentru a continua instalarea sau pe Ieșire pentru a o revoca.
 msi-files-in-use-exit = I&eșire
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -223,4 +223,4 @@ msi-readme-title = Informații importante
 msi-readme-description = Vă rugăm să citiți următoarele informații înainte de a continua.
 
 # MSI Installer UI - Downgrade Error
-msi-downgrade-error = O versiune mai nouă a { $app_title } este deja instalată.
+msi-downgrade-error = O versiune mai nouă a aplicației { $app_title } este deja instalată.

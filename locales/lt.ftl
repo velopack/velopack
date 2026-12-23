@@ -9,7 +9,7 @@ btn-cancel = Atšaukti
 btn-install-update = Diegti naujinį
 btn-install = Diegti
 btn-update = Naujinti
-btn-downgrade = Senesnė versija
+btn-downgrade = Diegti senesnę versiją
 btn-repair = Taisyti
 btn-open-log = Atidaryti žurnalą
 btn-open-install-dir = Atidaryti diegimo aplanką
@@ -54,7 +54,7 @@ install-hook-body = Diegimas baigtas, bet kai kurie veiksmai galėjo nepavykti. 
 
 # Splash fallback (splash.rs)
 splash-header = Diegiama { $app_title }
-splash-body = Nustatoma { $app_title } { $app_version }, palaukite...
+splash-body = Diegiama { $app_title } { $app_version }, palaukite...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Atsisiunčiamas reikiamas komponentas
@@ -65,7 +65,7 @@ apply-header = Diegiamas naujinys
 apply-body = Naujinama į versiją { $app_version }, palaukite...
 
 # Start error (start_windows_impl.rs)
-start-corrupt-header = Diegimas pažeistas
+start-corrupt-header = Įdiegtis pažeista
 start-corrupt-body = Ši programa negali būti paleista, nes trūksta kai kurių jos failų arba jie pažeisti. Norėdami tai išspręsti, iš naujo įdiekite programą.
 
 # Generic error
@@ -74,12 +74,12 @@ error-header = Įvyko klaida
 # Setup error (wix msi)
 setup-error-header = Sąrankos tęsti nepavyko
 setup-disk-space-insufficient = { $app_title } diegimui reikia bent { $required_space } vietos diske. Laisvos vietos yra tik { $available_space }.
-setup-windows-version-unsupported = Šiai diegimo programai reikia Windows 7 SP1 arba naujesnės versijos ir jos negalima paleisti.
+setup-windows-version-unsupported = Šios diegimo programos negalima paleisti, nes jai reikia Windows 7 SP1 arba naujesnės versijos.
 setup-embedded-zip-missing = Nepavyko rasti įtaisytojo zip failo. Kreipkitės į programos kūrėją.
 setup-os-version-required = Šiai programai reikia Windows { $os_version } arba naujesnės versijos.
 setup-cpu-arch-unsupported = Ši programa ({ $machine_arch }) nepalaiko jūsų procesoriaus architektūros.
 setup-stop-app-failed = Nepavyko sustabdyti programos ({ $error }). Uždarykite programą ir bandykite paleisti diegimo programą iš naujo.
-setup-remove-dir-failed = Nepavyko pašalinti esamo programos katalogo. Uždarykite programą ir bandykite paleisti diegimo programą iš naujo. Jei problema kartojasi, pirmiausia pabandykite pašalinti programą per „Programos ir funkcijos“ arba paleiskite kompiuterį iš naujo.
+setup-remove-dir-failed = Nepavyko pašalinti esamo programos aplanko. Uždarykite programą ir bandykite paleisti diegimo programą iš naujo. Jei problema kartojasi, pirmiausia pabandykite pašalinti programą per „Programos ir funkcijos“ arba paleiskite kompiuterį iš naujo.
 setup-update-exe-missing = Šioje diegimo programoje trūksta svarbaus dvejetainio failo (Update.exe). Kreipkitės į programos kūrėją.
 setup-main-exe-missing = Pakete nepavyko rasti pagrindinio vykdomojo failo. Kreipkitės į programos kūrėją.
 
@@ -127,7 +127,7 @@ msi-scope-per-machine-description = Reikalingos administratoriaus teisės
 msi-ready-install-title = Parengta diegti { $app_title }
 msi-ready-install-text = Norėdami pradėti diegti, spustelėkite mygtuką Diegti. Norėdami peržiūrėti ar pakeisti bet kurį diegimo parametrą, spustelėkite mygtuką Atgal.
 msi-ready-change-title = Parengta keisti { $app_title }
-msi-ready-change-text = Norėdami pradėti keisti diegimą, spustelėkite mygtuką Keisti. Norėdami peržiūrėti ar pakeisti bet kurį diegimo parametrą, spustelėkite mygtuką Atgal.
+msi-ready-change-text = Norėdami pradėti keisti įdiegtį, spustelėkite mygtuką Keisti. Norėdami peržiūrėti ar pakeisti bet kurį diegimo parametrą, spustelėkite mygtuką Atgal.
 msi-ready-repair-title = Parengta taisyti { $app_title }
 msi-ready-repair-text = Norėdami pradėti taisymą, spustelėkite mygtuką Taisyti. Norėdami peržiūrėti ar pakeisti bet kurį diegimo parametrą, spustelėkite mygtuką Atgal.
 msi-ready-remove-title = Parengta pašalinti { $app_title }
@@ -164,7 +164,7 @@ msi-maint-change-button = &Keisti
 msi-maint-change-text = Leidžia vartotojams keisti, kurios programos priemonės įdiegtos, ir keisti atskiras priemones.
 msi-maint-change-disabled = Šiuo metu keisti negalima.
 msi-maint-repair-button = Ta&isyti
-msi-maint-repair-text = Ištaiso naujausios įdiegties klaidas pataisydama trūkstamus ar sugadintus failus, sparčiąsias nuorodas ir registro įrašus.
+msi-maint-repair-text = Ištaiso naujausios įdiegties klaidas: sutvarko trūkstamus ar sugadintus failus, nuorodas ir registro įrašus.
 msi-maint-repair-disabled = Šiuo metu taisyti negalima.
 msi-maint-remove-button = &Šalinti
 msi-maint-remove-text = Pašalina { $app_title } iš kompiuterio.
@@ -180,7 +180,7 @@ msi-browse-combo-label = &Kur ieškoti:
 msi-browse-path-label = &Aplanko pavadinimas:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Nurodytas paskirties katalogas yra netinkamas arba diske, kuris nepalaikomas.
+msi-invalid-dir-text = Nurodytas paskirties aplankas yra netinkamas arba yra nepalaikomo tipo diske.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Diske reikalinga vieta
@@ -191,7 +191,7 @@ msi-disk-cost-text = Paryškintuose tomuose nepakanka vietos pasirinktoms priemo
 msi-error-dlg-title = { $app_title } diegimo programos informacija
 
 # MSI Installer UI - Fatal Error Dialog
-msi-fatal-title = { $app_title } sąrankos vedlys nutrūko per anksti
+msi-fatal-title = { $app_title } sąrankos vedlio darbas nutrūko per anksti
 msi-fatal-description1 = { $app_title } sąranka buvo nutraukta. Jūsų sistema nepakeista. Norėdami įdiegti šią programą vėliau, paleiskite sąranką dar kartą.
 msi-fatal-description2 = Norėdami uždaryti sąrankos vedlį, spustelėkite mygtuką Baigti.
 
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Norėdami uždaryti sąrankos vedlį, spustelėkite
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Naudojami failai
 msi-files-in-use-description = Kai kurie failai, kuriuos reikia atnaujinti, šiuo metu naudojami.
-msi-files-in-use-text = Šios programos naudoja sąrankos metu būtinus atnaujinti failus. Uždarykite šias programas, tada spustelėkite mygtuką Kartoti, norėdami tęsti diegimą, arba mygtuką Atšaukti, norėdami iš jo išeiti.
+msi-files-in-use-text = Šios programos naudoja sąrankos metu būtinus atnaujinti failus. Uždarykite šias programas, tada spustelėkite mygtuką Kartoti, norėdami tęsti diegimą, arba mygtuką Išeiti, norėdami jį atšaukti.
 msi-files-in-use-exit = I&šeiti
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = Naudojami failai
 msi-rm-files-in-use-description = Kai kurie failai, kuriuos reikia atnaujinti, šiuo metu naudojami.
 msi-rm-files-in-use-text = Šios programos naudoja sąrankos metu būtinus atnaujinti failus. Galite leisti sąrankos vedliui automatiškai uždaryti ir pabandyti iš naujo paleisti šias programas arba galite uždaryti jas rankiniu būdu ir spustelėti Gerai, norėdami tęsti diegimą.
 msi-rm-files-in-use-use-rm = &Automatiškai uždaryti programas ir pabandyti jas paleisti iš naujo baigus diegti.
-msi-rm-files-in-use-dont-use-rm = &Neuždarykite programų. (Reikės iš naujo paleisti kompiuterį.)
+msi-rm-files-in-use-dont-use-rm = &Neuždaryti programų. (Reikės iš naujo paleisti kompiuterį.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = { $app_title } sąrankos vedlys tęsia darbą

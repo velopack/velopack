@@ -16,7 +16,7 @@ btn-open-install-dir = Орнату қалтасын ашу
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Әкімші рұқсаты қажет
-elevate-body = { $app_title } { $app_version } нұсқасын орнату үшін әкімші рұқсатын қажет етеді. Бұл жаңартуды жалғастыруға рұқсат бере ме?
+elevate-body = { $app_title } { $app_version } нұсқасын орнату үшін әкімші рұқсатын қажет етеді. Бұл жаңартуды жалғастыруға рұқсат бересіз бе?
 
 # Restart required (prerequisite.rs)
 restart-header = Қайта қотару қажет
@@ -36,8 +36,8 @@ overwrite-already-installed = { $app_title } әлдеқашан орнатылғ
 overwrite-repair-body = Бұл қолданба компьютеріңізге әлдеқашан орнатылған. Егер ол дұрыс жұмыс істемесе, оны қайта орнату арқылы қалпына келтіріп көруге болады.
 overwrite-older-installed = { $app_title } әлдеқашан орнатылған
 overwrite-update-body = Қазіргі уақытта { $old_version } нұсқасы орнатылған. { $app_version } нұсқасына жаңартуды қалайсыз ба?
-overwrite-newer-installed = { $app_title } бағдарламасының жаңа нұсқасы әлдеқашан орнатылған
-overwrite-downgrade-body = Қазіргі уақытта осы орнатушыдан жаңарақ болатын { $old_version } нұсқасы орнатылған. Төмен нұсқаға өзгертуге ұсынылмайды және мәселелер тудыруы мүмкін. Бәрібір жалғастыру керек пе?
+overwrite-newer-installed = { $app_title } бағдарламасының жаңарақ нұсқасы әлдеқашан орнатылған
+overwrite-downgrade-body = Қазіргі уақытта осы орнатушыдан жаңарақ болатын { $old_version } нұсқасы орнатылған. Төмен нұсқаға өзгерту ұсынылмайды және мәселелер тудыруы мүмкін. Бәрібір жалғастыру керек пе?
 overwrite-footer = Мұнда орнатылған: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -54,15 +54,15 @@ install-hook-body = Орнату аяқталды, бірақ кейбір қа�
 
 # Splash fallback (splash.rs)
 splash-header = { $app_title } орнатылуда
-splash-body = { $app_title } { $app_version } реттелуде, күте тұрыңыз…
+splash-body = { $app_title } { $app_version } реттелуде, күте тұрыңыз...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Қажетті компонент жүктелуде
-deps-download-body = { $dep_name } жүктелуде, күте тұрыңыз…
+deps-download-body = { $dep_name } жүктелуде, күте тұрыңыз...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Жаңарту орнатылуда
-apply-body = { $app_version } нұсқасына жаңартылуда, күте тұрыңыз…
+apply-body = { $app_version } нұсқасына жаңартылуда, күте тұрыңыз...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Орнату бұзылған
@@ -73,7 +73,7 @@ error-header = Бірдеңе дұрыс болмады
 
 # Setup error (wix msi)
 setup-error-header = Орнату жалғастырыла алмады
-setup-disk-space-insufficient = { $app_title } орнату үшін дискіде кемінде { $required_space } бос орын қажет. Тек { $available_space } қолжетімді.
+setup-disk-space-insufficient = { $app_title } бағдарламасын орнату үшін дискіде кемінде { $required_space } бос орын қажет. Тек { $available_space } қолжетімді.
 setup-windows-version-unsupported = Бұл орнатушыға Windows 7 SP1 немесе одан жаңарақ нұсқасы қажет, сондықтан іске қосылмайды.
 setup-embedded-zip-missing = Ендірілген zip файлы табылмады. Қолданба авторына хабарласыңыз.
 setup-os-version-required = Бұл қолданбаға Windows { $os_version } немесе одан жаңарақ нұсқасы қажет.
@@ -103,14 +103,14 @@ msi-welcome-update-description = Орнату шебері компьютері�
 # MSI Installer UI - Exit Dialog
 msi-exit-title = { $app_title } бағдарламасының орнату шебері жұмысын аяқтады
 msi-exit-description = Орнату шеберінен шығу үшін «Аяқтау» түймешігін басыңыз.
-msi-exit-launch-checkbox = { $app_title } іске қосу
+msi-exit-launch-checkbox = { $app_title } бағдарламасын іске қосу
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = { $app_title } бағдарламасының орнату шеберіне қош келдіңіз
 msi-prepare-description = Орнату шебері орнату барысында бағыт беруге дайын болғанша күтіңіз.
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = Соңғы тұтынушысына арналған лицензиялық келісім
+msi-license-title = Лицензиялық келісім
 msi-license-description = Төмендегі лицензиялық келісімнің шарттарын мұқият оқып шығыңыз.
 msi-license-checkbox = Мен лицензиялық келісімнің шарттарын &қабылдаймын
 
@@ -125,15 +125,15 @@ msi-scope-per-machine-description = Әкімші құқықтары қажет
 
 # MSI Installer UI - Verify Ready Dialog
 msi-ready-install-title = { $app_title } бағдарламасын орнатуға дайын
-msi-ready-install-text = Орнатуды бастау үшін «Орнату» түймешігін басыңыз. Сараптау немесе кез келген орнату параметрлерін өзгерту үшін «Артқа» түймешігін басыңыз.
+msi-ready-install-text = Орнатуды бастау үшін «Орнату» түймешігін басыңыз. Орнату параметрлерін қарап шығу немесе өзгерту үшін «Артқа» түймешігін басыңыз.
 msi-ready-change-title = { $app_title } бағдарламасын өзгертуге дайын
-msi-ready-change-text = Орнатуды өзгертуді бастау үшін «Өзгерту» түймешігін басыңыз. Сараптау немесе кез келген орнату параметрлерін өзгерту үшін «Артқа» түймешігін басыңыз.
+msi-ready-change-text = Орнатуды өзгертуді бастау үшін «Өзгерту» түймешігін басыңыз. Орнату параметрлерін қарап шығу немесе өзгерту үшін «Артқа» түймешігін басыңыз.
 msi-ready-repair-title = { $app_title } бағдарламасын қалпына келтіруге дайын
-msi-ready-repair-text = Қалпына келтіруді бастау үшін «Қалпына келтіру» түймешігін басыңыз. Сараптау немесе кез келген орнату параметрлерін өзгерту үшін «Артқа» түймешігін басыңыз.
+msi-ready-repair-text = Қалпына келтіруді бастау үшін «Қалпына келтіру» түймешігін басыңыз. Орнату параметрлерін қарап шығу немесе өзгерту үшін «Артқа» түймешігін басыңыз.
 msi-ready-remove-title = { $app_title } бағдарламасын жоюға дайын
-msi-ready-remove-text = { $app_title } бағдарламасын компьютеріңізден жою үшін «Жою» түймешігін басыңыз. Сараптау немесе кез келген орнату параметрлерін өзгерту үшін «Артқа» түймешігін басыңыз.
+msi-ready-remove-text = { $app_title } бағдарламасын компьютеріңізден жою үшін «Жою» түймешігін басыңыз. Орнату параметрлерін қарап шығу немесе өзгерту үшін «Артқа» түймешігін басыңыз.
 msi-ready-update-title = { $app_title } бағдарламасын жаңартуға дайын
-msi-ready-update-text = Жаңартуды бастау үшін «Жаңарту» түймешігін басыңыз. Сараптау немесе кез келген орнату параметрлерін өзгерту үшін «Артқа» түймешігін басыңыз.
+msi-ready-update-text = Жаңартуды бастау үшін «Жаңарту» түймешігін басыңыз. Орнату параметрлерін қарап шығу немесе өзгерту үшін «Артқа» түймешігін басыңыз.
 msi-ready-btn-install = &Орнату
 msi-ready-btn-change = &Өзгерту
 msi-ready-btn-repair = Қа&лпына келтіру
@@ -164,7 +164,7 @@ msi-maint-change-button = &Өзгерту...
 msi-maint-change-text = Пайдаланушыларға қандай бағдарлама мүмкіндіктерінің орнатылғанын өзгертуге және жекелеген мүмкіндіктерді өзгертуге мүмкіндік береді.
 msi-maint-change-disabled = Өзгерту қазір өшірілген.
 msi-maint-repair-button = Қа&лпына келтіру
-msi-maint-repair-text = Ең соңғы орнатудағы қателерді қалпына келтіреді - жоқ немесе бұзылған файлдарды, ендер мен тізбе жазбаларын түзетеді.
+msi-maint-repair-text = Ең соңғы орнатудағы қателерді түзетеді - жоқ немесе бұзылған файлдарды, таңбашалар мен тізбе жазбаларын қалпына келтіреді.
 msi-maint-repair-disabled = Қалпына келтіру қазір өшірілген.
 msi-maint-remove-button = &Жою
 msi-maint-remove-text = { $app_title } бағдарламасын компьютеріңізден жояды.
@@ -175,17 +175,17 @@ msi-cancel-text = Шынымен { $app_title } бағдарламасын ор�
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Ағымдағы тағайындау қалтасын өзгерту
-msi-browse-description = Тағайындалған қалтаны шолу.
-msi-browse-combo-label = &Іздеу:
+msi-browse-description = Тағайындау қалтасын шолу.
+msi-browse-combo-label = &Іздеу орны:
 msi-browse-path-label = &Қалта атауы:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Көрсетілген тағайындау каталогы жарамсыз немесе қолдау көрсетілмейтін диск түрінде орналасқан.
+msi-invalid-dir-text = Көрсетілген тағайындау қалтасы жарамсыз немесе қолдау көрсетілмейтін диск түрінде орналасқан.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Дискіде қажет етілетін бос орын
 msi-disk-cost-description = Таңдалған мүмкіндіктерді орнату үшін дискіде қажет етілетін бос орын.
-msi-disk-cost-text = Бөлектелген мәндерде ағымдағы таңдалған мүмкіндіктер үшін дискіде жеткілікті бос орын жоқ. Бөлектелген мәндерден кейбір файлдарды жоюға, жергілікті дискілерге азырақ мүмкіндіктер орнатуға немесе басқа тағайындау дискілерін таңдауға болады.
+msi-disk-cost-text = Бөлектелген томдарда ағымдағы таңдалған мүмкіндіктер үшін дискіде жеткілікті бос орын жоқ. Бөлектелген томдардан кейбір файлдарды жоюға, жергілікті дискілерге азырақ мүмкіндіктер орнатуға немесе басқа тағайындау дискілерін таңдауға болады.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = { $app_title } орнатушысы туралы ақпарат
@@ -203,15 +203,15 @@ msi-user-exit-description2 = Орнату шеберінен шығу үшін �
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Қолданыстағы файлдар
 msi-files-in-use-description = Жаңартылуы қажет кейбір файлдар қазір қолданыста.
-msi-files-in-use-text = Бұл орнату жаңартуы керек файлдарды келесі бағдарламалар пайдалануда. Бұл бағдарламаларды жабыңыз да, орнатуды жалғастыру үшін «Қайталау» түймешігін немесе одан шығу үшін «Болдырмау» түймешігін басыңыз.
+msi-files-in-use-text = Бұл орнату жаңартуы керек файлдарды келесі бағдарламалар пайдалануда. Бұл бағдарламаларды жабыңыз да, орнатуды жалғастыру үшін «Қайталау» түймешігін немесе одан бас тарту үшін «Шығу» түймешігін басыңыз.
 msi-files-in-use-exit = Ш&ығу
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Қолданыстағы файлдар
 msi-rm-files-in-use-description = Жаңартылуы қажет кейбір файлдар қазір қолданыста.
 msi-rm-files-in-use-text = Бұл орнату жаңартуы керек файлдарды келесі бағдарламалар пайдалануда. Орнату шеберіне оларды автоматты түрде жауып, қайта қотаруға мүмкіндік бере аласыз немесе оларды қолмен жауып, орнатуды жалғастыру үшін «OK» түймешігін баса аласыз.
-msi-rm-files-in-use-use-rm = Бағдарламаларды автоматты түрде &жап және орнату аяқталғаннан кейін оларды қайта қотарып көру.
-msi-rm-files-in-use-dont-use-rm = &Бағдарламаларды жаппаңыз. (Компьютерді қайта қотару қажет болады.)
+msi-rm-files-in-use-use-rm = Бағдарламаларды автоматты түрде &жауып, орнату аяқталғаннан кейін оларды қайта қотарып көру.
+msi-rm-files-in-use-dont-use-rm = &Бағдарламаларды жаппау. (Компьютерді қайта қотару қажет болады.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = { $app_title } бағдарламасының орнату шебері жалғастырылуда

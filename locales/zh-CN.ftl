@@ -36,7 +36,7 @@ overwrite-already-installed = { $app_title } 已安装
 overwrite-repair-body = 此应用程序已安装在您的计算机上。如果它无法正常工作，您可以尝试通过重新安装来修复它。
 overwrite-older-installed = { $app_title } 已安装
 overwrite-update-body = 当前已安装版本 { $old_version }。是否要更新到版本 { $app_version }?
-overwrite-newer-installed = 已安装更新版本的 { $app_title }
+overwrite-newer-installed = 已安装较新版本的 { $app_title }
 overwrite-downgrade-body = 当前已安装版本 { $old_version }，它比此安装程序更新。不建议降级，可能会导致问题。是否仍要继续?
 overwrite-footer = 安装位置: { $path }
 
@@ -54,7 +54,7 @@ install-hook-body = 安装已完成，但某些步骤可能已失败。如果应
 
 # Splash fallback (splash.rs)
 splash-header = 正在安装 { $app_title }
-splash-body = 正在设置 { $app_title } { $app_version }，请稍候...
+splash-body = 正在安装 { $app_title } { $app_version }，请稍候...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = 正在下载所需组件
@@ -176,7 +176,7 @@ msi-cancel-text = 是否确实要取消安装 { $app_title }?
 # MSI Installer UI - Browse Dialog
 msi-browse-title = 更改当前目标文件夹
 msi-browse-description = 浏览到目标文件夹。
-msi-browse-combo-label = 查找范围(&L):
+msi-browse-combo-label = 位置(&L):
 msi-browse-path-label = 文件夹名称(&D):
 
 # MSI Installer UI - Invalid Directory Dialog
@@ -203,7 +203,7 @@ msi-user-exit-description2 = 单击“完成”按钮退出安装向导。
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = 使用中的文件
 msi-files-in-use-description = 一些需要更新的文件当前正在使用中。
-msi-files-in-use-text = 以下应用程序正在使用需要通过此安装程序更新的文件。请关闭这些应用程序，然后单击“重试”继续安装，或单击“取消”退出安装。
+msi-files-in-use-text = 以下应用程序正在使用需要通过此安装程序更新的文件。请关闭这些应用程序，然后单击“重试”继续安装，或单击“退出”取消安装。
 msi-files-in-use-exit = 退出(&X)
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = 使用中的文件
 msi-rm-files-in-use-description = 一些需要更新的文件当前正在使用中。
 msi-rm-files-in-use-text = 以下应用程序正在使用此安装程序需要更新的文件。可以让安装向导自动关闭并尝试重新启动这些应用程序，也可以手动关闭它们后单击“确定”继续安装。
 msi-rm-files-in-use-use-rm = 自动关闭应用程序(&C)，并在安装完成后尝试重新启动它们。
-msi-rm-files-in-use-dont-use-rm = 不关闭应用程序(&D)。(需要重新启动。)
+msi-rm-files-in-use-dont-use-rm = 不关闭应用程序(&D)。(需要重新启动计算机。)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = 正在继续 { $app_title } 安装向导

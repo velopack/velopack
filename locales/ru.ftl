@@ -32,12 +32,12 @@ uninstall-errors-body = Приложение { $app_title } удалено, но
 uninstall-errors-log = Подробности сохранены в: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } уже установлено
+overwrite-already-installed = Приложение { $app_title } уже установлено
 overwrite-repair-body = Это приложение уже установлено на вашем компьютере. Если оно работает неправильно, его можно попробовать восстановить, выполнив переустановку.
-overwrite-older-installed = { $app_title } уже установлено
+overwrite-older-installed = Приложение { $app_title } уже установлено
 overwrite-update-body = Сейчас установлена версия { $old_version }. Обновить до версии { $app_version }?
 overwrite-newer-installed = Установлена более новая версия { $app_title }
-overwrite-downgrade-body = Сейчас установлена версия { $old_version }, которая новее, чем эта. Понижать версию не рекомендуется, это может вызвать проблемы. Всё равно продолжить?
+overwrite-downgrade-body = Сейчас установлена версия { $old_version }, которая новее, чем в этом установщике. Понижать версию не рекомендуется, это может вызвать проблемы. Всё равно продолжить?
 overwrite-footer = Папка установки: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -46,7 +46,7 @@ uninstall-body = Приложение успешно удалено с ваше�
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = Удаление { $app_title }
-uninstall-progress-body = Удаление файлов и ярлыков, пожалуйста, подождите...
+uninstall-progress-body = Удаление файлов и ярлыков, пожалуйста, подождите…
 
 # Install hook failed (install.rs)
 install-hook-header = Установка завершена частично
@@ -93,7 +93,7 @@ msi-btn-ok = ОК
 msi-btn-yes = &Да
 msi-btn-no = &Нет
 msi-btn-retry = &Повторить
-msi-btn-ignore = &Пропустить
+msi-btn-ignore = П&ропустить
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Добро пожаловать в мастер установки { $app_title }
@@ -166,7 +166,7 @@ msi-maint-change-disabled = Изменение в настоящее время 
 msi-maint-repair-button = &Восстановить
 msi-maint-repair-text = Исправляет ошибки установки — восстанавливает отсутствующие или повреждённые файлы, ярлыки и записи реестра.
 msi-maint-repair-disabled = Восстановление в настоящее время недоступно.
-msi-maint-remove-button = У&далить
+msi-maint-remove-button = &Удалить
 msi-maint-remove-text = Удаляет { $app_title } с вашего компьютера.
 msi-maint-remove-disabled = Удаление в настоящее время недоступно.
 
@@ -177,7 +177,7 @@ msi-cancel-text = Вы уверены, что хотите отменить ус
 msi-browse-title = Изменение папки назначения
 msi-browse-description = Выберите папку назначения.
 msi-browse-combo-label = &Искать в:
-msi-browse-path-label = &Имя папки:
+msi-browse-path-label = Имя &папки:
 
 # MSI Installer UI - Invalid Directory Dialog
 msi-invalid-dir-text = Указанная папка назначения недействительна или находится на неподдерживаемом типе диска.
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Нажмите кнопку «Готово» для
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Файлы используются
 msi-files-in-use-description = Некоторые файлы, которые необходимо обновить, в настоящее время используются.
-msi-files-in-use-text = Следующие приложения используют файлы, которые необходимо обновить. Закройте эти приложения и нажмите «Повторить» для продолжения установки или «Отмена» для выхода.
+msi-files-in-use-text = Следующие приложения используют файлы, которые необходимо обновить. Закройте эти приложения и нажмите «Повторить» для продолжения установки или «Выход» для отмены установки.
 msi-files-in-use-exit = &Выход
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

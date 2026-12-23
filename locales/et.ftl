@@ -9,7 +9,7 @@ btn-cancel = Loobu
 btn-install-update = Installi värskendus
 btn-install = Installi
 btn-update = Värskenda
-btn-downgrade = Versiooni alandamine
+btn-downgrade = Alanda versiooni
 btn-repair = Paranda
 btn-open-log = Ava logi
 btn-open-install-dir = Ava installikaust
@@ -36,7 +36,7 @@ overwrite-already-installed = { $app_title } on juba installitud
 overwrite-repair-body = See rakendus on juba teie arvutisse installitud. Kui see ei tööta õigesti, võite proovida seda uuesti installides parandada.
 overwrite-older-installed = { $app_title } on juba installitud
 overwrite-update-body = Praegu on installitud versioon { $old_version }. Kas soovite värskendada versioonile { $app_version }?
-overwrite-newer-installed = Uuem versioon { $app_title } on juba installitud
+overwrite-newer-installed = Toote { $app_title } uuem versioon on juba installitud
 overwrite-downgrade-body = Praegu on installitud versioon { $old_version }, mis on uuem kui see installer. Versiooni alandamine pole soovitatav ja võib põhjustada probleeme. Kas jätkata sellegipoolest?
 overwrite-footer = Installitud asukohas: { $path }
 
@@ -117,7 +117,7 @@ msi-license-checkbox = &Nõustun litsentsilepingu tingimustega
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Installimise ulatus
 msi-scope-description = Valige installimise ulatus.
-msi-scope-per-user = Installi ainult &teie jaoks
+msi-scope-per-user = Installi &ainult teie jaoks
 msi-scope-per-machine = Installi kõigile &kasutajatele
 msi-scope-per-user-description = Installib ainult praegusele kasutajale
 msi-scope-no-per-user-description = Nõuab administraatori õigusi
@@ -164,9 +164,9 @@ msi-maint-change-button = &Muuda
 msi-maint-change-text = Võimaldab kasutajatel muuta, millised programmifunktsioonid on installitud, ja muuta üksikuid funktsioone.
 msi-maint-change-disabled = Muutmine on hetkel keelatud.
 msi-maint-repair-button = &Paranda
-msi-maint-repair-text = Parandab viimase installimise tõrked, lahendades probleemid puuduvate või rikutud failide ja andmete, otseteede ja registrikirjete osas.
+msi-maint-repair-text = Parandab viimase installimise tõrked, lahendades probleemid puuduvate või rikutud failide, otseteede ja registrikirjete osas.
 msi-maint-repair-disabled = Parandamine on hetkel keelatud.
-msi-maint-remove-button = &Eemalda
+msi-maint-remove-button = Eemal&da
 msi-maint-remove-text = Eemaldab toote { $app_title } teie arvutist.
 msi-maint-remove-disabled = Eemaldamine on hetkel keelatud.
 
@@ -180,7 +180,7 @@ msi-browse-combo-label = &Vaata:
 msi-browse-path-label = &Kausta nimi:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Määratud sihtkataloog on kas vigane või asub draivitüübil, mida ei toetata.
+msi-invalid-dir-text = Määratud sihtkaust on kas vigane või asub draivitüübil, mida ei toetata.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Kettaruumi nõuded
@@ -203,15 +203,15 @@ msi-user-exit-description2 = Klõpsake installiviisardist väljumiseks nupul Lõ
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Kasutuses olevad failid
 msi-files-in-use-description = Mõni värskendamist vajav fail on praegu kasutusel.
-msi-files-in-use-text = Järgmised rakendused kasutavad faile, mida see install peab värskendama. Sulgege need rakendused ja klõpsake siis installimise jätkamiseks käsul Proovi uuesti või väljumiseks käsul Loobu.
+msi-files-in-use-text = Järgmised rakendused kasutavad faile, mida see install peab värskendama. Sulgege need rakendused ja klõpsake siis installimise jätkamiseks käsul Proovi uuesti või installimisest loobumiseks käsul Välju.
 msi-files-in-use-exit = V&älju
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Kasutuses olevad failid
 msi-rm-files-in-use-description = Mõni värskendamist vajav fail on praegu kasutusel.
 msi-rm-files-in-use-text = Järgmised rakendused kasutavad faile, mida see install peab värskendama. Võite lasta installiviisardil need rakendused automaatselt sulgeda ja proovida need uuesti käivitada või sulgeda need ise ja klõpsata installimise jätkamiseks nupul OK.
-msi-rm-files-in-use-use-rm = &Sulgege rakendused automaatselt ja proovige need pärast installi lõpetamist uuesti käivitada.
-msi-rm-files-in-use-dont-use-rm = &Ärge sulgege rakendusi. (Arvuti tuleb taaskäivitada.)
+msi-rm-files-in-use-use-rm = &Sule rakendused automaatselt ja proovi need pärast installi lõpetamist uuesti käivitada.
+msi-rm-files-in-use-dont-use-rm = &Ära sule rakendusi. (Arvuti tuleb taaskäivitada.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Toote { $app_title } installiviisardi jätkamine

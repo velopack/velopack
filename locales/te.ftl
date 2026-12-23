@@ -12,7 +12,7 @@ btn-update = అప్‌డేట్ చేయండి
 btn-downgrade = డౌన్‌గ్రేడ్ చేయండి
 btn-repair = బాగుచేయండి
 btn-open-log = లాగ్ తెరవండి
-btn-open-install-dir = ఫోల్డర్ తెరవండి
+btn-open-install-dir = ఇన్‌స్టాల్ ఫోల్డర్ తెరవండి
 btn-ok = సరే
 # Elevation (dialogs_common.rs)
 elevate-header = నిర్వాహక అనుమతి కావాలి
@@ -165,7 +165,7 @@ msi-maint-welcome-description = సెటప్ విజార్డ్‌త�
 msi-maint-type-title = ఇన్‌స్టాల్ మార్చండి, బాగుచేయండి లేదా తీసివేయండి
 msi-maint-type-description = చేయాల్సిన పని ఎంచుకోండి.
 msi-maint-change-button = &మార్చండి...
-msi-maint-change-text = ఏ ఫీచర్లు ఇన్‌స్టాల్ అవుతాయో, ఒక్కో ఫీచర్‌ను ఎలా మార్చాలో ఎంచుకోవచ్చు.
+msi-maint-change-text = ఏ ఫీచర్లు ఇన్‌స్టాల్ కావాలో మార్చవచ్చు, ఒక్కో ఫీచర్‌ను విడిగా కూడా మార్చవచ్చు.
 msi-maint-change-disabled = మార్చడం ఇప్పుడు అందుబాటులో లేదు.
 msi-maint-repair-button = &బాగుచేయండి
 msi-maint-repair-text = ఇటీవలి ఇన్‌స్టాల్‌లోని లోపాలు సరిచేస్తుంది. లేని లేదా పాడైన ఫైళ్ళు, షార్ట్‌కట్‌లు, రిజిస్ట్రీ ఎంట్రీలు సరిచేస్తుంది.
@@ -180,7 +180,7 @@ msi-cancel-text = { $app_title } ఇన్‌స్టాల్ రద్దు 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = గమ్యస్థాన ఫోల్డర్ మార్చండి
 msi-browse-description = గమ్యస్థాన ఫోల్డర్‌కు వెళ్ళండి.
-msi-browse-combo-label = &చూస్తున్న చోటు:
+msi-browse-combo-label = &స్థానం:
 msi-browse-path-label = &ఫోల్డర్ పేరు:
 
 # MSI Installer UI - Invalid Directory Dialog
@@ -207,8 +207,8 @@ msi-user-exit-description2 = సెటప్ విజార్డ్ నుం�
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = ఫైళ్ళు వాడుకలో ఉన్నాయి
 msi-files-in-use-description = అప్‌డేట్ కావాల్సిన కొన్ని ఫైళ్ళు ఇప్పుడు వాడుకలో ఉన్నాయి.
-msi-files-in-use-text = ఈ సెటప్ అప్‌డేట్ చేయాల్సిన ఫైళ్ళను ఈ యాప్‌లు వాడుతున్నాయి. వాటిని మూసివేసి, ఇన్‌స్టాల్ కొనసాగడానికి "మళ్ళీ ప్రయత్నించండి" నొక్కండి, లేదా ఇన్‌స్టాల్ ఆపడానికి "బయటకు వెళ్ళండి" నొక్కండి.
-msi-files-in-use-exit = &బయటకు వెళ్ళండి
+msi-files-in-use-text = ఈ సెటప్ అప్‌డేట్ చేయాల్సిన ఫైళ్ళను ఈ యాప్‌లు వాడుతున్నాయి. వాటిని మూసివేసి, ఇన్‌స్టాల్ కొనసాగడానికి "మళ్ళీ ప్రయత్నించండి" నొక్కండి, లేదా ఇన్‌స్టాల్ ఆపడానికి "నిష్క్రమించండి" నొక్కండి.
+msi-files-in-use-exit = &నిష్క్రమించండి
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = ఫైళ్ళు వాడుకలో ఉన్నాయి

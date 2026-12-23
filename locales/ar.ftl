@@ -53,16 +53,16 @@ install-hook-header = نجح التثبيت جزئيًا
 install-hook-body = اكتمل التثبيت، ولكن قد تكون بعض الخطوات قد فشلت. إذا لم يعمل التطبيق بشكل صحيح، يمكنك محاولة إعادة التثبيت أو الاتصال بمؤلف التطبيق.
 
 # Splash fallback (splash.rs)
-splash-header = جاري تثبيت { $app_title }
-splash-body = جاري إعداد { $app_title } { $app_version }، الرجاء الانتظار...
+splash-header = جارٍ تثبيت { $app_title }
+splash-body = جارٍ إعداد { $app_title } { $app_version }، الرجاء الانتظار...
 
 # Dependency download (prerequisite.rs)
-deps-download-header = جاري تنزيل المكون المطلوب
-deps-download-body = جاري تنزيل { $dep_name }، الرجاء الانتظار...
+deps-download-header = جارٍ تنزيل المكون المطلوب
+deps-download-body = جارٍ تنزيل { $dep_name }، الرجاء الانتظار...
 
 # Apply progress (apply_*_impl.rs)
-apply-header = جاري تثبيت التحديث
-apply-body = جاري التحديث إلى الإصدار { $app_version }، الرجاء الانتظار...
+apply-header = جارٍ تثبيت التحديث
+apply-body = جارٍ التحديث إلى الإصدار { $app_version }، الرجاء الانتظار...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = التثبيت تالف
@@ -110,7 +110,7 @@ msi-prepare-title = مرحبًا بك في معالج إعداد { $app_title }
 msi-prepare-description = الرجاء الانتظار أثناء قيام معالج الإعداد بالتمهيد لإرشادك خلال عملية التثبيت.
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = اتفاقية ترخيص المستخدم
+msi-license-title = اتفاقية ترخيص المستخدم النهائي
 msi-license-description = الرجاء قراءة اتفاقية الترخيص التالية بعناية.
 msi-license-checkbox = أوافق &على الشروط الواردة في اتفاقية الترخيص
 
@@ -120,8 +120,8 @@ msi-scope-description = اختر نطاق التثبيت.
 msi-scope-per-user = التثبيت لك &فقط
 msi-scope-per-machine = التثبيت لجميع &المستخدمين
 msi-scope-per-user-description = يتم التثبيت للمستخدم الحالي فقط
-msi-scope-no-per-user-description = تتطلب امتيازات المسؤول
-msi-scope-per-machine-description = تتطلب امتيازات المسؤول
+msi-scope-no-per-user-description = يتطلب امتيازات المسؤول
+msi-scope-per-machine-description = يتطلب امتيازات المسؤول
 
 # MSI Installer UI - Verify Ready Dialog
 msi-ready-install-title = جاهز لتثبيت { $app_title }
@@ -166,17 +166,17 @@ msi-maint-change-disabled = التغيير معطل حاليًا.
 msi-maint-repair-button = إ&صلاح
 msi-maint-repair-text = إصلاح الأخطاء في آخر تثبيت - إصلاح الملفات والاختصارات وإدخالات السجل المفقودة أو التالفة.
 msi-maint-repair-disabled = الإصلاح معطل حاليًا.
-msi-maint-remove-button = إزا&لة
+msi-maint-remove-button = إ&زالة
 msi-maint-remove-text = إزالة { $app_title } من الكمبيوتر.
 msi-maint-remove-disabled = الإزالة معطلة حاليًا.
 
 # MSI Installer UI - Cancel Dialog
-msi-cancel-text = هل تريد بالتأكيد إلغاء تثبيت { $app_title }؟
+msi-cancel-text = هل تريد بالتأكيد إلغاء عملية تثبيت { $app_title }؟
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = تغيير المجلد الوجهة الحالي
 msi-browse-description = استعراض للوصول إلى المجلد الوجهة.
-msi-browse-combo-label = &البحث في:
+msi-browse-combo-label = ال&بحث في:
 msi-browse-path-label = &اسم المجلد:
 
 # MSI Installer UI - Invalid Directory Dialog
@@ -185,7 +185,7 @@ msi-invalid-dir-text = دليل الوجهة المحدد إما غير صالح
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = متطلبات مساحة القرص
 msi-disk-cost-description = مساحة القرص المطلوبة لتثبيت الميزات المحددة.
-msi-disk-cost-text = لا يتوفر في وحدات التخزين المميزة مساحة قرص كافية للميزات المحددة حاليًا. يمكنك إما إزالة بعض الملفات من وحدات التخزين المميزة، أو تثبيت ميزات أقل، أو تحديد محركات أقراص وجهة مختلفة.
+msi-disk-cost-text = لا يتوفر في وحدات التخزين المميزة مساحة قرص كافية للميزات المحددة حاليًا. يمكنك إما إزالة بعض الملفات من وحدات التخزين المميزة، أو تثبيت ميزات أقل على محركات الأقراص المحلية، أو تحديد محركات أقراص وجهة مختلفة.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = معلومات مثبت { $app_title }
@@ -203,7 +203,7 @@ msi-user-exit-description2 = انقر فوق الزر إنهاء لإنهاء م
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = الملفات قيد الاستخدام
 msi-files-in-use-description = بعض الملفات التي يلزم تحديثها قيد الاستخدام حاليًا.
-msi-files-in-use-text = تستخدم التطبيقات التالية ملفات يلزم تحديثها من خلال هذا الإعداد. أغلق هذه التطبيقات، ثم انقر فوق إعادة المحاولة لمتابعة التثبيت، أو انقر فوق إلغاء الأمر لإنهائه.
+msi-files-in-use-text = تستخدم التطبيقات التالية ملفات يلزم تحديثها من خلال هذا الإعداد. أغلق هذه التطبيقات، ثم انقر فوق إعادة المحاولة لمتابعة التثبيت، أو انقر فوق إنهاء لإلغاء عملية التثبيت.
 msi-files-in-use-exit = إ&نهاء
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

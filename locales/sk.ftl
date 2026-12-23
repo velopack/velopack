@@ -1,7 +1,7 @@
 # Shared titles
-title-update = Aktualizácia { $app_title }
-title-setup = Inštalácia { $app_title }
-title-uninstall = Odinštalovanie { $app_title }
+title-update = Aktualizácia aplikácie { $app_title }
+title-setup = Inštalácia aplikácie { $app_title }
+title-uninstall = Odinštalovanie aplikácie { $app_title }
 error-title = Chyba { $program_name }
 
 # Shared buttons
@@ -12,7 +12,7 @@ btn-update = Aktualizovať
 btn-downgrade = Znížiť verziu
 btn-repair = Opraviť
 btn-open-log = Otvoriť denník
-btn-open-install-dir = Otvoriť inštalačný adresár
+btn-open-install-dir = Otvoriť inštalačný priečinok
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Vyžadované oprávnenia správcu
@@ -24,28 +24,28 @@ restart-body = Pred pokračovaním inštalácie je potrebné reštartovať poč�
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Vyžadované ďalšie súčasti
-missing-deps-body = Pre { $app_title } je najprv potrebné nainštalovať tieto súčasti: { $deps }. Chcete ich teraz prevziať a nainštalovať?
+missing-deps-body = Pre aplikáciu { $app_title } je najprv potrebné nainštalovať tieto súčasti: { $deps }. Chcete ich teraz prevziať a nainštalovať?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = Odinštalácia dokončená s problémami
+uninstall-errors-header = Odinštalovanie dokončené s problémami
 uninstall-errors-body = Aplikácia { $app_title } bola odinštalovaná, ale niektoré súbory alebo priečinky nebolo možné odstrániť. Môžete ich odstrániť ručne alebo aplikáciu opätovne nainštalovať a skúsiť odinštalovať znova.
 uninstall-errors-log = Podrobnosti boli uložené do: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } je už nainštalovaný
+overwrite-already-installed = Aplikácia { $app_title } je už nainštalovaná
 overwrite-repair-body = Táto aplikácia je už v počítači nainštalovaná. Ak nepracuje správne, môžete ju skúsiť opraviť opätovnou inštaláciou.
-overwrite-older-installed = { $app_title } je už nainštalovaný
+overwrite-older-installed = Aplikácia { $app_title } je už nainštalovaná
 overwrite-update-body = Aktuálne je nainštalovaná verzia { $old_version }. Chcete aktualizovať na verziu { $app_version }?
-overwrite-newer-installed = Novšia verzia produktu { $app_title } je už nainštalovaná
+overwrite-newer-installed = Novšia verzia aplikácie { $app_title } je už nainštalovaná
 overwrite-downgrade-body = Aktuálne je nainštalovaná verzia { $old_version }, ktorá je novšia ako tento inštalátor. Zníženie verzie sa neodporúča a môže spôsobiť problémy. Napriek tomu pokračovať?
 overwrite-footer = Nainštalované v: { $path }
 
 # Uninstall complete (uninstall.rs)
-uninstall-header = Odinštalácia dokončená
+uninstall-header = Odinštalovanie dokončené
 uninstall-body = Aplikácia bola úspešne odstránená z počítača.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = Odinštalovanie { $app_title }
+uninstall-progress-header = Odinštalovanie aplikácie { $app_title }
 uninstall-progress-body = Odstraňujú sa súbory a odkazy, čakajte prosím...
 
 # Install hook failed (install.rs)
@@ -54,11 +54,11 @@ install-hook-body = Inštalácia bola dokončená, ale niektoré kroky sa nemuse
 
 # Splash fallback (splash.rs)
 splash-header = Inštaluje sa { $app_title }
-splash-body = Prebieha nastavovanie { $app_title } { $app_version }, počkajte prosím...
+splash-body = Prebieha nastavovanie aplikácie { $app_title } { $app_version }, počkajte prosím...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Preberá sa požadovaná súčasť
-deps-download-body = Prebieha preberanie { $dep_name }, počkajte prosím...
+deps-download-body = Prebieha preberanie súčasti { $dep_name }, počkajte prosím...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Inštalácia aktualizácie
@@ -66,13 +66,13 @@ apply-body = Prebieha aktualizácia na verziu { $app_version }, počkajte prosí
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Inštalácia je poškodená
-start-corrupt-body = Túto aplikáciu nie je možné spustiť, pretože niektoré jej súbory chýbajú alebo sú poškodené. Pre vyriešenie tohto problému aplikáciu znova nainštalujte.
+start-corrupt-body = Túto aplikáciu nie je možné spustiť, pretože niektoré jej súbory chýbajú alebo sú poškodené. Ak chcete tento problém vyriešiť, aplikáciu znova nainštalujte.
 
 # Generic error
 error-header = Niečo sa pokazilo
 
 # Setup error (wix msi)
-setup-error-header = Inštaláciu nie je možné dokončiť
+setup-error-header = V inštalácii nie je možné pokračovať
 setup-disk-space-insufficient = Aplikácia { $app_title } vyžaduje na inštaláciu aspoň { $required_space } miesta na disku. K dispozícii je iba { $available_space }.
 setup-windows-version-unsupported = Tento inštalátor vyžaduje Windows 7 SP1 alebo novší a nie je možné ho spustiť.
 setup-embedded-zip-missing = Vložený súbor zip sa nepodarilo nájsť. Kontaktujte prosím autora aplikácie.
@@ -107,17 +107,17 @@ msi-exit-launch-checkbox = Spustiť { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Víta vás Sprievodca inštaláciou programu { $app_title }
-msi-prepare-description = Počkajte, kým sa Sprievodca inštaláciou pripraví na prevádzanie inštaláciou.
+msi-prepare-description = Počkajte, kým sa Sprievodca inštaláciou pripraví na sprevádzanie inštaláciou.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Licenčná zmluva koncového používateľa
 msi-license-description = Pozorne si prečítajte nasledujúcu licenčnú zmluvu.
-msi-license-checkbox = &Súhlasím s podmienkami licenčnej zmluvy
+msi-license-checkbox = Súhlasím s &podmienkami licenčnej zmluvy
 
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Rozsah inštalácie
 msi-scope-description = Vyberte rozsah inštalácie.
-msi-scope-per-user = Inštalovať len pre &seba
+msi-scope-per-user = Inštalovať &len pre seba
 msi-scope-per-machine = Inštalovať pre &všetkých používateľov
 msi-scope-per-user-description = Inštaluje iba pre aktuálneho používateľa
 msi-scope-no-per-user-description = Vyžaduje oprávnenia správcu
@@ -163,7 +163,7 @@ msi-maint-type-description = Vyberte operáciu, ktorú chcete vykonať.
 msi-maint-change-button = Z&meniť...
 msi-maint-change-text = Umožňuje používateľom zmeniť, ktoré súčasti programu sú nainštalované, a zmeniť jednotlivé súčasti.
 msi-maint-change-disabled = Zmena je momentálne zakázaná.
-msi-maint-repair-button = Opr&aviť
+msi-maint-repair-button = O&praviť
 msi-maint-repair-text = Slúži na opravu chýb poslednej inštalácie prostredníctvom opravy chýbajúcich a poškodených súborov, odkazov a položiek databázy Registry.
 msi-maint-repair-disabled = Oprava je momentálne zakázaná.
 msi-maint-remove-button = &Odstrániť
@@ -175,17 +175,17 @@ msi-cancel-text = Naozaj chcete zrušiť inštaláciu programu { $app_title }?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Zmena aktuálneho cieľového priečinka
-msi-browse-description = Vyhľadať cieľový priečinok.
+msi-browse-description = Vyhľadajte cieľový priečinok.
 msi-browse-combo-label = &Kde hľadať:
 msi-browse-path-label = &Názov priečinka:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Zadaný cieľový adresár je neplatný alebo sa nachádza na nepodporovanom type jednotky.
+msi-invalid-dir-text = Zadaný cieľový priečinok je neplatný alebo sa nachádza na nepodporovanom type jednotky.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Požiadavky na miesto na disku
 msi-disk-cost-description = Požadované miesto na disku na inštaláciu vybratých súčastí.
-msi-disk-cost-text = Označené zväzky nemajú dostatok miesta na disku na aktuálne vybraté súčasti. Môžete odstrániť niektoré súbory z vyznačených zväzkov, nainštalovať menej súčastí na lokálnu jednotku alebo vybrať iné cieľové jednotky.
+msi-disk-cost-text = Označené zväzky nemajú dostatok miesta na disku na aktuálne vybraté súčasti. Môžete odstrániť niektoré súbory z označených zväzkov, nainštalovať menej súčastí na lokálnu jednotku alebo vybrať iné cieľové jednotky.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = { $app_title } – informácie inštalátora
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Kliknutím na tlačidlo Dokončiť ukončíte Sprie
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Používané súbory
 msi-files-in-use-description = Niektoré súbory určené na aktualizáciu sa momentálne používajú.
-msi-files-in-use-text = Nasledujúce aplikácie používajú súbory, ktoré musí táto inštalácia aktualizovať. Zavrite tieto aplikácie, kliknite na tlačidlo Znova a pokračujte v inštalácii. Ak chcete skončiť, kliknite na tlačidlo Zrušiť.
+msi-files-in-use-text = Nasledujúce aplikácie používajú súbory, ktoré musí táto inštalácia aktualizovať. Zavrite tieto aplikácie a potom kliknutím na tlačidlo Znova pokračujte v inštalácii alebo ju kliknutím na tlačidlo Skončiť zrušte.
 msi-files-in-use-exit = Sk&ončiť
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

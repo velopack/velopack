@@ -32,11 +32,11 @@ uninstall-errors-body = Aplikacja { $app_title } została odinstalowana, ale nie
 uninstall-errors-log = Szczegóły zapisano w: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } jest już zainstalowane
+overwrite-already-installed = Aplikacja { $app_title } jest już zainstalowana
 overwrite-repair-body = Ta aplikacja jest już zainstalowana na komputerze. Jeśli nie działa poprawnie, możesz spróbować ją naprawić przez ponowną instalację.
-overwrite-older-installed = { $app_title } jest już zainstalowane
+overwrite-older-installed = Aplikacja { $app_title } jest już zainstalowana
 overwrite-update-body = Obecnie zainstalowana jest wersja { $old_version }. Czy chcesz zaktualizować do wersji { $app_version }?
-overwrite-newer-installed = Nowsza wersja { $app_title } jest już zainstalowana
+overwrite-newer-installed = Nowsza wersja aplikacji { $app_title } jest już zainstalowana
 overwrite-downgrade-body = Obecnie zainstalowana jest wersja { $old_version }, która jest nowsza niż ten instalator. Obniżanie wersji nie jest zalecane i może powodować problemy. Kontynuować mimo to?
 overwrite-footer = Zainstalowano w: { $path }
 
@@ -49,7 +49,7 @@ uninstall-progress-header = Odinstalowywanie { $app_title }
 uninstall-progress-body = Usuwanie plików i skrótów, proszę czekać...
 
 # Install hook failed (install.rs)
-install-hook-header = Instalacja zakończona częściowo
+install-hook-header = Instalacja zakończona częściowym powodzeniem
 install-hook-body = Instalacja została zakończona, ale niektóre kroki mogły się nie powieść. Jeśli aplikacja nie działa poprawnie, możesz spróbować ponownie ją zainstalować lub skontaktować się z autorem aplikacji.
 
 # Splash fallback (splash.rs)
@@ -66,7 +66,7 @@ apply-body = Aktualizowanie do wersji { $app_version }, proszę czekać...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Instalacja uszkodzona
-start-corrupt-body = Tej aplikacji nie można uruchomić, ponieważ niektóre z jej plików są brakujące lub uszkodzone. Zainstaluj aplikację ponownie, aby to naprawić.
+start-corrupt-body = Tej aplikacji nie można uruchomić, ponieważ brakuje niektórych jej plików lub są one uszkodzone. Zainstaluj aplikację ponownie, aby to naprawić.
 
 # Generic error
 error-header = Coś poszło nie tak
@@ -110,7 +110,7 @@ msi-prepare-title = Kreator instalacji produktu { $app_title } — Zapraszamy!
 msi-prepare-description = Zaczekaj, aż Kreator instalacji zakończy przygotowania do przeprowadzenia instalacji.
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = Umowa licencyjna użytkownika oprogramowania
+msi-license-title = Umowa licencyjna
 msi-license-description = Przeczytaj uważnie poniższą umowę licencyjną.
 msi-license-checkbox = &Akceptuję warunki Umowy licencyjnej
 
@@ -118,7 +118,7 @@ msi-license-checkbox = &Akceptuję warunki Umowy licencyjnej
 msi-scope-title = Zakres instalacji
 msi-scope-description = Wybierz zakres instalacji.
 msi-scope-per-user = Zainstaluj tylko dla &siebie
-msi-scope-per-machine = Zainstaluj dla &wszystkich użytkowników
+msi-scope-per-machine = Zainstaluj dla wszystkich &użytkowników
 msi-scope-per-user-description = Instaluje tylko dla bieżącego użytkownika
 msi-scope-no-per-user-description = Wymaga uprawnień administratora
 msi-scope-per-machine-description = Wymaga uprawnień administratora
@@ -180,12 +180,12 @@ msi-browse-combo-label = &Szukaj w:
 msi-browse-path-label = Nazwa &folderu:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Wskazany katalog docelowy jest nieprawidłowy lub znajduje się na nieobsługiwanym typie dysku.
+msi-invalid-dir-text = Wskazany folder docelowy jest nieprawidłowy lub znajduje się na nieobsługiwanym typie dysku.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Wymagane miejsce na dysku
 msi-disk-cost-description = Miejsce na dysku wymagane do zainstalowania wybranych funkcji.
-msi-disk-cost-text = Wyróżnione woluminy nie mają wystarczająco dużo dostępnego miejsca na dysku na obecnie wybrane funkcje. Możesz usunąć niektóre pliki z wyróżnionych woluminów, zainstalować mniej funkcji na dysk(i) lokalny(e) lub wybrać inne dyski docelowe.
+msi-disk-cost-text = Wyróżnione woluminy nie mają wystarczająco dużo dostępnego miejsca na dysku na obecnie wybrane funkcje. Możesz usunąć niektóre pliki z wyróżnionych woluminów, zainstalować mniej funkcji na dyskach lokalnych lub wybrać inne dyski docelowe.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = { $app_title } — informacje instalatora
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Kliknij przycisk Zakończ, aby zakończyć pracę K
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Pliki w użyciu
 msi-files-in-use-description = Niektóre pliki wymagające aktualizacji są obecnie używane.
-msi-files-in-use-text = Poniższe aplikacje korzystają z plików, które wymagają zaktualizowania za pomocą tego instalatora. Zamknij te aplikacje, a następnie kliknij przycisk Ponów próbę, aby kontynuować instalację, lub Anuluj, aby ją zakończyć.
+msi-files-in-use-text = Poniższe aplikacje korzystają z plików, które wymagają zaktualizowania za pomocą tego instalatora. Zamknij te aplikacje, a następnie kliknij przycisk Ponów próbę, aby kontynuować instalację, lub Zakończ, aby ją anulować.
 msi-files-in-use-exit = Z&akończ
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -215,12 +215,12 @@ msi-rm-files-in-use-dont-use-rm = &Nie zamykaj aplikacji. (Wymagane będzie pono
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Wznawianie pracy Kreatora instalacji produktu { $app_title }
-msi-resume-description = Kreator instalacji wykona instalację produktu { $app_title } na tym komputerze. Kliknij przycisk Zainstaluj, aby kontynuować, lub kliknij przycisk Anuluj, aby zakończyć pracę Kreatora instalacji.
+msi-resume-description = Kreator instalacji dokończy instalację produktu { $app_title } na tym komputerze. Kliknij przycisk Zainstaluj, aby kontynuować, lub kliknij przycisk Anuluj, aby zakończyć pracę Kreatora instalacji.
 msi-resume-btn-install = &Zainstaluj
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Ważne informacje
-msi-readme-description = Proszę przeczytać poniższe informacje przed kontynuowaniem.
+msi-readme-description = Przeczytaj poniższe informacje przed kontynuowaniem.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = Nowsza wersja produktu { $app_title } jest już zainstalowana.

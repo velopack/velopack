@@ -1,8 +1,8 @@
 # Shared titles
-title-update = { $app_title } Opdatering
-title-setup = { $app_title } Installation
-title-uninstall = { $app_title } Afinstallation
-error-title = { $program_name } Fejl
+title-update = Opdatering af { $app_title }
+title-setup = Installation af { $app_title }
+title-uninstall = Afinstallation af { $app_title }
+error-title = Fejl i { $program_name }
 
 # Shared buttons
 btn-cancel = Annuller
@@ -16,7 +16,7 @@ btn-open-install-dir = Åbn installationsmappe
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Administratortilladelse kræves
-elevate-body = { $app_title } har brug for administratortilladelse for at installere version { $app_version }. Tillad denne opdatering at fortsætte?
+elevate-body = { $app_title } har brug for administratortilladelse for at installere version { $app_version }. Vil du tillade, at opdateringen fortsætter?
 
 # Restart required (prerequisite.rs)
 restart-header = Genstart kræves
@@ -29,7 +29,7 @@ missing-deps-body = { $app_title } kræver, at følgende installeres først: { $
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Afinstallation afsluttet med problemer
 uninstall-errors-body = { $app_title } blev afinstalleret, men nogle filer eller mapper kunne ikke fjernes. Du kan slette dem manuelt eller geninstallere programmet og prøve at afinstallere igen.
-uninstall-errors-log = Detaljer blev gemt til: { $path }
+uninstall-errors-log = Detaljer blev gemt i: { $path }
 
 # Overwrite/repair dialog (install.rs)
 overwrite-already-installed = { $app_title } er allerede installeret
@@ -37,7 +37,7 @@ overwrite-repair-body = Dette program er allerede installeret på din computer. 
 overwrite-older-installed = { $app_title } er allerede installeret
 overwrite-update-body = Version { $old_version } er installeret i øjeblikket. Vil du opdatere til version { $app_version }?
 overwrite-newer-installed = En nyere version af { $app_title } er allerede installeret
-overwrite-downgrade-body = Version { $old_version } er installeret i øjeblikket, som er nyere end denne installation. Nedgradering anbefales ikke og kan forårsage problemer. Fortsæt alligevel?
+overwrite-downgrade-body = Version { $old_version }, som er nyere end dette installationsprogram, er installeret i øjeblikket. Nedgradering anbefales ikke og kan forårsage problemer. Vil du fortsætte alligevel?
 overwrite-footer = Installeret på: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -74,17 +74,17 @@ error-header = Noget gik galt
 # Setup error (wix msi)
 setup-error-header = Installationen kunne ikke fortsætte
 setup-disk-space-insufficient = { $app_title } kræver mindst { $required_space } diskplads for at blive installeret. Der er kun { $available_space } tilgængelig.
-setup-windows-version-unsupported = Denne installation kræver Windows 7 SP1 eller nyere og kan ikke køre.
+setup-windows-version-unsupported = Dette installationsprogram kræver Windows 7 SP1 eller nyere og kan ikke køre.
 setup-embedded-zip-missing = Den indlejrede zip-fil blev ikke fundet. Kontakt programmets udgiver.
 setup-os-version-required = Dette program kræver Windows { $os_version } eller nyere.
 setup-cpu-arch-unsupported = Dette program ({ $machine_arch }) understøtter ikke din CPU-arkitektur.
 setup-stop-app-failed = Programmet kunne ikke stoppes ({ $error }). Luk programmet, og prøv at køre installationen igen.
 setup-remove-dir-failed = Den eksisterende programmappe kunne ikke fjernes. Luk programmet, og prøv at køre installationen igen. Hvis problemet fortsætter, kan du prøve at afinstallere først via Programmer og funktioner eller genstarte computeren.
-setup-update-exe-missing = Denne installation mangler en kritisk binær fil (Update.exe). Kontakt programmets udgiver.
+setup-update-exe-missing = Dette installationsprogram mangler en kritisk binær fil (Update.exe). Kontakt programmets udgiver.
 setup-main-exe-missing = Den primære eksekverbare fil blev ikke fundet i pakken. Kontakt programmets udgiver.
 
 # MSI Installer UI - Common
-msi-dlg-title = { $app_title } Installation
+msi-dlg-title = Installation af { $app_title }
 msi-btn-back = &Tilbage
 msi-btn-next = &Næste
 msi-btn-cancel = Annuller
@@ -107,7 +107,7 @@ msi-exit-launch-checkbox = Start { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Velkommen til guiden { $app_title } Installation
-msi-prepare-description = Vent, mens guiden Installation forbereder at vejlede dig gennem installationen.
+msi-prepare-description = Vent, mens guiden Installation forbereder sig på at vejlede dig gennem installationen.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Slutbrugerlicensaftale
@@ -127,7 +127,7 @@ msi-scope-per-machine-description = Kræver administratorrettigheder
 msi-ready-install-title = Klar til at installere { $app_title }
 msi-ready-install-text = Klik på Installer for at starte installationen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
 msi-ready-change-title = Klar til at ændre { $app_title }
-msi-ready-change-text = Klik på Skift for at begynde at ændre installationen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
+msi-ready-change-text = Klik på Ændr for at begynde at ændre installationen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
 msi-ready-repair-title = Klar til at reparere { $app_title }
 msi-ready-repair-text = Klik på Reparer for at begynde reparationen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
 msi-ready-remove-title = Klar til at fjerne { $app_title }
@@ -135,7 +135,7 @@ msi-ready-remove-text = Klik på Fjern for at fjerne { $app_title } fra computer
 msi-ready-update-title = Klar til at opdatere { $app_title }
 msi-ready-update-text = Klik på Opdater for at starte opdateringen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
 msi-ready-btn-install = &Installer
-msi-ready-btn-change = &Skift
+msi-ready-btn-change = &Ændr
 msi-ready-btn-repair = Re&parer
 msi-ready-btn-remove = &Fjern
 msi-ready-btn-update = &Opdater
@@ -158,11 +158,11 @@ msi-maint-welcome-title = Velkommen til guiden { $app_title } Installation
 msi-maint-welcome-description = Guiden Installation giver dig mulighed for at reparere eller fjerne { $app_title }. Klik på Næste for at fortsætte, eller klik på Annuller for at afslutte guiden Installation.
 
 # MSI Installer UI - Maintenance Type Dialog
-msi-maint-type-title = Skift, reparer eller fjern installation
+msi-maint-type-title = Ændr, reparer eller fjern installation
 msi-maint-type-description = Vælg den handling, som du vil udføre.
-msi-maint-change-button = &Skift
+msi-maint-change-button = &Ændr
 msi-maint-change-text = Giver brugere mulighed for at ændre, hvilke programfunktioner der er installeret, og at ændre individuelle funktioner.
-msi-maint-change-disabled = Skift er deaktiveret i øjeblikket.
+msi-maint-change-disabled = Ændr er deaktiveret i øjeblikket.
 msi-maint-repair-button = Re&parer
 msi-maint-repair-text = Reparerer fejl i den seneste installation ved at rette manglende eller fejlbehæftede filer, genveje og poster i registreringsdatabasen.
 msi-maint-repair-disabled = Reparer er deaktiveret i øjeblikket.
@@ -188,7 +188,7 @@ msi-disk-cost-description = Den krævede diskplads til installation af de valgte
 msi-disk-cost-text = De markerede diskenheder har ikke nok ledig diskplads til de valgte funktioner. Du kan enten fjerne nogle filer fra de markerede diskenheder, vælge at installere færre funktioner på de lokale drev eller vælge andre destinationsdrev.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = { $app_title } Installationsoplysninger
+msi-error-dlg-title = Installationsoplysninger for { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Guiden { $app_title } Installation blev afsluttet før tid
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Klik på knappen Udfør for at afslutte guiden Inst
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Filer, der er i brug
 msi-files-in-use-description = Visse filer, som skal opdateres, er i brug.
-msi-files-in-use-text = Følgende programmer bruger filer, der skal opdateres af denne installation. Luk disse programmer, og klik derefter på Prøv igen for at fortsætte installationen, eller klik på Annuller for at afslutte.
+msi-files-in-use-text = Følgende programmer bruger filer, der skal opdateres af denne installation. Luk disse programmer, og klik derefter på Prøv igen for at fortsætte installationen, eller klik på Afslut for at annullere den.
 msi-files-in-use-exit = &Afslut
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = Filer, der er i brug
 msi-rm-files-in-use-description = Visse filer, som skal opdateres, er i brug.
 msi-rm-files-in-use-text = Følgende programmer bruger filer, der skal opdateres af denne installation. Du kan lade guiden Installation automatisk lukke og forsøge at genstarte disse programmer, eller du kan lukke dem manuelt og klikke på OK for at fortsætte installationen.
 msi-rm-files-in-use-use-rm = &Luk automatisk programmerne, og forsøg at genstarte dem, når installationen er fuldført.
-msi-rm-files-in-use-dont-use-rm = &Luk ikke programmerne. (Det er nødvendigt at genstarte.)
+msi-rm-files-in-use-dont-use-rm = Luk &ikke programmerne. (Det er nødvendigt at genstarte.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Fortsætter guiden { $app_title } Installation

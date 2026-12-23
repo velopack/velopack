@@ -28,7 +28,7 @@ missing-deps-body = Для { $app_title } спочатку потрібно ін
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Видалення завершено з проблемами
-uninstall-errors-body = Програму { $app_title } видалено, але деякі файли або папки не вдалося видалити. Ви можете видалити їх вручну або перевстановити застосунок і повторити спробу видалення.
+uninstall-errors-body = Застосунок { $app_title } видалено, але деякі файли або папки не вдалося видалити. Ви можете видалити їх вручну або перевстановити застосунок і повторити спробу видалення.
 uninstall-errors-log = Подробиці збережено в: { $path }
 
 # Overwrite/repair dialog (install.rs)
@@ -37,7 +37,7 @@ overwrite-repair-body = Цей застосунок уже інстальова�
 overwrite-older-installed = { $app_title } уже інстальовано
 overwrite-update-body = Зараз інстальовано версію { $old_version }. Оновити до версії { $app_version }?
 overwrite-newer-installed = Уже інстальовано новішу версію { $app_title }
-overwrite-downgrade-body = Зараз інстальовано версію { $old_version }, яка новіша за цей інсталятор. Зниження версії не рекомендовано та може спричинити проблеми. Продовжити попри це?
+overwrite-downgrade-body = Зараз інстальовано версію { $old_version }, яка новіша за цей інсталятор. Пониження версії не рекомендовано та може спричинити проблеми. Продовжити попри це?
 overwrite-footer = Інстальовано у: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -46,7 +46,7 @@ uninstall-body = Застосунок успішно видалено з ваш�
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = Видалення { $app_title }
-uninstall-progress-body = Видалення файлів і ярликів, зачекайте...
+uninstall-progress-body = Видалення файлів і ярликів, зачекайте…
 
 # Install hook failed (install.rs)
 install-hook-header = Інсталяцію частково завершено
@@ -93,7 +93,7 @@ msi-btn-ok = ОК
 msi-btn-yes = &Так
 msi-btn-no = &Ні
 msi-btn-retry = &Повторити
-msi-btn-ignore = &Пропустити
+msi-btn-ignore = П&ропустити
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Вас вітає майстер інсталяції { $app_title }
@@ -166,7 +166,7 @@ msi-maint-change-disabled = Змінення наразі вимкнено.
 msi-maint-repair-button = Відно&вити
 msi-maint-repair-text = Виправляє помилки останньої інсталяції — відновлює втрачені або пошкоджені файли, ярлики й записи реєстру.
 msi-maint-repair-disabled = Відновлення наразі вимкнено.
-msi-maint-remove-button = &Видалити
+msi-maint-remove-button = Вида&лити
 msi-maint-remove-text = Видаляє { $app_title } з вашого комп’ютера.
 msi-maint-remove-disabled = Видалення наразі вимкнено.
 
@@ -176,11 +176,11 @@ msi-cancel-text = Справді скасувати інсталяцію { $app_
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Змінення поточної папки призначення
 msi-browse-description = Перехід до папки призначення.
-msi-browse-combo-label = &Область пошуку:
+msi-browse-combo-label = &Шукати в:
 msi-browse-path-label = &Ім’я папки:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Указаний каталог призначення недійсний або розташований на непідтримуваному типі диска.
+msi-invalid-dir-text = Указана папка призначення недійсна або розташована на непідтримуваному типі диска.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Вимоги до дискового простору
@@ -203,13 +203,13 @@ msi-user-exit-description2 = Натисніть кнопку «Готово», �
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Файли, які використовуються
 msi-files-in-use-description = Деякі файли, що підлягають оновленню, зараз використовуються.
-msi-files-in-use-text = Наведені нижче застосунки використовують файли, які підлягають оновленню під час цієї інсталяції. Закривши ці застосунки, натисніть «Повторити», щоб продовжити інсталяцію, або «Скасувати», щоб припинити її.
+msi-files-in-use-text = Наведені нижче застосунки використовують файли, які підлягають оновленню під час цієї інсталяції. Закривши ці застосунки, натисніть «Повторити», щоб продовжити інсталяцію, або «Вихід», щоб припинити її.
 msi-files-in-use-exit = Ви&хід
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Файли, які використовуються
 msi-rm-files-in-use-description = Деякі файли, що підлягають оновленню, зараз використовуються.
-msi-rm-files-in-use-text = Наведені нижче застосунки використовують файли, які підлягають оновленню під час цієї інсталяції. Можна дозволити майстру інсталяції автоматично закрити та спробувати перезапустити їх, або закрити їх вручну та натиснути «ОК», щоб продовжити інсталяцію.
+msi-rm-files-in-use-text = Наведені нижче застосунки використовують файли, які підлягають оновленню під час цієї інсталяції. Можна дозволити майстру інсталяції автоматично закрити та спробувати перезапустити їх або закрити їх вручну та натиснути «ОК», щоб продовжити інсталяцію.
 msi-rm-files-in-use-use-rm = Автоматично &закрити застосунки та спробувати перезапустити їх після завершення інсталяції.
 msi-rm-files-in-use-dont-use-rm = &Не закривати застосунки. (Потрібно буде перезавантажити комп’ютер.)
 
@@ -220,7 +220,7 @@ msi-resume-btn-install = &Інсталювати
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Важлива інформація
-msi-readme-description = Будь ласка, прочитайте наступну інформацію перед продовженням.
+msi-readme-description = Прочитайте наведену нижче інформацію, перш ніж продовжити.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = Уже інстальовано новішу версію { $app_title }.

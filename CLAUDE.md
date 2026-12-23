@@ -146,6 +146,10 @@ Setup.exe/Update.exe and rebuilds an `.ico`; Linux reads `{AppImage root}/.DirIc
 Info, progress and question dialogs use `XDialogIcon::Custom` (via `general_icon`, which falls back to a stock
 icon when no app icon was found); warning/error dialogs keep `Warning`/`Error`.
 
+Translations live in `locales/*.ftl` (`en-US.ftl` is the source). In `msi-*` strings, "click X" text must use the exact button label,
+and `&` accelerators must be unique among the controls of each MSI dialog (enforced by the tests in `locale_constants.rs`; update
+`MSI_DIALOG_CONTROLS` there when a dialog template changes).
+
 ## Windows 7 support
 
 Our x86/x64 final artifacts — the binaries (update/setup/stub/testapp) and velopack_wix.dll (loaded by our MSI) — must

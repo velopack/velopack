@@ -112,7 +112,7 @@ msi-prepare-description = Attendere. È in corso la preparazione dell'Installazi
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Contratto di Licenza con l'utente finale
 msi-license-description = Leggere attentamente il Contratto di Licenza.
-msi-license-checkbox = &Accetto i termini del Contratto di Licenza
+msi-license-checkbox = Accetto i &termini del Contratto di Licenza
 
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Ambito di installazione
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Fare clic sul pulsante Fine per uscire dall'Install
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = File in uso
 msi-files-in-use-description = Alcuni file che richiedono l'aggiornamento sono attualmente in uso.
-msi-files-in-use-text = Le applicazioni seguenti stanno utilizzando file che devono essere aggiornati da questa installazione. Chiudere le applicazioni, quindi fare clic su Riprova per continuare l'installazione. Per uscire dall'installazione, fare clic su Annulla.
+msi-files-in-use-text = Le applicazioni seguenti stanno utilizzando file che devono essere aggiornati da questa installazione. Chiudere le applicazioni, quindi fare clic su Riprova per continuare l'installazione o su Esci per annullarla.
 msi-files-in-use-exit = E&sci
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
