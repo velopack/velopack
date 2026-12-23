@@ -31,6 +31,10 @@ jobs:
             runner: ubuntu-latest
           - os: macos
             runner: macos-latest
+          # the current .NET MacCatalyst SDK requires Xcode 27.3, which macos-latest doesn't have
+          - os: macos
+            sample: CSharpMaui
+            runner: xcode-27
         exclude:
           - os: ubuntu
             sample: CPlusPlusWin32
@@ -90,6 +94,9 @@ jobs:
       - name: Install MAUI workload (Windows)
         run: dotnet workload install maui-windows
         if: ${{ matrix.sample == 'CSharpMaui' && matrix.os == 'windows' }}
+      - name: Select Xcode 27.3
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
+        if: ${{ matrix.sample == 'CSharpMaui' && matrix.os == 'macos' }}
       - name: Install MAUI workload (macOS)
         run: dotnet workload install maui-maccatalyst
         if: ${{ matrix.sample == 'CSharpMaui' && matrix.os == 'macos' }}
