@@ -87,6 +87,14 @@ namespace Velopack.Locators
 
             // are we inside a .app?
             var ix = ourPath.IndexOf(".app/", StringComparison.InvariantCultureIgnoreCase);
+
+            // If the app was started through a symlink which is outside of the bundle (eg. from a directory on PATH),
+            // the bundle can only be found in the path which that link resolves to.
+            while (ix <= 0 && SymbolicLink.Exists(ourPath)) {
+                ourPath = SymbolicLink.GetTarget(ourPath);
+                ix = ourPath.IndexOf(".app/", StringComparison.InvariantCultureIgnoreCase);
+            }
+
             if (ix > 0) {
                 var appPath = ourPath.Substring(0, ix + 4);
                 var contentsDir = Path.Combine(appPath, "Contents");
