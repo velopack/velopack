@@ -38,7 +38,7 @@ overwrite-older-installed = { $app_title } er allerede installeret
 overwrite-update-body = Version { $old_version } er installeret i øjeblikket. Vil du opdatere til version { $app_version }?
 overwrite-newer-installed = En nyere version af { $app_title } er allerede installeret
 overwrite-downgrade-body = Version { $old_version }, som er nyere end dette installationsprogram, er installeret i øjeblikket. Nedgradering anbefales ikke og kan forårsage problemer. Vil du fortsætte alligevel?
-overwrite-footer = Installeret på: { $path }
+overwrite-footer = Installeret i: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Afinstallation fuldført
@@ -49,7 +49,7 @@ uninstall-progress-header = Afinstallerer { $app_title }
 uninstall-progress-body = Fjerner filer og genveje, vent venligst...
 
 # Install hook failed (install.rs)
-install-hook-header = Installation lykkedes delvist
+install-hook-header = Installationen lykkedes delvist
 install-hook-body = Installationen er fuldført, men nogle trin er muligvis mislykkedes. Hvis programmet ikke fungerer korrekt, kan du prøve at geninstallere eller kontakte programmets udgiver.
 
 # Splash fallback (splash.rs)
@@ -73,7 +73,7 @@ error-header = Noget gik galt
 
 # Setup error (wix msi)
 setup-error-header = Installationen kunne ikke fortsætte
-setup-disk-space-insufficient = { $app_title } kræver mindst { $required_space } diskplads for at blive installeret. Der er kun { $available_space } tilgængelig.
+setup-disk-space-insufficient = { $app_title } kræver mindst { $required_space } diskplads for at blive installeret. Der er kun { $available_space } ledig diskplads.
 setup-windows-version-unsupported = Dette installationsprogram kræver Windows 7 SP1 eller nyere og kan ikke køre.
 setup-embedded-zip-missing = Den indlejrede zip-fil blev ikke fundet. Kontakt programmets udgiver.
 setup-os-version-required = Dette program kræver Windows { $os_version } eller nyere.
@@ -129,7 +129,7 @@ msi-ready-install-text = Klik på Installer for at starte installationen. Klik p
 msi-ready-change-title = Klar til at ændre { $app_title }
 msi-ready-change-text = Klik på Ændr for at begynde at ændre installationen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
 msi-ready-repair-title = Klar til at reparere { $app_title }
-msi-ready-repair-text = Klik på Reparer for at begynde reparationen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
+msi-ready-repair-text = Klik på Reparer for at starte reparationen. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
 msi-ready-remove-title = Klar til at fjerne { $app_title }
 msi-ready-remove-text = Klik på Fjern for at fjerne { $app_title } fra computeren. Klik på Tilbage for at gennemgå eller ændre installationsindstillingerne.
 msi-ready-update-title = Klar til at opdatere { $app_title }
@@ -158,17 +158,17 @@ msi-maint-welcome-title = Velkommen til guiden { $app_title } Installation
 msi-maint-welcome-description = Guiden Installation giver dig mulighed for at reparere eller fjerne { $app_title }. Klik på Næste for at fortsætte, eller klik på Annuller for at afslutte guiden Installation.
 
 # MSI Installer UI - Maintenance Type Dialog
-msi-maint-type-title = Ændr, reparer eller fjern installation
+msi-maint-type-title = Ændr, reparer eller fjern installationen
 msi-maint-type-description = Vælg den handling, som du vil udføre.
 msi-maint-change-button = &Ændr
 msi-maint-change-text = Giver brugere mulighed for at ændre, hvilke programfunktioner der er installeret, og at ændre individuelle funktioner.
-msi-maint-change-disabled = Ændr er deaktiveret i øjeblikket.
+msi-maint-change-disabled = Ændring er deaktiveret i øjeblikket.
 msi-maint-repair-button = Re&parer
 msi-maint-repair-text = Reparerer fejl i den seneste installation ved at rette manglende eller fejlbehæftede filer, genveje og poster i registreringsdatabasen.
-msi-maint-repair-disabled = Reparer er deaktiveret i øjeblikket.
+msi-maint-repair-disabled = Reparation er deaktiveret i øjeblikket.
 msi-maint-remove-button = &Fjern
 msi-maint-remove-text = Fjerner { $app_title } fra computeren.
-msi-maint-remove-disabled = Fjern er deaktiveret i øjeblikket.
+msi-maint-remove-disabled = Fjernelse er deaktiveret i øjeblikket.
 
 # MSI Installer UI - Cancel Dialog
 msi-cancel-text = Er du sikker på, at du vil annullere installationen af { $app_title }?
@@ -219,8 +219,8 @@ msi-resume-description = Guiden Installation fuldfører installationen af { $app
 msi-resume-btn-install = &Installer
 
 # MSI Installer UI - Readme Dialog
-msi-readme-title = Vigtig information
-msi-readme-description = Læs venligst følgende oplysninger, før du fortsætter.
+msi-readme-title = Vigtige oplysninger
+msi-readme-description = Læs følgende oplysninger, før du fortsætter.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = En nyere version af { $app_title } er allerede installeret.

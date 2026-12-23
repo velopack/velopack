@@ -66,7 +66,7 @@ apply-body = A atualizar para a versão { $app_version }, aguarde...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Instalação danificada
-start-corrupt-body = Esta aplicação não pode iniciar porque alguns dos seus ficheiros estão em falta ou danificados. Reinstale a aplicação para corrigir isto.
+start-corrupt-body = Esta aplicação não pode ser iniciada porque alguns dos seus ficheiros estão em falta ou danificados. Reinstale a aplicação para corrigir o problema.
 
 # Generic error
 error-header = Algo correu mal
@@ -98,7 +98,7 @@ msi-btn-ignore = &Ignorar
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Bem-vindo ao Assistente de Configuração do { $app_title }
 msi-welcome-description = O Assistente de Configuração vai instalar o { $app_title } no seu computador. Clique em Seguinte para continuar ou em Cancelar para sair do Assistente de Configuração.
-msi-welcome-update-description = O Assistente de Configuração atualizará o { $app_title } no computador. Clique em Seguinte para continuar ou em Cancelar para sair do Assistente de Configuração.
+msi-welcome-update-description = O Assistente de Configuração vai atualizar o { $app_title } no seu computador. Clique em Seguinte para continuar ou em Cancelar para sair do Assistente de Configuração.
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = Concluiu o Assistente de Configuração do { $app_title }
@@ -107,7 +107,7 @@ msi-exit-launch-checkbox = Iniciar o { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Bem-vindo ao Assistente de Configuração do { $app_title }
-msi-prepare-description = Aguarde enquanto o Assistente de Configuração se prepara para o orientar através da instalação.
+msi-prepare-description = Aguarde enquanto o Assistente de Configuração se prepara para o orientar durante a instalação.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Contrato de Licença do Utilizador Final
@@ -162,21 +162,21 @@ msi-maint-type-title = Alterar, reparar ou remover a instalação
 msi-maint-type-description = Selecione a operação que pretende executar.
 msi-maint-change-button = Alt&erar...
 msi-maint-change-text = Permite aos utilizadores alterar quais as funcionalidades do programa que estão instaladas e alterar funcionalidades individuais.
-msi-maint-change-disabled = Alterar está atualmente desativado.
+msi-maint-change-disabled = A opção Alterar está atualmente desativada.
 msi-maint-repair-button = Re&parar
 msi-maint-repair-text = Repara erros na instalação mais recente - corrige ficheiros, atalhos e entradas do registo em falta ou danificados.
-msi-maint-repair-disabled = Reparar está atualmente desativado.
+msi-maint-repair-disabled = A opção Reparar está atualmente desativada.
 msi-maint-remove-button = &Remover
 msi-maint-remove-text = Remove o { $app_title } do seu computador.
-msi-maint-remove-disabled = Remover está atualmente desativado.
+msi-maint-remove-disabled = A opção Remover está atualmente desativada.
 
 # MSI Installer UI - Cancel Dialog
 msi-cancel-text = Tem a certeza de que pretende cancelar a instalação do { $app_title }?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Alterar a pasta de destino atual
-msi-browse-description = Navegar para a pasta de destino.
-msi-browse-combo-label = &Procurar em:
+msi-browse-description = Navegue até à pasta de destino.
+msi-browse-combo-label = &Local:
 msi-browse-path-label = &Nome da pasta:
 
 # MSI Installer UI - Invalid Directory Dialog
@@ -215,7 +215,7 @@ msi-rm-files-in-use-dont-use-rm = &Não fechar as aplicações. (Será necessár
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = A retomar o Assistente de Configuração do { $app_title }
-msi-resume-description = O Assistente de Configuração irá concluir a instalação do { $app_title } no seu computador. Clique em Instalar para continuar ou em Cancelar para sair do Assistente de Configuração.
+msi-resume-description = O Assistente de Configuração vai concluir a instalação do { $app_title } no seu computador. Clique em Instalar para continuar ou em Cancelar para sair do Assistente de Configuração.
 msi-resume-btn-install = &Instalar
 
 # MSI Installer UI - Readme Dialog

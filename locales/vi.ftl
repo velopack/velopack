@@ -35,9 +35,9 @@ uninstall-errors-log = Chi tiết đã được lưu tại: { $path }
 overwrite-already-installed = { $app_title } đã được cài đặt
 overwrite-repair-body = Ứng dụng này đã được cài đặt trên máy tính của bạn. Nếu ứng dụng không hoạt động bình thường, bạn có thể thử sửa chữa bằng cách cài đặt lại.
 overwrite-older-installed = { $app_title } đã được cài đặt
-overwrite-update-body = Máy tính đang cài phiên bản { $old_version }. Bạn có muốn cập nhật lên phiên bản { $app_version } không?
+overwrite-update-body = Phiên bản đã cài đặt hiện tại là { $old_version }. Bạn có muốn cập nhật lên phiên bản { $app_version } không?
 overwrite-newer-installed = Một phiên bản mới hơn của { $app_title } đã được cài đặt
-overwrite-downgrade-body = Máy tính đang cài phiên bản { $old_version }, mới hơn phiên bản của trình cài đặt này. Không nên hạ phiên bản vì có thể gây ra sự cố. Vẫn tiếp tục?
+overwrite-downgrade-body = Phiên bản đã cài đặt hiện tại là { $old_version }, mới hơn phiên bản của trình cài đặt này. Không nên hạ phiên bản vì có thể gây ra sự cố. Vẫn tiếp tục?
 overwrite-footer = Đã cài đặt tại: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -57,8 +57,8 @@ splash-header = Đang cài đặt { $app_title }
 splash-body = Đang thiết lập { $app_title } { $app_version }, vui lòng đợi...
 
 # Dependency download (prerequisite.rs)
-deps-download-header = Đang tải thành phần cần thiết
-deps-download-body = Đang tải { $dep_name }, vui lòng đợi...
+deps-download-header = Đang tải xuống thành phần cần thiết
+deps-download-body = Đang tải xuống { $dep_name }, vui lòng đợi...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Đang cài đặt bản cập nhật
@@ -74,7 +74,7 @@ error-header = Đã xảy ra lỗi
 # Setup error (wix msi)
 setup-error-header = Không thể tiếp tục cài đặt
 setup-disk-space-insufficient = { $app_title } cần ít nhất { $required_space } dung lượng đĩa để cài đặt, nhưng chỉ còn trống { $available_space }.
-setup-windows-version-unsupported = Trình cài đặt này yêu cầu Windows 7 SP1 trở lên và không thể chạy.
+setup-windows-version-unsupported = Trình cài đặt này yêu cầu Windows 7 SP1 trở lên nên không thể chạy trên máy tính này.
 setup-embedded-zip-missing = Không tìm thấy tệp zip nhúng. Vui lòng liên hệ với tác giả ứng dụng.
 setup-os-version-required = Ứng dụng này yêu cầu Windows { $os_version } trở lên.
 setup-cpu-arch-unsupported = Ứng dụng này ({ $machine_arch }) không hỗ trợ kiến trúc CPU của bạn.
@@ -107,7 +107,7 @@ msi-exit-launch-checkbox = Mở { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Chào mừng bạn đến với Trình hướng dẫn cài đặt { $app_title }
-msi-prepare-description = Vui lòng đợi trong khi Trình hướng dẫn chuẩn bị các bước cài đặt.
+msi-prepare-description = Vui lòng đợi trong khi Trình hướng dẫn đang chuẩn bị các bước cài đặt.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Thỏa thuận cấp phép người dùng cuối
@@ -148,13 +148,13 @@ msi-ready-btn-update = &Cập nhật
 msi-progress-installing-title = Đang cài đặt { $app_title }
 msi-progress-installing-text = Vui lòng đợi trong khi Trình hướng dẫn đang cài đặt { $app_title }.
 msi-progress-changing-title = Đang thay đổi { $app_title }
-msi-progress-changing-text = Vui lòng đợi trong khi Trình hướng dẫn thay đổi { $app_title }.
+msi-progress-changing-text = Vui lòng đợi trong khi Trình hướng dẫn đang thay đổi { $app_title }.
 msi-progress-repairing-title = Đang sửa chữa { $app_title }
-msi-progress-repairing-text = Vui lòng đợi trong khi Trình hướng dẫn sửa chữa { $app_title }.
+msi-progress-repairing-text = Vui lòng đợi trong khi Trình hướng dẫn đang sửa chữa { $app_title }.
 msi-progress-removing-title = Đang gỡ { $app_title }
-msi-progress-removing-text = Vui lòng đợi trong khi Trình hướng dẫn gỡ { $app_title }.
+msi-progress-removing-text = Vui lòng đợi trong khi Trình hướng dẫn đang gỡ { $app_title }.
 msi-progress-updating-title = Đang cập nhật { $app_title }
-msi-progress-updating-text = Vui lòng đợi trong khi Trình hướng dẫn cập nhật { $app_title }.
+msi-progress-updating-text = Vui lòng đợi trong khi Trình hướng dẫn đang cập nhật { $app_title }.
 msi-progress-status = Trạng thái:
 
 # MSI Installer UI - Maintenance Welcome Dialog
@@ -175,7 +175,7 @@ msi-maint-remove-text = Gỡ { $app_title } khỏi máy tính của bạn.
 msi-maint-remove-disabled = Tính năng Gỡ hiện đang bị tắt.
 
 # MSI Installer UI - Cancel Dialog
-msi-cancel-text = Bạn có chắc muốn hủy cài đặt { $app_title } không?
+msi-cancel-text = Bạn có chắc muốn hủy quá trình cài đặt { $app_title } không?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Thay đổi thư mục đích hiện tại
@@ -207,7 +207,7 @@ msi-user-exit-description2 = Bấm nút Hoàn tất để thoát Trình hướng
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Tệp đang được sử dụng
 msi-files-in-use-description = Một số tệp cần cập nhật hiện đang được sử dụng.
-msi-files-in-use-text = Các ứng dụng sau đang sử dụng những tệp mà trình cài đặt cần cập nhật. Hãy đóng các ứng dụng này rồi bấm Thử lại để tiếp tục cài đặt, hoặc bấm Thoát để hủy cài đặt.
+msi-files-in-use-text = Các ứng dụng sau đang sử dụng những tệp mà trình cài đặt cần cập nhật. Hãy đóng các ứng dụng này rồi bấm Thử lại để tiếp tục cài đặt, hoặc bấm Thoát để hủy quá trình cài đặt.
 msi-files-in-use-exit = T&hoát
 
 # MSI Installer UI - Restart Manager Files In Use Dialog

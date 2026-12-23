@@ -1,6 +1,6 @@
 # Shared titles
 title-update = { $app_title } 更新
-title-setup = { $app_title } 安装
+title-setup = { $app_title } 安装程序
 title-uninstall = { $app_title } 卸载
 error-title = { $program_name } 错误
 
@@ -37,7 +37,7 @@ overwrite-repair-body = 此应用程序已安装在您的计算机上。如果�
 overwrite-older-installed = { $app_title } 已安装
 overwrite-update-body = 当前已安装版本 { $old_version }。是否要更新到版本 { $app_version }?
 overwrite-newer-installed = 已安装较新版本的 { $app_title }
-overwrite-downgrade-body = 当前已安装版本 { $old_version }，它比此安装程序更新。不建议降级，可能会导致问题。是否仍要继续?
+overwrite-downgrade-body = 当前已安装版本 { $old_version }，该版本高于此安装程序中的版本。不建议降级，可能会导致问题。是否仍要继续?
 overwrite-footer = 安装位置: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -131,7 +131,7 @@ msi-ready-change-text = 单击“更改”开始更改安装。单击“上一�
 msi-ready-repair-title = 已准备好修复 { $app_title }
 msi-ready-repair-text = 单击“修复”开始修复。单击“上一步”查看或更改任何安装设置。
 msi-ready-remove-title = 已准备好删除 { $app_title }
-msi-ready-remove-text = 单击“删除”可从计算机上删除 { $app_title }。单击“上一步”查看或更改任何安装设置。
+msi-ready-remove-text = 单击“删除”可从您的计算机中删除 { $app_title }。单击“上一步”查看或更改任何安装设置。
 msi-ready-update-title = 已准备好更新 { $app_title }
 msi-ready-update-text = 单击“更新”开始更新。单击“上一步”查看或更改任何安装设置。
 msi-ready-btn-install = 安装(&I)
@@ -162,13 +162,13 @@ msi-maint-type-title = 更改、修复或删除安装
 msi-maint-type-description = 选择希望执行的操作。
 msi-maint-change-button = 更改(&C)...
 msi-maint-change-text = 允许用户更改要安装的程序功能以及更改单个功能。
-msi-maint-change-disabled = 更改当前已禁用。
+msi-maint-change-disabled = “更改”当前已禁用。
 msi-maint-repair-button = 修复(&R)
 msi-maint-repair-text = 修复最近安装中的错误 - 修复丢失或损坏的文件、快捷方式和注册表项。
-msi-maint-repair-disabled = 修复当前已禁用。
+msi-maint-repair-disabled = “修复”当前已禁用。
 msi-maint-remove-button = 删除(&M)
 msi-maint-remove-text = 从您的计算机中删除 { $app_title }。
-msi-maint-remove-disabled = 删除当前已禁用。
+msi-maint-remove-disabled = “删除”当前已禁用。
 
 # MSI Installer UI - Cancel Dialog
 msi-cancel-text = 是否确实要取消安装 { $app_title }?
@@ -214,7 +214,7 @@ msi-rm-files-in-use-use-rm = 自动关闭应用程序(&C)，并在安装完成�
 msi-rm-files-in-use-dont-use-rm = 不关闭应用程序(&D)。(需要重新启动计算机。)
 
 # MSI Installer UI - Resume Dialog
-msi-resume-title = 正在继续 { $app_title } 安装向导
+msi-resume-title = 正在继续执行 { $app_title } 安装向导
 msi-resume-description = 安装向导将在您的计算机上完成 { $app_title } 的安装。请单击“安装”继续，或单击“取消”退出安装向导。
 msi-resume-btn-install = 安装(&I)
 

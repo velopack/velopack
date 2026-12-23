@@ -16,7 +16,7 @@ btn-open-install-dir = Atidaryti diegimo aplanką
 btn-ok = Gerai
 # Elevation (dialogs_common.rs)
 elevate-header = Reikalingos administratoriaus teisės
-elevate-body = Programai { $app_title } reikia administratoriaus teisių, kad būtų galima įdiegti versiją { $app_version }. Ar leisti šiam naujinimui tęsti?
+elevate-body = Programai { $app_title } reikia administratoriaus teisių, kad būtų galima įdiegti versiją { $app_version }. Ar leisti tęsti šį naujinimą?
 
 # Restart required (prerequisite.rs)
 restart-header = Reikia paleisti iš naujo
@@ -24,7 +24,7 @@ restart-body = Prieš tęsiant sąranką, reikia paleisti kompiuterį iš naujo.
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Reikia papildomų komponentų
-missing-deps-body = Programai { $app_title } pirmiausia reikia įdiegti: { $deps }. Ar norite juos atsisiųsti ir įdiegti dabar?
+missing-deps-body = Programai { $app_title } reikia, kad pirmiausia būtų įdiegti šie komponentai: { $deps }. Ar norite juos atsisiųsti ir įdiegti dabar?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Šalinimas baigtas su problemomis
@@ -32,20 +32,20 @@ uninstall-errors-body = Programa { $app_title } pašalinta, bet kai kurių fail�
 uninstall-errors-log = Išsami informacija įrašyta į: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = { $app_title } jau įdiegta
+overwrite-already-installed = Programa { $app_title } jau įdiegta
 overwrite-repair-body = Ši programa jau įdiegta kompiuteryje. Jei ji veikia netinkamai, galite pabandyti ją pataisyti diegdami iš naujo.
-overwrite-older-installed = { $app_title } jau įdiegta
+overwrite-older-installed = Programa { $app_title } jau įdiegta
 overwrite-update-body = Šiuo metu įdiegta versija { $old_version }. Ar norite naujinti į versiją { $app_version }?
 overwrite-newer-installed = Naujesnė programos { $app_title } versija jau įdiegta
-overwrite-downgrade-body = Šiuo metu įdiegta versija { $old_version }, kuri yra naujesnė nei ši diegimo programa. Senesnės versijos diegti nerekomenduojama ir tai gali sukelti problemų. Vis tiek tęsti?
-overwrite-footer = Įdiegta vietoje: { $path }
+overwrite-downgrade-body = Šiuo metu įdiegta versija { $old_version }, kuri yra naujesnė nei ši diegimo programa. Senesnės versijos diegti nerekomenduojama, ir tai gali sukelti problemų. Vis tiek tęsti?
+overwrite-footer = Diegimo vieta: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Šalinimas baigtas
 uninstall-body = Programa sėkmingai pašalinta iš kompiuterio.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = Šalinama { $app_title }
+uninstall-progress-header = Šalinama programa { $app_title }
 uninstall-progress-body = Šalinami failai ir nuorodos, palaukite...
 
 # Install hook failed (install.rs)
@@ -53,12 +53,12 @@ install-hook-header = Diegimas iš dalies sėkmingas
 install-hook-body = Diegimas baigtas, bet kai kurie veiksmai galėjo nepavykti. Jei programa veikia netinkamai, pabandykite ją iš naujo įdiegti arba kreipkitės į programos kūrėją.
 
 # Splash fallback (splash.rs)
-splash-header = Diegiama { $app_title }
-splash-body = Diegiama { $app_title } { $app_version }, palaukite...
+splash-header = Diegiama programa { $app_title }
+splash-body = Diegiama programa { $app_title } { $app_version }, palaukite...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Atsisiunčiamas reikiamas komponentas
-deps-download-body = Atsisiunčiama { $dep_name }, palaukite...
+deps-download-body = Atsisiunčiamas komponentas { $dep_name }, palaukite...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Diegiamas naujinys
@@ -75,7 +75,7 @@ error-header = Įvyko klaida
 setup-error-header = Sąrankos tęsti nepavyko
 setup-disk-space-insufficient = { $app_title } diegimui reikia bent { $required_space } vietos diske. Laisvos vietos yra tik { $available_space }.
 setup-windows-version-unsupported = Šios diegimo programos negalima paleisti, nes jai reikia Windows 7 SP1 arba naujesnės versijos.
-setup-embedded-zip-missing = Nepavyko rasti įtaisytojo zip failo. Kreipkitės į programos kūrėją.
+setup-embedded-zip-missing = Nepavyko rasti įdėtojo zip failo. Kreipkitės į programos kūrėją.
 setup-os-version-required = Šiai programai reikia Windows { $os_version } arba naujesnės versijos.
 setup-cpu-arch-unsupported = Ši programa ({ $machine_arch }) nepalaiko jūsų procesoriaus architektūros.
 setup-stop-app-failed = Nepavyko sustabdyti programos ({ $error }). Uždarykite programą ir bandykite paleisti diegimo programą iš naujo.
@@ -159,9 +159,9 @@ msi-maint-welcome-description = Sąrankos vedlys leis taisyti arba šalinti { $a
 
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = Įdiegties keitimas, taisymas arba šalinimas
-msi-maint-type-description = Pažymėkite norimą atlikti operaciją.
+msi-maint-type-description = Pasirinkite norimą atlikti operaciją.
 msi-maint-change-button = &Keisti
-msi-maint-change-text = Leidžia vartotojams keisti, kurios programos priemonės įdiegtos, ir keisti atskiras priemones.
+msi-maint-change-text = Leidžia vartotojams pasirinkti, kurias programos priemones įdiegti, ir keisti atskiras priemones.
 msi-maint-change-disabled = Šiuo metu keisti negalima.
 msi-maint-repair-button = Ta&isyti
 msi-maint-repair-text = Ištaiso naujausios įdiegties klaidas: sutvarko trūkstamus ar sugadintus failus, nuorodas ir registro įrašus.
@@ -175,7 +175,7 @@ msi-cancel-text = Ar tikrai norite atšaukti { $app_title } diegimą?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Keisti dabartinį paskirties aplanką
-msi-browse-description = Eiti į paskirties aplanką.
+msi-browse-description = Pasirinkite paskirties aplanką.
 msi-browse-combo-label = &Kur ieškoti:
 msi-browse-path-label = &Aplanko pavadinimas:
 
@@ -184,7 +184,7 @@ msi-invalid-dir-text = Nurodytas paskirties aplankas yra netinkamas arba yra nep
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Diske reikalinga vieta
-msi-disk-cost-description = Reikalinga vieta diske pažymėtoms priemonėms diegti.
+msi-disk-cost-description = Reikalinga vieta diske pasirinktoms priemonėms diegti.
 msi-disk-cost-text = Paryškintuose tomuose nepakanka vietos pasirinktoms priemonėms. Galite pašalinti kai kuriuos failus iš paryškintų tomų, įdiegti mažiau priemonių į vietinius diskus arba pasirinkti kitus paskirties diskus.
 
 # MSI Installer UI - Error Dialog
@@ -203,19 +203,19 @@ msi-user-exit-description2 = Norėdami uždaryti sąrankos vedlį, spustelėkite
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Naudojami failai
 msi-files-in-use-description = Kai kurie failai, kuriuos reikia atnaujinti, šiuo metu naudojami.
-msi-files-in-use-text = Šios programos naudoja sąrankos metu būtinus atnaujinti failus. Uždarykite šias programas, tada spustelėkite mygtuką Kartoti, norėdami tęsti diegimą, arba mygtuką Išeiti, norėdami jį atšaukti.
+msi-files-in-use-text = Šios programos naudoja failus, kuriuos reikia atnaujinti sąrankos metu. Uždarykite šias programas, tada spustelėkite mygtuką Kartoti, norėdami tęsti diegimą, arba mygtuką Išeiti, norėdami jį atšaukti.
 msi-files-in-use-exit = I&šeiti
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Naudojami failai
 msi-rm-files-in-use-description = Kai kurie failai, kuriuos reikia atnaujinti, šiuo metu naudojami.
-msi-rm-files-in-use-text = Šios programos naudoja sąrankos metu būtinus atnaujinti failus. Galite leisti sąrankos vedliui automatiškai uždaryti ir pabandyti iš naujo paleisti šias programas arba galite uždaryti jas rankiniu būdu ir spustelėti Gerai, norėdami tęsti diegimą.
+msi-rm-files-in-use-text = Šios programos naudoja failus, kuriuos reikia atnaujinti sąrankos metu. Galite leisti sąrankos vedliui automatiškai uždaryti ir pabandyti iš naujo paleisti šias programas arba galite uždaryti jas rankiniu būdu ir spustelėti Gerai, norėdami tęsti diegimą.
 msi-rm-files-in-use-use-rm = &Automatiškai uždaryti programas ir pabandyti jas paleisti iš naujo baigus diegti.
 msi-rm-files-in-use-dont-use-rm = &Neuždaryti programų. (Reikės iš naujo paleisti kompiuterį.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = { $app_title } sąrankos vedlys tęsia darbą
-msi-resume-description = Sąrankos vedlys baigs diegti { $app_title } jūsų kompiuteryje. Norėdami tęsti, spustelėkite mygtuką Diegti, o norėdami išeiti iš sąrankos vedlio, spustelėkite mygtuką Atšaukti.
+msi-resume-description = Sąrankos vedlys baigs diegti { $app_title } jūsų kompiuteryje. Spustelėkite Diegti, norėdami tęsti, arba spustelėkite Atšaukti, norėdami uždaryti sąrankos vedlį.
 msi-resume-btn-install = &Diegti
 
 # MSI Installer UI - Readme Dialog

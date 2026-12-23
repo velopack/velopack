@@ -37,7 +37,7 @@ overwrite-repair-body = Bu uygulama bilgisayarınızda zaten yüklü. Düzgün �
 overwrite-older-installed = { $app_title } zaten yüklü
 overwrite-update-body = Şu anda { $old_version } sürümü yüklü. { $app_version } sürümüne güncellemek ister misiniz?
 overwrite-newer-installed = { $app_title } ürününün daha yeni bir sürümü zaten yüklü
-overwrite-downgrade-body = Şu anda { $old_version } sürümü yüklü, bu sürüm bu yükleyiciden daha yeni. Sürüm düşürme önerilmez ve sorunlara yol açabilir. Yine de devam edilsin mi?
+overwrite-downgrade-body = Şu anda, bu yükleyicideki sürümden daha yeni olan { $old_version } sürümü yüklü. Sürüm düşürme önerilmez ve sorunlara yol açabilir. Yine de devam edilsin mi?
 overwrite-footer = Şu konuma yüklü: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -50,7 +50,7 @@ uninstall-progress-body = Dosyalar ve kısayollar kaldırılıyor, lütfen bekle
 
 # Install hook failed (install.rs)
 install-hook-header = Yükleme Kısmen Başarılı
-install-hook-body = Yükleme tamamlandı, ancak bazı adımlar başarısız olmuş olabilir. Uygulama düzgün çalışmıyorsa yeniden yüklemeyi deneyebilir veya uygulama yazarıyla iletişime geçebilirsiniz.
+install-hook-body = Yükleme tamamlandı, ancak bazı adımlar başarısız olmuş olabilir. Uygulama düzgün çalışmıyorsa yeniden yüklemeyi deneyebilir veya uygulama geliştiricisiyle iletişime geçebilirsiniz.
 
 # Splash fallback (splash.rs)
 splash-header = { $app_title } yükleniyor
@@ -74,14 +74,14 @@ error-header = Bir Sorun Oluştu
 # Setup error (wix msi)
 setup-error-header = Kurulum Devam Edemedi
 setup-disk-space-insufficient = { $app_title } uygulamasının yüklenebilmesi için en az { $required_space } disk alanı gerekiyor. Yalnızca { $available_space } kullanılabilir alan var.
-setup-windows-version-unsupported = Bu yükleyici Windows 7 SP1 veya üzerini gerektirir ve çalıştırılamaz.
-setup-embedded-zip-missing = Gömülü zip dosyası bulunamadı. Lütfen uygulama yazarıyla iletişime geçin.
+setup-windows-version-unsupported = Bu yükleyici Windows 7 SP1 veya üzerini gerektirdiğinden bu bilgisayarda çalıştırılamaz.
+setup-embedded-zip-missing = Gömülü zip dosyası bulunamadı. Lütfen uygulama geliştiricisiyle iletişime geçin.
 setup-os-version-required = Bu uygulama Windows { $os_version } veya üzerini gerektirir.
 setup-cpu-arch-unsupported = Bu uygulama ({ $machine_arch }) CPU mimarinizi desteklemiyor.
 setup-stop-app-failed = Uygulama durdurulamadı ({ $error }). Lütfen uygulamayı kapatıp yükleyiciyi tekrar çalıştırmayı deneyin.
 setup-remove-dir-failed = Mevcut uygulama dizini kaldırılamadı. Lütfen uygulamayı kapatıp yükleyiciyi tekrar çalıştırmayı deneyin. Sorun devam ederse önce Programlar ve Özellikler üzerinden kaldırmayı veya bilgisayarınızı yeniden başlatmayı deneyin.
-setup-update-exe-missing = Bu yükleyicide kritik bir ikili dosya (Update.exe) eksik. Lütfen uygulama yazarıyla iletişime geçin.
-setup-main-exe-missing = Ana yürütülebilir dosya pakette bulunamadı. Lütfen uygulama yazarıyla iletişime geçin.
+setup-update-exe-missing = Bu yükleyicide kritik bir ikili dosya (Update.exe) eksik. Lütfen uygulama geliştiricisiyle iletişime geçin.
+setup-main-exe-missing = Ana yürütülebilir dosya pakette bulunamadı. Lütfen uygulama geliştiricisiyle iletişime geçin.
 
 # MSI Installer UI - Common
 msi-dlg-title = { $app_title } Kurulumu
@@ -127,7 +127,7 @@ msi-scope-per-machine-description = Yönetici ayrıcalıkları gerektirir
 msi-ready-install-title = { $app_title } ürünü yüklenmeye hazır
 msi-ready-install-text = Yüklemeyi başlatmak için Yükle'yi tıklatın. Yükleme ayarlarınızdan herhangi birini gözden geçirmek veya değiştirmek için Geri'yi tıklatın.
 msi-ready-change-title = { $app_title } ürünü değiştirilmeye hazır
-msi-ready-change-text = Yükleme işlemini değiştirmeye başlamak için Değiştir'i tıklatın. Yükleme ayarlarınızdan herhangi birini gözden geçirmek veya değiştirmek için Geri'yi tıklatın.
+msi-ready-change-text = Yüklemeyi değiştirmeye başlamak için Değiştir'i tıklatın. Yükleme ayarlarınızdan herhangi birini gözden geçirmek veya değiştirmek için Geri'yi tıklatın.
 msi-ready-repair-title = { $app_title } ürünü onarılmaya hazır
 msi-ready-repair-text = Onarımı başlatmak için Onar'ı tıklatın. Yükleme ayarlarınızdan herhangi birini gözden geçirmek veya değiştirmek için Geri'yi tıklatın.
 msi-ready-remove-title = { $app_title } ürünü kaldırılmaya hazır
@@ -174,8 +174,8 @@ msi-maint-remove-disabled = Kaldırma şu anda devre dışı.
 msi-cancel-text = { $app_title } yükleme işlemini iptal etmek istediğinizden emin misiniz?
 
 # MSI Installer UI - Browse Dialog
-msi-browse-title = Geçerli hedef klasörü değiştir
-msi-browse-description = Hedef klasöre gözat.
+msi-browse-title = Geçerli hedef klasörü değiştirin
+msi-browse-description = Hedef klasöre gözatın.
 msi-browse-combo-label = K&onum:
 msi-browse-path-label = K&lasör adı:
 

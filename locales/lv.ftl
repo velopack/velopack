@@ -16,11 +16,11 @@ btn-open-install-dir = Atvērt instalācijas mapi
 btn-ok = Labi
 # Elevation (dialogs_common.rs)
 elevate-header = Nepieciešamas administratora atļaujas
-elevate-body = Lietojumprogrammai { $app_title } ir nepieciešamas administratora atļaujas, lai instalētu versiju { $app_version }. Vai atļaut šī atjauninājuma turpināšanu?
+elevate-body = Lietojumprogrammai { $app_title } ir nepieciešamas administratora atļaujas, lai instalētu versiju { $app_version }. Vai atļaut turpināt šo atjaunināšanu?
 
 # Restart required (prerequisite.rs)
 restart-header = Nepieciešama restartēšana
-restart-body = Datoram ir jāveic restartēšana, pirms uzstādīšana var turpināties. Lūdzu, restartējiet datoru un palaidiet uzstādīšanu vēlreiz.
+restart-body = Lai uzstādīšana varētu turpināties, dators ir jārestartē. Lūdzu, restartējiet datoru un palaidiet uzstādīšanu vēlreiz.
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Nepieciešami papildu komponenti
@@ -62,7 +62,7 @@ deps-download-body = Notiek { $dep_name } lejupielāde, lūdzu, uzgaidiet...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Notiek atjauninājuma instalēšana
-apply-body = Atjaunināšana uz versiju { $app_version }, lūdzu, uzgaidiet...
+apply-body = Notiek atjaunināšana uz versiju { $app_version }, lūdzu, uzgaidiet...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Instalācija bojāta
@@ -74,7 +74,7 @@ error-header = Kaut kas nogāja greizi
 # Setup error (wix msi)
 setup-error-header = Uzstādīšanu nevarēja turpināt
 setup-disk-space-insufficient = { $app_title } instalēšanai ir nepieciešams vismaz { $required_space } diska vietas. Pieejams ir tikai { $available_space }.
-setup-windows-version-unsupported = Šim instalētājam ir nepieciešama Windows 7 SP1 vai jaunāka versija, un to nevar palaist.
+setup-windows-version-unsupported = Šo instalētāju nevar palaist, jo tam ir nepieciešama Windows 7 SP1 vai jaunāka versija.
 setup-embedded-zip-missing = Neizdevās atrast iegulto zip failu. Lūdzu, sazinieties ar lietojumprogrammas izstrādātāju.
 setup-os-version-required = Šai lietojumprogrammai ir nepieciešama Windows { $os_version } vai jaunāka versija.
 setup-cpu-arch-unsupported = Šī lietojumprogramma ({ $machine_arch }) neatbalsta jūsu procesora arhitektūru.
@@ -107,7 +107,7 @@ msi-exit-launch-checkbox = Palaist { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Esiet sveicināts { $app_title } uzstādīšanas vednī!
-msi-prepare-description = Uzgaidiet, līdz uzstādīšanas vednī tiek sagatavoti instalēšanas norādījumi.
+msi-prepare-description = Lūdzu, uzgaidiet, kamēr uzstādīšanas vednis sagatavojas palīdzēt jums veikt instalēšanu.
 
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Lietotāja licences līgums
@@ -143,7 +143,7 @@ msi-ready-btn-update = Atja&unināt
 # MSI Installer UI - Progress Dialog
 msi-progress-installing-title = Notiek { $app_title } instalēšana
 msi-progress-installing-text = Lūdzu, uzgaidiet, kamēr uzstādīšanas vednis instalē { $app_title }.
-msi-progress-changing-title = Notiek { $app_title } maiņa
+msi-progress-changing-title = Notiek { $app_title } mainīšana
 msi-progress-changing-text = Lūdzu, uzgaidiet, kamēr uzstādīšanas vednis maina { $app_title }.
 msi-progress-repairing-title = Notiek { $app_title } labošana
 msi-progress-repairing-text = Lūdzu, uzgaidiet, kamēr uzstādīšanas vednis labo { $app_title }.
@@ -158,9 +158,9 @@ msi-maint-welcome-title = Esiet sveicināts { $app_title } uzstādīšanas vedn�
 msi-maint-welcome-description = Uzstādīšanas vednis ļaus jums labot vai noņemt { $app_title }. Noklikšķiniet uz Tālāk, lai turpinātu, vai uz Atcelt, lai izietu no uzstādīšanas vedņa.
 
 # MSI Installer UI - Maintenance Type Dialog
-msi-maint-type-title = Instalācijas maiņa, labošana vai noņemšana
+msi-maint-type-title = Instalācijas mainīšana, labošana vai noņemšana
 msi-maint-type-description = Atlasiet veicamo darbību.
-msi-maint-change-button = &Mainīt
+msi-maint-change-button = &Mainīt...
 msi-maint-change-text = Ļauj lietotājiem mainīt, kuri programmas līdzekļi ir instalēti, un mainīt atsevišķus līdzekļus.
 msi-maint-change-disabled = Mainīšana pašlaik ir atspējota.
 msi-maint-repair-button = La&bot
@@ -175,7 +175,7 @@ msi-cancel-text = Vai tiešām vēlaties atcelt { $app_title } instalēšanu?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Pašreizējās mērķa mapes maiņa
-msi-browse-description = Meklēt mērķa mapi.
+msi-browse-description = Pārejiet uz mērķa mapi.
 msi-browse-combo-label = &Skatīt šeit:
 msi-browse-path-label = &Mapes nosaukums:
 
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = Faili, kas tiek lietoti
 msi-rm-files-in-use-description = Daži no failiem, kas jāatjaunina, pašlaik tiek lietoti.
 msi-rm-files-in-use-text = Tālāk norādītās lietojumprogrammas izmanto failus, kas ir jāatjaunina šajā uzstādīšanā. Varat ļaut uzstādīšanas vednim automātiski aizvērt un mēģināt restartēt tās, vai arī varat aizvērt tās manuāli un noklikšķināt uz Labi, lai turpinātu instalēšanu.
 msi-rm-files-in-use-use-rm = &Automātiski aizvērt lietojumprogrammas un mēģināt tās restartēt pēc uzstādīšanas pabeigšanas.
-msi-rm-files-in-use-dont-use-rm = &Neaizvērt lietojumprogrammas. (Būs jāveic atkārtota sāknēšana.)
+msi-rm-files-in-use-dont-use-rm = &Neaizvērt lietojumprogrammas. (Būs jārestartē dators.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Notiek { $app_title } uzstādīšanas vedņa atsākšana

@@ -130,7 +130,7 @@ msi-ready-change-title = Bereit zur Änderung von { $app_title }
 msi-ready-change-text = Klicken Sie auf "Ändern", um die Änderung der Installation zu starten. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
 msi-ready-repair-title = Bereit zur Reparatur von { $app_title }
 msi-ready-repair-text = Klicken Sie auf "Reparieren", um die Reparatur zu starten. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
-msi-ready-remove-title = Bereit zur Entfernung von { $app_title }
+msi-ready-remove-title = Bereit zum Entfernen von { $app_title }
 msi-ready-remove-text = Klicken Sie auf "Entfernen", um { $app_title } von Ihrem Computer zu entfernen. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
 msi-ready-update-title = Bereit zum Aktualisieren von { $app_title }
 msi-ready-update-text = Klicken Sie auf "Aktualisieren", um das Update zu starten. Klicken Sie auf "Zurück", um Ihre Installationseinstellungen zu überprüfen oder zu ändern.
@@ -161,10 +161,10 @@ msi-maint-welcome-description = Der Setup-Assistent ermöglicht es Ihnen, { $app
 msi-maint-type-title = Ändern, Reparieren oder Entfernen der Installation
 msi-maint-type-description = Wählen Sie den gewünschten Vorgang aus.
 msi-maint-change-button = &Ändern...
-msi-maint-change-text = Ermöglicht Benutzern, die zu installierenden Programmfunktionen zu ändern und einzelne Funktionen zu ändern.
+msi-maint-change-text = Ermöglicht Benutzern, die Auswahl der installierten Programmfunktionen sowie einzelne Funktionen zu ändern.
 msi-maint-change-disabled = Ändern ist derzeit deaktiviert.
 msi-maint-repair-button = Re&parieren
-msi-maint-repair-text = Repariert Fehler der letzten Installation - behebt fehlende oder beschädigte Dateien, Verknüpfungen und Registrierungseinträge.
+msi-maint-repair-text = Behebt Fehler der letzten Installation – ersetzt fehlende oder beschädigte Dateien, Verknüpfungen und Registrierungseinträge.
 msi-maint-repair-disabled = Reparieren ist derzeit deaktiviert.
 msi-maint-remove-button = &Entfernen
 msi-maint-remove-text = Entfernt { $app_title } von Ihrem Computer.
@@ -185,7 +185,7 @@ msi-invalid-dir-text = Das angegebene Zielverzeichnis ist entweder ungültig ode
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Speicherplatzbedarf
 msi-disk-cost-description = Der für die Installation der ausgewählten Funktionen erforderliche Speicherplatz.
-msi-disk-cost-text = Die hervorgehobenen Volumes verfügen nicht über genügend Speicherplatz für die aktuell ausgewählten Funktionen. Sie können entweder einige Dateien von den hervorgehobenen Volumes entfernen, weniger Funktionen auf dem/den lokalen Laufwerk(en) installieren oder andere Ziellaufwerk(e) auswählen.
+msi-disk-cost-text = Die hervorgehobenen Volumes verfügen nicht über genügend Speicherplatz für die aktuell ausgewählten Funktionen. Sie können entweder einige Dateien von den hervorgehobenen Volumes entfernen, weniger Funktionen auf den lokalen Laufwerken installieren oder andere Ziellaufwerke auswählen.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = Installationsinformationen für { $app_title }
@@ -209,8 +209,8 @@ msi-files-in-use-exit = Be&enden
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Dateien werden verwendet
 msi-rm-files-in-use-description = Einige Dateien, die aktualisiert werden müssen, werden zurzeit verwendet.
-msi-rm-files-in-use-text = Folgende Anwendungen verwenden Dateien, die von diesem Setup aktualisiert werden müssen. Sie können den Setup-Assistenten diese Anwendungen automatisch schließen und neu starten lassen, oder Sie können sie manuell schließen und auf "OK" klicken, um die Installation fortzusetzen.
-msi-rm-files-in-use-use-rm = Anwendungen automatisch &schließen und nach Abschluss des Setups neu starten.
+msi-rm-files-in-use-text = Folgende Anwendungen verwenden Dateien, die von diesem Setup aktualisiert werden müssen. Der Setup-Assistent kann diese Anwendungen automatisch schließen und versuchen, sie neu zu starten. Alternativ können Sie sie manuell schließen und auf "OK" klicken, um die Installation fortzusetzen.
+msi-rm-files-in-use-use-rm = Anwendungen automatisch &schließen und versuchen, sie nach Abschluss des Setups neu zu starten.
 msi-rm-files-in-use-dont-use-rm = Anwendungen &nicht schließen. (Ein Neustart wird erforderlich sein.)
 
 # MSI Installer UI - Resume Dialog

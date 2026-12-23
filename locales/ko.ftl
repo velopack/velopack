@@ -37,7 +37,7 @@ overwrite-repair-body = 이 응용 프로그램은 이미 컴퓨터에 설치되
 overwrite-older-installed = { $app_title }이(가) 이미 설치되어 있습니다
 overwrite-update-body = 현재 버전 { $old_version }이(가) 설치되어 있습니다. 버전 { $app_version }(으)로 업데이트하시겠습니까?
 overwrite-newer-installed = { $app_title }의 더 최신 버전이 이미 설치되어 있습니다
-overwrite-downgrade-body = 현재 버전 { $old_version }이(가) 설치되어 있으며, 이 설치 프로그램보다 최신 버전입니다. 다운그레이드는 권장되지 않으며 문제가 발생할 수 있습니다. 계속하시겠습니까?
+overwrite-downgrade-body = 현재 버전 { $old_version }이(가) 설치되어 있으며, 이 설치 프로그램보다 최신 버전입니다. 다운그레이드는 권장되지 않으며 문제가 발생할 수 있습니다. 그래도 계속하시겠습니까?
 overwrite-footer = 설치 위치: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = 포함된 zip 파일을 찾을 수 없습니다. �
 setup-os-version-required = 이 응용 프로그램에는 Windows { $os_version } 이상이 필요합니다.
 setup-cpu-arch-unsupported = 이 응용 프로그램({ $machine_arch })은 사용자의 CPU 아키텍처를 지원하지 않습니다.
 setup-stop-app-failed = 응용 프로그램을 중지하지 못했습니다({ $error }). 응용 프로그램을 닫고 설치 프로그램을 다시 실행해 보십시오.
-setup-remove-dir-failed = 기존 응용 프로그램 폴더를 제거하지 못했습니다. 응용 프로그램을 닫고 설치 프로그램을 다시 실행해 보십시오. 문제가 계속되면 먼저 프로그램 및 기능에서 제거하거나 컴퓨터를 다시 시작해 보십시오.
+setup-remove-dir-failed = 기존 응용 프로그램 폴더를 제거하지 못했습니다. 응용 프로그램을 닫고 설치 프로그램을 다시 실행해 보십시오. 문제가 계속되면 먼저 [프로그램 및 기능]에서 제거하거나 컴퓨터를 다시 시작해 보십시오.
 setup-update-exe-missing = 이 설치 프로그램에 중요한 바이너리(Update.exe)가 없습니다. 응용 프로그램 작성자에게 문의하십시오.
 setup-main-exe-missing = 패키지에서 기본 실행 파일을 찾을 수 없습니다. 응용 프로그램 작성자에게 문의하십시오.
 
@@ -98,7 +98,7 @@ msi-btn-ignore = 무시(&I)
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = { $app_title } 설치 마법사 시작
 msi-welcome-description = 설치 마법사가 { $app_title }을(를) 컴퓨터에 설치합니다. 계속하려면 [다음]을 클릭하고 설치 마법사를 끝내려면 [취소]를 클릭하십시오.
-msi-welcome-update-description = 설치 마법사에서 컴퓨터의 { $app_title }을(를) 업데이트합니다. 계속하려면 [다음]을 클릭하고 설치 마법사를 끝내려면 [취소]를 클릭하십시오.
+msi-welcome-update-description = 설치 마법사가 컴퓨터의 { $app_title }을(를) 업데이트합니다. 계속하려면 [다음]을 클릭하고 설치 마법사를 끝내려면 [취소]를 클릭하십시오.
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = { $app_title } 설치 마법사를 완료했습니다
@@ -161,10 +161,10 @@ msi-maint-welcome-description = 설치 마법사로 { $app_title }을(를) 복�
 msi-maint-type-title = 설치 변경, 복구 또는 제거
 msi-maint-type-description = 수행할 작업을 선택하십시오.
 msi-maint-change-button = 변경(&C)...
-msi-maint-change-text = 설치된 프로그램 기능 및 개별 기능을 변경할 수 있습니다.
+msi-maint-change-text = 설치할 프로그램 기능을 선택하고 개별 기능을 변경할 수 있습니다.
 msi-maint-change-disabled = 변경은 현재 사용할 수 없습니다.
 msi-maint-repair-button = 복구(&R)
-msi-maint-repair-text = 가장 최근 설치의 오류를 복구합니다. 손실되거나 손상된 파일, 바로 가기 및 레지스트리 항목을 수정합니다.
+msi-maint-repair-text = 가장 최근 설치의 오류를 복구합니다. 누락되거나 손상된 파일, 바로 가기 및 레지스트리 항목을 수정합니다.
 msi-maint-repair-disabled = 복구는 현재 사용할 수 없습니다.
 msi-maint-remove-button = 제거(&M)
 msi-maint-remove-text = 컴퓨터에서 { $app_title }을(를) 제거합니다.
@@ -175,7 +175,7 @@ msi-cancel-text = { $app_title } 설치를 취소하시겠습니까?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = 현재 대상 폴더 변경
-msi-browse-description = 대상 폴더로 이동합니다.
+msi-browse-description = 대상 폴더를 찾아 선택하십시오.
 msi-browse-combo-label = 위치(&L):
 msi-browse-path-label = 폴더 이름(&D):
 
@@ -203,14 +203,14 @@ msi-user-exit-description2 = 설치 마법사를 끝내려면 [마침] 단추를
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = 사용 중인 파일
 msi-files-in-use-description = 업데이트해야 할 일부 파일을 현재 사용하고 있습니다.
-msi-files-in-use-text = 이 설치를 통해 업데이트해야 하는 파일을 다음 응용 프로그램에서 사용하고 있습니다. 해당 응용 프로그램을 닫은 후 [다시 시도]를 클릭하여 설치를 계속하거나 [끝내기]를 클릭하여 설치를 취소하십시오.
+msi-files-in-use-text = 이 설치 프로그램이 업데이트해야 하는 파일을 다음 응용 프로그램에서 사용하고 있습니다. 해당 응용 프로그램을 닫은 후 [다시 시도]를 클릭하여 설치를 계속하거나 [끝내기]를 클릭하여 설치를 취소하십시오.
 msi-files-in-use-exit = 끝내기(&X)
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = 사용 중인 파일
 msi-rm-files-in-use-description = 업데이트해야 할 일부 파일을 현재 사용하고 있습니다.
-msi-rm-files-in-use-text = 이 설치 프로그램이 업데이트해야 하는 파일을 다음 응용 프로그램에서 사용하고 있습니다. 설치 마법사가 자동으로 해당 응용 프로그램을 닫고 다시 시작하도록 하거나, 수동으로 닫은 후 [확인]을 클릭하여 설치를 계속할 수 있습니다.
-msi-rm-files-in-use-use-rm = 응용 프로그램을 자동으로 닫고(&C) 설치가 완료된 후 다시 시작을 시도합니다.
+msi-rm-files-in-use-text = 이 설치 프로그램이 업데이트해야 하는 파일을 다음 응용 프로그램에서 사용하고 있습니다. 설치 마법사가 자동으로 해당 응용 프로그램을 닫고 다시 시작을 시도하도록 하거나, 수동으로 닫은 후 [확인]을 클릭하여 설치를 계속할 수 있습니다.
+msi-rm-files-in-use-use-rm = 응용 프로그램을 자동으로 닫고 설치 완료 후 다시 시작을 시도합니다(&C).
 msi-rm-files-in-use-dont-use-rm = 응용 프로그램을 닫지 않습니다(&D). (다시 부팅해야 합니다.)
 
 # MSI Installer UI - Resume Dialog

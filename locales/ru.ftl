@@ -16,7 +16,7 @@ btn-open-install-dir = Открыть папку установки
 btn-ok = ОК
 # Elevation (dialogs_common.rs)
 elevate-header = Требуются права администратора
-elevate-body = Для установки версии { $app_version } приложению { $app_title } требуются права администратора. Разрешить продолжить обновление?
+elevate-body = Для установки версии { $app_version } приложению { $app_title } требуются права администратора. Продолжить обновление?
 
 # Restart required (prerequisite.rs)
 restart-header = Требуется перезагрузка
@@ -27,16 +27,16 @@ missing-deps-header = Требуются дополнительные компо
 missing-deps-body = Для работы { $app_title } сначала нужно установить: { $deps }. Загрузить и установить их сейчас?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = Удаление завершено с предупреждениями
+uninstall-errors-header = Удаление завершено с ошибками
 uninstall-errors-body = Приложение { $app_title } удалено, но некоторые файлы или папки удалить не удалось. Вы можете удалить их вручную или переустановить приложение и попробовать удалить его снова.
-uninstall-errors-log = Подробности сохранены в: { $path }
+uninstall-errors-log = Подробности сохранены в файле: { $path }
 
 # Overwrite/repair dialog (install.rs)
 overwrite-already-installed = Приложение { $app_title } уже установлено
 overwrite-repair-body = Это приложение уже установлено на вашем компьютере. Если оно работает неправильно, его можно попробовать восстановить, выполнив переустановку.
 overwrite-older-installed = Приложение { $app_title } уже установлено
 overwrite-update-body = Сейчас установлена версия { $old_version }. Обновить до версии { $app_version }?
-overwrite-newer-installed = Установлена более новая версия { $app_title }
+overwrite-newer-installed = Уже установлена более новая версия { $app_title }
 overwrite-downgrade-body = Сейчас установлена версия { $old_version }, которая новее, чем в этом установщике. Понижать версию не рекомендуется, это может вызвать проблемы. Всё равно продолжить?
 overwrite-footer = Папка установки: { $path }
 
@@ -46,7 +46,7 @@ uninstall-body = Приложение успешно удалено с ваше�
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = Удаление { $app_title }
-uninstall-progress-body = Удаление файлов и ярлыков, пожалуйста, подождите…
+uninstall-progress-body = Удаление файлов и ярлыков. Пожалуйста, подождите…
 
 # Install hook failed (install.rs)
 install-hook-header = Установка завершена частично
@@ -54,18 +54,18 @@ install-hook-body = Установка завершена, но некоторы
 
 # Splash fallback (splash.rs)
 splash-header = Установка { $app_title }
-splash-body = Установка { $app_title } { $app_version }, пожалуйста, подождите…
+splash-body = Установка { $app_title } { $app_version }. Пожалуйста, подождите…
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Загрузка необходимого компонента
-deps-download-body = Загрузка { $dep_name }, пожалуйста, подождите…
+deps-download-body = Загрузка { $dep_name }. Пожалуйста, подождите…
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Установка обновления
-apply-body = Обновление до версии { $app_version }, пожалуйста, подождите…
+apply-body = Обновление до версии { $app_version }. Пожалуйста, подождите…
 
 # Start error (start_windows_impl.rs)
-start-corrupt-header = Установка повреждена
+start-corrupt-header = Приложение повреждено
 start-corrupt-body = Приложение не может быть запущено, так как некоторые из его файлов отсутствуют или повреждены. Переустановите приложение, чтобы решить эту проблему.
 
 # Generic error
@@ -101,7 +101,7 @@ msi-welcome-description = Мастер установки установит { $
 msi-welcome-update-description = Мастер установки обновит { $app_title } на вашем компьютере. Нажмите «Далее» для продолжения или «Отмена» для выхода из мастера установки.
 
 # MSI Installer UI - Exit Dialog
-msi-exit-title = Мастер установки { $app_title } завершён
+msi-exit-title = Работа мастера установки { $app_title } завершена
 msi-exit-description = Нажмите кнопку «Готово» для выхода из мастера установки.
 msi-exit-launch-checkbox = Запустить { $app_title }
 
@@ -127,13 +127,13 @@ msi-scope-per-machine-description = Требуются права админис
 msi-ready-install-title = Всё готово для установки { $app_title }
 msi-ready-install-text = Нажмите «Установить» для начала установки. Нажмите «Назад» для просмотра или изменения параметров установки.
 msi-ready-change-title = Всё готово для изменения { $app_title }
-msi-ready-change-text = Нажмите «Изменить» для начала изменения установки. Нажмите «Назад» для просмотра или изменения параметров.
+msi-ready-change-text = Нажмите «Изменить» для начала изменения установки. Нажмите «Назад» для просмотра или изменения параметров установки.
 msi-ready-repair-title = Всё готово для восстановления { $app_title }
-msi-ready-repair-text = Нажмите «Восстановить» для начала восстановления. Нажмите «Назад» для просмотра или изменения параметров.
+msi-ready-repair-text = Нажмите «Восстановить» для начала восстановления. Нажмите «Назад» для просмотра или изменения параметров установки.
 msi-ready-remove-title = Всё готово для удаления { $app_title }
-msi-ready-remove-text = Нажмите «Удалить» для удаления { $app_title } с вашего компьютера. Нажмите «Назад» для просмотра или изменения параметров.
+msi-ready-remove-text = Нажмите «Удалить» для удаления { $app_title } с вашего компьютера. Нажмите «Назад» для просмотра или изменения параметров установки.
 msi-ready-update-title = Всё готово для обновления { $app_title }
-msi-ready-update-text = Нажмите «Обновить» для начала обновления. Нажмите «Назад» для просмотра или изменения параметров.
+msi-ready-update-text = Нажмите «Обновить» для начала обновления. Нажмите «Назад» для просмотра или изменения параметров установки.
 msi-ready-btn-install = &Установить
 msi-ready-btn-change = &Изменить
 msi-ready-btn-repair = &Восстановить
@@ -161,10 +161,10 @@ msi-maint-welcome-description = Мастер установки позволит
 msi-maint-type-title = Изменение, восстановление или удаление
 msi-maint-type-description = Выберите нужную операцию.
 msi-maint-change-button = &Изменить...
-msi-maint-change-text = Позволяет изменить установленные компоненты программы.
+msi-maint-change-text = Позволяет изменить состав установленных компонентов программы и параметры отдельных компонентов.
 msi-maint-change-disabled = Изменение в настоящее время недоступно.
 msi-maint-repair-button = &Восстановить
-msi-maint-repair-text = Исправляет ошибки установки — восстанавливает отсутствующие или повреждённые файлы, ярлыки и записи реестра.
+msi-maint-repair-text = Исправляет ошибки последней установки — восстанавливает отсутствующие или повреждённые файлы, ярлыки и записи реестра.
 msi-maint-repair-disabled = Восстановление в настоящее время недоступно.
 msi-maint-remove-button = &Удалить
 msi-maint-remove-text = Удаляет { $app_title } с вашего компьютера.
@@ -191,13 +191,13 @@ msi-disk-cost-text = На выделенных томах недостаточн
 msi-error-dlg-title = { $app_title } — Информация установщика
 
 # MSI Installer UI - Fatal Error Dialog
-msi-fatal-title = Мастер установки { $app_title } завершился преждевременно
-msi-fatal-description1 = Установка { $app_title } была прервана. Ваша система не была изменена. Для установки программы позже запустите установку повторно.
+msi-fatal-title = Работа мастера установки { $app_title } завершена преждевременно
+msi-fatal-description1 = Установка { $app_title } была прервана. Ваша система не была изменена. Чтобы установить программу позже, запустите установку снова.
 msi-fatal-description2 = Нажмите кнопку «Готово» для выхода из мастера установки.
 
 # MSI Installer UI - User Exit Dialog
-msi-user-exit-title = Мастер установки { $app_title } был прерван
-msi-user-exit-description1 = Установка { $app_title } была прервана. Ваша система не была изменена. Для установки программы позже запустите установку повторно.
+msi-user-exit-title = Работа мастера установки { $app_title } была прервана
+msi-user-exit-description1 = Установка { $app_title } была прервана. Ваша система не была изменена. Чтобы установить программу позже, запустите установку снова.
 msi-user-exit-description2 = Нажмите кнопку «Готово» для выхода из мастера установки.
 
 # MSI Installer UI - Files In Use Dialog
@@ -214,7 +214,7 @@ msi-rm-files-in-use-use-rm = Автоматически &закрыть прил
 msi-rm-files-in-use-dont-use-rm = &Не закрывать приложения. (Потребуется перезагрузка.)
 
 # MSI Installer UI - Resume Dialog
-msi-resume-title = Возобновление мастера установки { $app_title }
+msi-resume-title = Возобновление работы мастера установки { $app_title }
 msi-resume-description = Мастер установки завершит установку { $app_title } на ваш компьютер. Нажмите «Установить» для продолжения или «Отмена» для выхода из мастера установки.
 msi-resume-btn-install = &Установить
 

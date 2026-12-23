@@ -75,7 +75,7 @@ error-header = Algo salió mal
 setup-error-header = La instalación no pudo continuar
 setup-disk-space-insufficient = { $app_title } requiere al menos { $required_space } de espacio en disco para instalarse. Solo hay { $available_space } disponibles.
 setup-windows-version-unsupported = Este instalador requiere Windows 7 SP1 o posterior y no puede ejecutarse.
-setup-embedded-zip-missing = No se pudo encontrar el archivo zip integrado. Póngase en contacto con el autor de la aplicación.
+setup-embedded-zip-missing = No se pudo encontrar el archivo zip incrustado. Póngase en contacto con el autor de la aplicación.
 setup-os-version-required = Esta aplicación requiere Windows { $os_version } o posterior.
 setup-cpu-arch-unsupported = Esta aplicación ({ $machine_arch }) no es compatible con la arquitectura de su CPU.
 setup-stop-app-failed = No se pudo detener la aplicación ({ $error }). Cierre la aplicación e intente ejecutar el instalador de nuevo.
@@ -164,7 +164,7 @@ msi-maint-change-button = &Cambiar...
 msi-maint-change-text = Permite a los usuarios cambiar qué características del programa se instalan y cambiar características individuales.
 msi-maint-change-disabled = Cambiar está deshabilitado actualmente.
 msi-maint-repair-button = Re&parar
-msi-maint-repair-text = Repara errores en la instalación más reciente - corrige archivos, accesos directos y entradas de Registro que faltan o están dañados.
+msi-maint-repair-text = Repara errores en la instalación más reciente: corrige archivos, accesos directos y entradas del Registro que faltan o están dañados.
 msi-maint-repair-disabled = Reparar está deshabilitado actualmente.
 msi-maint-remove-button = &Quitar
 msi-maint-remove-text = Quita { $app_title } de su equipo.
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = Archivos en uso
 msi-rm-files-in-use-description = Algunos archivos que es necesario actualizar se están utilizando en este momento.
 msi-rm-files-in-use-text = Las siguientes aplicaciones están utilizando archivos que el programa de instalación debe actualizar. Puede dejar que el Asistente para la instalación cierre e intente reiniciar estas aplicaciones automáticamente, o puede cerrarlas manualmente y hacer clic en Aceptar para continuar con la instalación.
 msi-rm-files-in-use-use-rm = &Cerrar automáticamente las aplicaciones e intentar reiniciarlas después de que finalice la instalación.
-msi-rm-files-in-use-dont-use-rm = &No cerrar las aplicaciones. (Será necesario reiniciar.)
+msi-rm-files-in-use-dont-use-rm = &No cerrar las aplicaciones. (Será necesario reiniciar el equipo.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Reanudando el Asistente para la instalación de { $app_title }

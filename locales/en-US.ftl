@@ -50,7 +50,7 @@ uninstall-progress-body = Removing files and shortcuts, please wait...
 
 # Install hook failed (install.rs)
 install-hook-header = Install Partially Succeeded
-install-hook-body = Installation has completed, but some steps may have failed. If the application does not work correctly you can try re-installing or contacting the application author.
+install-hook-body = Installation has completed, but some steps may have failed. If the application does not work correctly, you can try reinstalling it or contacting the application author.
 
 # Splash fallback (splash.rs)
 splash-header = Installing { $app_title }
@@ -78,8 +78,8 @@ setup-windows-version-unsupported = This installer requires Windows 7 SP1 or lat
 setup-embedded-zip-missing = Could not find embedded zip file. Please contact the application author.
 setup-os-version-required = This application requires Windows { $os_version } or later.
 setup-cpu-arch-unsupported = This application ({ $machine_arch }) does not support your CPU architecture.
-setup-stop-app-failed = Failed to stop application ({ $error }), please close the application and try running the installer again.
-setup-remove-dir-failed = Failed to remove existing application directory, please close the application and try running the installer again. If the issue persists, try uninstalling first via Programs & Features, or restarting your computer.
+setup-stop-app-failed = Failed to stop the application ({ $error }). Please close the application and try running the installer again.
+setup-remove-dir-failed = Failed to remove the existing application directory. Please close the application and try running the installer again. If the issue persists, try uninstalling first via Programs and Features, or restarting your computer.
 setup-update-exe-missing = This installer is missing a critical binary (Update.exe). Please contact the application author.
 setup-main-exe-missing = The main executable could not be found in the package. Please contact the application author.
 

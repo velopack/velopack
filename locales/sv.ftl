@@ -24,7 +24,7 @@ restart-body = Din dator måste startas om innan installationen kan fortsätta. 
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Ytterligare komponenter krävs
-missing-deps-body = { $app_title } behöver att följande installeras först: { $deps }. Vill du hämta och installera dem nu?
+missing-deps-body = { $app_title } kräver att följande komponenter installeras först: { $deps }. Vill du hämta och installera dem nu?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Avinstallationen slutfördes med problem
@@ -37,8 +37,8 @@ overwrite-repair-body = Det här programmet är redan installerat på din dator.
 overwrite-older-installed = { $app_title } är redan installerat
 overwrite-update-body = Version { $old_version } är installerad för närvarande. Vill du uppdatera till version { $app_version }?
 overwrite-newer-installed = En nyare version av { $app_title } är redan installerad
-overwrite-downgrade-body = Version { $old_version } är installerad för närvarande, vilket är nyare än det här installationsprogrammet. Nedgradering rekommenderas inte och kan orsaka problem. Vill du fortsätta ändå?
-overwrite-footer = Installerad på: { $path }
+overwrite-downgrade-body = Version { $old_version } är installerad för närvarande och är nyare än versionen i det här installationsprogrammet. Nedgradering rekommenderas inte och kan orsaka problem. Vill du fortsätta ändå?
+overwrite-footer = Installationsplats: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Avinstallation klar
@@ -129,11 +129,11 @@ msi-ready-install-text = Klicka på Installera för att påbörja installationen
 msi-ready-change-title = Klart för ändring av { $app_title }
 msi-ready-change-text = Klicka på Ändra för att börja ändra installationen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-repair-title = Klart för reparation av { $app_title }
-msi-ready-repair-text = Klicka på Reparera för att börja reparationen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
+msi-ready-repair-text = Klicka på Reparera för att påbörja reparationen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-remove-title = Klart för borttagning av { $app_title }
 msi-ready-remove-text = Klicka på Ta bort för att ta bort { $app_title } från din dator. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-update-title = Klart för uppdatering av { $app_title }
-msi-ready-update-text = Klicka på Uppdatera för att börja uppdateringen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
+msi-ready-update-text = Klicka på Uppdatera för att påbörja uppdateringen. Klicka på Föregående för att granska eller ändra någon installationsinställning.
 msi-ready-btn-install = &Installera
 msi-ready-btn-change = &Ändra
 msi-ready-btn-repair = Re&parera
@@ -210,7 +210,7 @@ msi-files-in-use-exit = A&vsluta
 msi-rm-files-in-use-title = Filer som används
 msi-rm-files-in-use-description = Några filer som behöver uppdateras används just nu.
 msi-rm-files-in-use-text = Följande program använder filer som behöver uppdateras av den här installationen. Du kan låta installationsguiden automatiskt stänga och försöka starta om dessa program eller så kan du stänga dem manuellt och klicka på OK för att fortsätta installationen.
-msi-rm-files-in-use-use-rm = Stäng &automatiskt program och försök starta om dem efter att installationen är klar.
+msi-rm-files-in-use-use-rm = Stäng programmen &automatiskt och försök starta om dem när installationen är klar.
 msi-rm-files-in-use-dont-use-rm = Stäng &inte programmen. (En omstart kommer att krävas.)
 
 # MSI Installer UI - Resume Dialog

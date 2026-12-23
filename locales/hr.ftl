@@ -37,8 +37,8 @@ overwrite-repair-body = Ova aplikacija već je instalirana na vašem računalu. 
 overwrite-older-installed = Aplikacija { $app_title } već je instalirana
 overwrite-update-body = Trenutno je instalirana verzija { $old_version }. Želite li ažurirati na verziju { $app_version }?
 overwrite-newer-installed = Novija verzija aplikacije { $app_title } već je instalirana
-overwrite-downgrade-body = Trenutno je instalirana verzija { $old_version }, koja je novija od ove instalacije. Vraćanje na stariju verziju se ne preporučuje i može uzrokovati probleme. Želite li ipak nastaviti?
-overwrite-footer = Instalirano na: { $path }
+overwrite-downgrade-body = Trenutno je instalirana verzija { $old_version }, koja je novija od verzije u ovom instalacijskom programu. Vraćanje na stariju verziju ne preporučuje se i može uzrokovati probleme. Želite li ipak nastaviti?
+overwrite-footer = Instalirano u: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Deinstalacija je dovršena
@@ -74,13 +74,13 @@ error-header = Nešto je pošlo po krivu
 # Setup error (wix msi)
 setup-error-header = Instalaciju nije moguće nastaviti
 setup-disk-space-insufficient = { $app_title } zahtijeva najmanje { $required_space } prostora na disku za instalaciju. Dostupno je samo { $available_space }.
-setup-windows-version-unsupported = Ova instalacija zahtijeva Windows 7 SP1 ili noviji i ne može se pokrenuti.
+setup-windows-version-unsupported = Ovaj instalacijski program zahtijeva Windows 7 SP1 ili noviji i ne može se pokrenuti.
 setup-embedded-zip-missing = Ugrađena zip datoteka nije pronađena. Obratite se autoru aplikacije.
 setup-os-version-required = Ova aplikacija zahtijeva Windows { $os_version } ili noviji.
 setup-cpu-arch-unsupported = Ova aplikacija ({ $machine_arch }) ne podržava arhitekturu vašeg procesora.
 setup-stop-app-failed = Zaustavljanje aplikacije nije uspjelo ({ $error }), zatvorite aplikaciju i pokušajte ponovno pokrenuti instalaciju.
 setup-remove-dir-failed = Uklanjanje postojeće mape aplikacije nije uspjelo, zatvorite aplikaciju i pokušajte ponovno pokrenuti instalaciju. Ako se problem nastavi, pokušajte prvo deinstalirati putem stavke Programi i značajke ili ponovno pokrenite računalo.
-setup-update-exe-missing = Ovoj instalaciji nedostaje ključna binarna datoteka (Update.exe). Obratite se autoru aplikacije.
+setup-update-exe-missing = Ovom instalacijskom programu nedostaje ključna binarna datoteka (Update.exe). Obratite se autoru aplikacije.
 setup-main-exe-missing = Glavna izvršna datoteka nije pronađena u paketu. Obratite se autoru aplikacije.
 
 # MSI Installer UI - Common
@@ -161,7 +161,7 @@ msi-maint-welcome-description = Čarobnjak za instalaciju omogućuje popravak il
 msi-maint-type-title = Promjena, popravak i uklanjanje instalacije
 msi-maint-type-description = Odaberite operaciju koju želite izvesti.
 msi-maint-change-button = &Promijeni...
-msi-maint-change-text = Omogućuje korisnicima promjenu instaliranih značajki programa i promjenu pojedinačnih značajki.
+msi-maint-change-text = Omogućuje korisnicima odabir značajki programa koje će biti instalirane i promjenu pojedinačnih značajki.
 msi-maint-change-disabled = Promjena je trenutno onemogućena.
 msi-maint-repair-button = P&opravi
 msi-maint-repair-text = Otklanja pogreške najnovije instalacije popravljanjem oštećenih datoteka, prečaca i unosa u registar te dodavanjem onih koji nedostaju.
@@ -185,10 +185,10 @@ msi-invalid-dir-text = Navedena odredišna mapa nije važeća ili se nalazi na n
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Potreban prostor na disku
 msi-disk-cost-description = Potreban slobodan prostor na disku za instalaciju odabranih značajki.
-msi-disk-cost-text = Na označenim jedinicama nema dovoljno slobodnog prostora na disku za trenutno odabrane značajke. Možete ukloniti neke datoteke s označenih jedinica, instalirati manje značajki na lokalne pogone ili odabrati neki drugi odredišni disk.
+msi-disk-cost-text = Na označenim jedinicama nema dovoljno slobodnog prostora na disku za trenutno odabrane značajke. Možete ukloniti neke datoteke s označenih jedinica, instalirati manje značajki na lokalne pogone ili odabrati neki drugi odredišni pogon.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = { $app_title } – informacije programa za instalaciju
+msi-error-dlg-title = { $app_title } – informacije instalacijskog programa
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Čarobnjak za instalaciju programa { $app_title } završio je prerano
@@ -220,7 +220,7 @@ msi-resume-btn-install = &Instaliraj
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Važne informacije
-msi-readme-description = Molimo pročitajte sljedeće informacije prije nastavka.
+msi-readme-description = Pročitajte sljedeće informacije prije nastavka.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = Novija verzija programa { $app_title } već je instalirana.

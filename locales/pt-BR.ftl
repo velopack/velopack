@@ -66,7 +66,7 @@ apply-body = Atualizando para a versão { $app_version }, aguarde...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Instalação danificada
-start-corrupt-body = Este aplicativo não pode iniciar porque alguns de seus arquivos estão ausentes ou danificados. Reinstale o aplicativo para corrigir isso.
+start-corrupt-body = Este aplicativo não pode ser iniciado porque alguns de seus arquivos estão ausentes ou danificados. Reinstale o aplicativo para corrigir isso.
 
 # Generic error
 error-header = Algo deu errado
@@ -97,7 +97,7 @@ msi-btn-ignore = &Ignorar
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Bem-vindo ao Assistente para Instalação do { $app_title }
-msi-welcome-description = O Assistente para Instalação vai instalar o { $app_title } no seu computador. Clique em Avançar para continuar ou em Cancelar para sair do Assistente para Instalação.
+msi-welcome-description = O Assistente para Instalação instalará o { $app_title } no seu computador. Clique em Avançar para continuar ou em Cancelar para sair do Assistente para Instalação.
 msi-welcome-update-description = O Assistente para Instalação atualizará o { $app_title } no seu computador. Clique em Avançar para continuar ou em Cancelar para sair do Assistente para Instalação.
 
 # MSI Installer UI - Exit Dialog
@@ -185,7 +185,7 @@ msi-invalid-dir-text = O diretório de destino especificado é inválido ou est�
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Requisitos de espaço em disco
 msi-disk-cost-description = Espaço em disco necessário para a instalação dos recursos selecionados.
-msi-disk-cost-text = Os volumes realçados não possuem espaço em disco suficiente disponível para os recursos selecionados atualmente. Você pode remover arquivos dos volumes realçados, escolher instalar menos recursos nas unidades locais, ou selecionar unidades de destino diferentes.
+msi-disk-cost-text = Os volumes realçados não possuem espaço em disco suficiente disponível para os recursos selecionados atualmente. Você pode remover arquivos dos volumes realçados, escolher instalar menos recursos nas unidades locais ou selecionar unidades de destino diferentes.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = Informações do instalador do { $app_title }
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = Arquivos em uso
 msi-rm-files-in-use-description = Alguns arquivos que precisam ser atualizados estão em uso.
 msi-rm-files-in-use-text = Os aplicativos a seguir estão usando arquivos que precisam ser atualizados por esta instalação. Você pode permitir que o Assistente para Instalação feche automaticamente e tente reiniciar esses aplicativos ou pode fechá-los manualmente e clicar em OK para continuar a instalação.
 msi-rm-files-in-use-use-rm = &Fechar automaticamente os aplicativos e tentar reiniciá-los após a conclusão da instalação.
-msi-rm-files-in-use-dont-use-rm = &Não fechar os aplicativos. (Será necessário reinicializar.)
+msi-rm-files-in-use-dont-use-rm = &Não fechar os aplicativos. (Será necessário reiniciar o computador.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Continuando o Assistente para Instalação do { $app_title }

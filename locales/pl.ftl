@@ -35,7 +35,7 @@ uninstall-errors-log = Szczegóły zapisano w: { $path }
 overwrite-already-installed = Aplikacja { $app_title } jest już zainstalowana
 overwrite-repair-body = Ta aplikacja jest już zainstalowana na komputerze. Jeśli nie działa poprawnie, możesz spróbować ją naprawić przez ponowną instalację.
 overwrite-older-installed = Aplikacja { $app_title } jest już zainstalowana
-overwrite-update-body = Obecnie zainstalowana jest wersja { $old_version }. Czy chcesz zaktualizować do wersji { $app_version }?
+overwrite-update-body = Obecnie zainstalowana jest wersja { $old_version }. Czy chcesz zaktualizować aplikację do wersji { $app_version }?
 overwrite-newer-installed = Nowsza wersja aplikacji { $app_title } jest już zainstalowana
 overwrite-downgrade-body = Obecnie zainstalowana jest wersja { $old_version }, która jest nowsza niż ten instalator. Obniżanie wersji nie jest zalecane i może powodować problemy. Kontynuować mimo to?
 overwrite-footer = Zainstalowano w: { $path }
@@ -161,7 +161,7 @@ msi-maint-welcome-description = Kreator instalacji pozwala naprawić lub usuną�
 msi-maint-type-title = Zmienianie, naprawa lub usuwanie instalacji
 msi-maint-type-description = Wybierz operację, którą chcesz wykonać.
 msi-maint-change-button = Z&mień...
-msi-maint-change-text = Pozwala użytkownikom zmienić, które funkcje programu są zainstalowane, oraz zmienić poszczególne funkcje.
+msi-maint-change-text = Pozwala użytkownikom zmienić zestaw zainstalowanych funkcji programu oraz poszczególne funkcje.
 msi-maint-change-disabled = Zmiana jest obecnie wyłączona.
 msi-maint-repair-button = &Napraw
 msi-maint-repair-text = Naprawia błędy w najnowszej instalacji — rozwiązuje problemy z brakującymi lub uszkodzonymi plikami, skrótami i wpisami rejestru.
@@ -209,13 +209,13 @@ msi-files-in-use-exit = Z&akończ
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Pliki w użyciu
 msi-rm-files-in-use-description = Niektóre pliki wymagające aktualizacji są obecnie używane.
-msi-rm-files-in-use-text = Poniższe aplikacje korzystają z plików, które wymagają zaktualizowania za pomocą tego instalatora. Możesz zezwolić, aby Kreator instalacji automatycznie zamknął te aplikacje i spróbował uruchomić je ponownie po zakończeniu instalacji, lub zamknąć je ręcznie i kliknąć OK, aby kontynuować instalację.
+msi-rm-files-in-use-text = Poniższe aplikacje korzystają z plików, które wymagają zaktualizowania za pomocą tego instalatora. Możesz zezwolić, aby Kreator instalacji automatycznie zamknął te aplikacje i spróbował uruchomić je ponownie, lub zamknąć je ręcznie i kliknąć przycisk OK, aby kontynuować instalację.
 msi-rm-files-in-use-use-rm = Automatycznie &zamknij aplikacje i spróbuj uruchomić je ponownie po zakończeniu instalacji.
-msi-rm-files-in-use-dont-use-rm = &Nie zamykaj aplikacji. (Wymagane będzie ponowne uruchomienie.)
+msi-rm-files-in-use-dont-use-rm = &Nie zamykaj aplikacji. (Wymagane ponowne uruchomienie komputera.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Wznawianie pracy Kreatora instalacji produktu { $app_title }
-msi-resume-description = Kreator instalacji dokończy instalację produktu { $app_title } na tym komputerze. Kliknij przycisk Zainstaluj, aby kontynuować, lub kliknij przycisk Anuluj, aby zakończyć pracę Kreatora instalacji.
+msi-resume-description = Kreator instalacji dokończy instalację produktu { $app_title } na tym komputerze. Kliknij przycisk Zainstaluj, aby kontynuować, lub Anuluj, aby zakończyć pracę Kreatora instalacji.
 msi-resume-btn-install = &Zainstaluj
 
 # MSI Installer UI - Readme Dialog

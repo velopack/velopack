@@ -2,14 +2,14 @@
 title-update = { $app_title } frissítése
 title-setup = { $app_title } telepítése
 title-uninstall = { $app_title } eltávolítása
-error-title = { $program_name } hiba
+error-title = { $program_name } – hiba
 
 # Shared buttons
 btn-cancel = Mégse
 btn-install-update = Frissítés telepítése
 btn-install = Telepítés
 btn-update = Frissítés
-btn-downgrade = Visszaminősítés
+btn-downgrade = Régebbi verzió telepítése
 btn-repair = Javítás
 btn-open-log = Napló megnyitása
 btn-open-install-dir = Telepítési mappa megnyitása
@@ -37,7 +37,7 @@ overwrite-repair-body = Ez az alkalmazás már telepítve van a számítógépen
 overwrite-older-installed = A(z) { $app_title } már telepítve van
 overwrite-update-body = Jelenleg a(z) { $old_version } verzió van telepítve. Szeretné frissíteni a(z) { $app_version } verzióra?
 overwrite-newer-installed = A(z) { $app_title } újabb verziója már telepítve van
-overwrite-downgrade-body = Jelenleg a(z) { $old_version } verzió van telepítve, amely újabb, mint ez a telepítő. A visszaminősítés nem ajánlott, és problémákat okozhat. Mégis folytatja?
+overwrite-downgrade-body = Jelenleg a(z) { $old_version } verzió van telepítve, amely újabb, mint ez a telepítő. Régebbi verzió telepítése nem ajánlott, és problémákat okozhat. Mégis folytatja?
 overwrite-footer = Telepítve ide: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -161,7 +161,7 @@ msi-maint-welcome-description = A telepítővarázslóval kijavíthatja vagy elt
 msi-maint-type-title = A telepítés módosítása, kijavítása vagy eltávolítása
 msi-maint-type-description = Válasszon a rendelkezésre álló lehetőségek közül.
 msi-maint-change-button = &Módosítás...
-msi-maint-change-text = Lehetővé teszi a felhasználók számára a telepített programszolgáltatások és az egyes szolgáltatások módosítását.
+msi-maint-change-text = Lehetővé teszi a felhasználók számára a telepítendő programszolgáltatások kiválasztását és az egyes szolgáltatások módosítását.
 msi-maint-change-disabled = A módosítás jelenleg le van tiltva.
 msi-maint-repair-button = &Javítás
 msi-maint-repair-text = Kijavítja a legutóbbi telepítés hibáit úgy, hogy helyreállítja a hiányzó és sérült fájlokat, parancsikonokat és beállításjegyzékbeli bejegyzéseket.
@@ -210,12 +210,12 @@ msi-files-in-use-exit = &Kilépés
 msi-rm-files-in-use-title = Használatban lévő fájlok
 msi-rm-files-in-use-description = Néhány frissítendő fájl jelenleg használatban van.
 msi-rm-files-in-use-text = A következő alkalmazások jelenleg használják a telepítő által frissítendő fájlokat. Engedélyezheti, hogy a telepítővarázsló automatikusan bezárja és a telepítés befejezése után megpróbálja újraindítani őket, vagy bezárhatja őket manuálisan, és az OK gombra kattintva folytathatja a telepítést.
-msi-rm-files-in-use-use-rm = Az alkalmazások automatikus &bezárása és újraindítása a telepítés befejezése után.
+msi-rm-files-in-use-use-rm = Az alkalmazások automatikus &bezárása, majd újraindításuk megkísérlése a telepítés befejezése után.
 msi-rm-files-in-use-dont-use-rm = Az alkalmazások bezárásának &mellőzése. (A számítógépet újra kell indítani.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = A(z) { $app_title } telepítővarázsló folytatása
-msi-resume-description = A telepítővarázsló befejezi a(z) { $app_title } telepítését a számítógépre. A folytatáshoz kattintson a Telepítés gombra, a varázslóból való kilépéshez a Mégse gombra.
+msi-resume-description = A telepítővarázsló befejezi a(z) { $app_title } telepítését a számítógépre. A folytatáshoz kattintson a Telepítés gombra, a telepítővarázslóból való kilépéshez a Mégse gombra.
 msi-resume-btn-install = &Telepítés
 
 # MSI Installer UI - Readme Dialog
@@ -223,4 +223,4 @@ msi-readme-title = Fontos információk
 msi-readme-description = Kérjük, olvassa el az alábbi információkat a folytatás előtt.
 
 # MSI Installer UI - Downgrade Error
-msi-downgrade-error = A(z) { $app_title } egy újabb verziója már telepítve van.
+msi-downgrade-error = A(z) { $app_title } újabb verziója már telepítve van.

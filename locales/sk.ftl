@@ -2,7 +2,7 @@
 title-update = Aktualizácia aplikácie { $app_title }
 title-setup = Inštalácia aplikácie { $app_title }
 title-uninstall = Odinštalovanie aplikácie { $app_title }
-error-title = Chyba { $program_name }
+error-title = Chyba aplikácie { $program_name }
 
 # Shared buttons
 btn-cancel = Zrušiť
@@ -15,7 +15,7 @@ btn-open-log = Otvoriť denník
 btn-open-install-dir = Otvoriť inštalačný priečinok
 btn-ok = OK
 # Elevation (dialogs_common.rs)
-elevate-header = Vyžadované oprávnenia správcu
+elevate-header = Vyžadujú sa oprávnenia správcu
 elevate-body = { $app_title } potrebuje na inštaláciu verzie { $app_version } oprávnenia správcu. Povoliť pokračovanie tejto aktualizácie?
 
 # Restart required (prerequisite.rs)
@@ -23,7 +23,7 @@ restart-header = Vyžaduje sa reštart
 restart-body = Pred pokračovaním inštalácie je potrebné reštartovať počítač. Reštartujte počítač a spustite inštaláciu znova.
 
 # Missing dependencies (prerequisite.rs)
-missing-deps-header = Vyžadované ďalšie súčasti
+missing-deps-header = Vyžadujú sa ďalšie súčasti
 missing-deps-body = Pre aplikáciu { $app_title } je najprv potrebné nainštalovať tieto súčasti: { $deps }. Chcete ich teraz prevziať a nainštalovať?
 
 # Uninstall with errors (uninstall)
@@ -46,7 +46,7 @@ uninstall-body = Aplikácia bola úspešne odstránená z počítača.
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = Odinštalovanie aplikácie { $app_title }
-uninstall-progress-body = Odstraňujú sa súbory a odkazy, čakajte prosím...
+uninstall-progress-body = Odstraňujú sa súbory a odkazy, počkajte prosím...
 
 # Install hook failed (install.rs)
 install-hook-header = Inštalácia čiastočne úspešná
@@ -54,7 +54,7 @@ install-hook-body = Inštalácia bola dokončená, ale niektoré kroky sa nemuse
 
 # Splash fallback (splash.rs)
 splash-header = Inštaluje sa { $app_title }
-splash-body = Prebieha nastavovanie aplikácie { $app_title } { $app_version }, počkajte prosím...
+splash-body = Prebieha inštalácia aplikácie { $app_title } { $app_version }, počkajte prosím...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Preberá sa požadovaná súčasť
@@ -78,8 +78,8 @@ setup-windows-version-unsupported = Tento inštalátor vyžaduje Windows 7 SP1 a
 setup-embedded-zip-missing = Vložený súbor zip sa nepodarilo nájsť. Kontaktujte prosím autora aplikácie.
 setup-os-version-required = Táto aplikácia vyžaduje Windows { $os_version } alebo novší.
 setup-cpu-arch-unsupported = Táto aplikácia ({ $machine_arch }) nepodporuje architektúru vášho procesora.
-setup-stop-app-failed = Aplikáciu sa nepodarilo ukončiť ({ $error }). Zatvorte prosím aplikáciu a skúste inštalátor spustiť znova.
-setup-remove-dir-failed = Existujúci priečinok aplikácie sa nepodarilo odstrániť. Zatvorte prosím aplikáciu a skúste inštalátor spustiť znova. Ak problém pretrváva, skúste aplikáciu najprv odinštalovať cez Programy a súčasti, alebo reštartujte počítač.
+setup-stop-app-failed = Aplikáciu sa nepodarilo ukončiť ({ $error }). Zavrite prosím aplikáciu a skúste inštalátor spustiť znova.
+setup-remove-dir-failed = Existujúci priečinok aplikácie sa nepodarilo odstrániť. Zavrite prosím aplikáciu a skúste inštalátor spustiť znova. Ak problém pretrváva, skúste aplikáciu najprv odinštalovať cez Programy a súčasti, alebo reštartujte počítač.
 setup-update-exe-missing = V tomto inštalátore chýba dôležitý binárny súbor (Update.exe). Kontaktujte prosím autora aplikácie.
 setup-main-exe-missing = Hlavný spustiteľný súbor sa v balíku nepodarilo nájsť. Kontaktujte prosím autora aplikácie.
 
@@ -103,7 +103,7 @@ msi-welcome-update-description = Sprievodca inštaláciou vykoná aktualizáciu 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = Sprievodca inštaláciou programu { $app_title } bol dokončený
 msi-exit-description = Kliknutím na tlačidlo Dokončiť ukončíte Sprievodcu inštaláciou.
-msi-exit-launch-checkbox = Spustiť { $app_title }
+msi-exit-launch-checkbox = Spustiť program { $app_title }
 
 # MSI Installer UI - Prepare Dialog
 msi-prepare-title = Víta vás Sprievodca inštaláciou programu { $app_title }
@@ -119,7 +119,7 @@ msi-scope-title = Rozsah inštalácie
 msi-scope-description = Vyberte rozsah inštalácie.
 msi-scope-per-user = Inštalovať &len pre seba
 msi-scope-per-machine = Inštalovať pre &všetkých používateľov
-msi-scope-per-user-description = Inštaluje iba pre aktuálneho používateľa
+msi-scope-per-user-description = Nainštaluje sa iba pre aktuálneho používateľa
 msi-scope-no-per-user-description = Vyžaduje oprávnenia správcu
 msi-scope-per-machine-description = Vyžaduje oprávnenia správcu
 
@@ -209,7 +209,7 @@ msi-files-in-use-exit = Sk&ončiť
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Používané súbory
 msi-rm-files-in-use-description = Niektoré súbory určené na aktualizáciu sa momentálne používajú.
-msi-rm-files-in-use-text = Nasledujúce aplikácie používajú súbory, ktoré musí táto inštalácia aktualizovať. Môžete Sprievodcovi inštaláciou povoliť, aby ich automaticky zavrel a po dokončení inštalácie sa pokúsil znova spustiť, alebo ich môžete zavrieť ručne a kliknutím na tlačidlo OK pokračovať v inštalácii.
+msi-rm-files-in-use-text = Nasledujúce aplikácie používajú súbory, ktoré musí táto inštalácia aktualizovať. Môžete Sprievodcovi inštaláciou povoliť, aby ich automaticky zavrel a po dokončení inštalácie sa ich pokúsil znova spustiť, alebo ich môžete zavrieť ručne a kliknutím na tlačidlo OK pokračovať v inštalácii.
 msi-rm-files-in-use-use-rm = Automaticky &zavrieť aplikácie a po dokončení inštalácie sa ich pokúsiť spustiť znova.
 msi-rm-files-in-use-dont-use-rm = &Nezatvárať aplikácie. (Bude sa vyžadovať reštartovanie počítača.)
 

@@ -46,7 +46,7 @@ uninstall-body = De toepassing is met succes van uw computer verwijderd.
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = { $app_title } wordt verwijderd
-uninstall-progress-body = Bestanden en snelkoppelingen worden verwijderd, even geduld...
+uninstall-progress-body = Bestanden en snelkoppelingen worden verwijderd, een ogenblik geduld...
 
 # Install hook failed (install.rs)
 install-hook-header = Installatie is gedeeltelijk gelukt
@@ -119,7 +119,7 @@ msi-scope-title = Installatiebereik
 msi-scope-description = Selecteer het installatiebereik.
 msi-scope-per-user = Alleen voor &uzelf installeren
 msi-scope-per-machine = Installeren voor &alle gebruikers
-msi-scope-per-user-description = Installeert alleen voor de huidige gebruiker
+msi-scope-per-user-description = Wordt alleen voor de huidige gebruiker geïnstalleerd
 msi-scope-no-per-user-description = Vereist beheerdersrechten
 msi-scope-per-machine-description = Vereist beheerdersrechten
 
@@ -175,7 +175,7 @@ msi-cancel-text = Weet u zeker dat u de installatie van { $app_title } wilt annu
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Huidige doelmap wijzigen
-msi-browse-description = Naar de doelmap bladeren.
+msi-browse-description = Blader naar de doelmap.
 msi-browse-combo-label = &Zoeken in:
 msi-browse-path-label = &Mapnaam:
 
@@ -203,13 +203,13 @@ msi-user-exit-description2 = Klik op de knop Voltooien om de wizard Setup af te 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Bestanden in gebruik
 msi-files-in-use-description = Bepaalde bestanden die moeten worden bijgewerkt, zijn momenteel in gebruik.
-msi-files-in-use-text = De volgende toepassingen gebruiken bestanden die moeten worden bijgewerkt door deze installatie. Sluit deze toepassingen en klik op Opnieuw om de installatie voort te zetten of op Afsluiten om de installatie te annuleren.
+msi-files-in-use-text = De volgende toepassingen gebruiken bestanden die door deze installatie moeten worden bijgewerkt. Sluit deze toepassingen en klik op Opnieuw om de installatie voort te zetten of op Afsluiten om de installatie te annuleren.
 msi-files-in-use-exit = &Afsluiten
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Bestanden in gebruik
 msi-rm-files-in-use-description = Bepaalde bestanden die moeten worden bijgewerkt, zijn momenteel in gebruik.
-msi-rm-files-in-use-text = De volgende toepassingen gebruiken bestanden die door deze installatie moeten worden bijgewerkt. U kunt de wizard Setup deze toepassingen automatisch laten sluiten en proberen ze opnieuw te starten, of u kunt ze handmatig sluiten en op OK klikken om de installatie voort te zetten.
+msi-rm-files-in-use-text = De volgende toepassingen gebruiken bestanden die door deze installatie moeten worden bijgewerkt. U kunt deze toepassingen automatisch laten sluiten door de wizard Setup, die vervolgens probeert ze opnieuw te starten, of u kunt ze handmatig sluiten en op OK klikken om de installatie voort te zetten.
 msi-rm-files-in-use-use-rm = De toepassingen automatisch &sluiten en proberen ze opnieuw te starten nadat de installatie is voltooid.
 msi-rm-files-in-use-dont-use-rm = &Toepassingen niet sluiten. (Opnieuw opstarten is vereist.)
 

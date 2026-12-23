@@ -16,7 +16,7 @@ btn-open-install-dir = Odpri namestitveno mapo
 btn-ok = V redu
 # Elevation (dialogs_common.rs)
 elevate-header = Zahtevana so skrbniška dovoljenja
-elevate-body = { $app_title } potrebuje skrbniška dovoljenja za namestitev različice { $app_version }. Ali dovolite, da se ta posodobitev nadaljuje?
+elevate-body = Program { $app_title } potrebuje skrbniška dovoljenja za namestitev različice { $app_version }. Ali dovolite, da se ta posodobitev nadaljuje?
 
 # Restart required (prerequisite.rs)
 restart-header = Zahtevan je vnovični zagon
@@ -24,7 +24,7 @@ restart-body = Računalnik je treba znova zagnati, preden se lahko namestitev na
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Zahtevane so dodatne komponente
-missing-deps-body = { $app_title } zahteva, da najprej namestite: { $deps }. Jih želite zdaj prenesti in namestiti?
+missing-deps-body = Program { $app_title } zahteva, da najprej namestite: { $deps }. Ali jih želite zdaj prenesti in namestiti?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Odstranjevanje je končano s težavami
@@ -46,7 +46,7 @@ uninstall-body = Aplikacija je bila uspešno odstranjena iz računalnika.
 
 # Uninstall progress (uninstall.rs)
 uninstall-progress-header = Odstranjevanje programa { $app_title }
-uninstall-progress-body = Odstranjevanje datotek in bližnjic, počakajte...
+uninstall-progress-body = Odstranjevanje datotek in bližnjic, počakajte ...
 
 # Install hook failed (install.rs)
 install-hook-header = Namestitev je delno uspela
@@ -54,15 +54,15 @@ install-hook-body = Namestitev je končana, vendar nekateri koraki morda niso us
 
 # Splash fallback (splash.rs)
 splash-header = Nameščanje programa { $app_title }
-splash-body = Nameščanje programa { $app_title } { $app_version }, počakajte...
+splash-body = Nameščanje programa { $app_title } { $app_version }, počakajte ...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Prenašanje zahtevane komponente
-deps-download-body = Prenašanje komponente { $dep_name }, počakajte...
+deps-download-body = Prenašanje komponente { $dep_name }, počakajte ...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Nameščanje posodobitve
-apply-body = Posodabljanje na različico { $app_version }, počakajte...
+apply-body = Posodabljanje na različico { $app_version }, počakajte ...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Namestitev je poškodovana
@@ -73,10 +73,10 @@ error-header = Nekaj je šlo narobe
 
 # Setup error (wix msi)
 setup-error-header = Namestitve ni mogoče nadaljevati
-setup-disk-space-insufficient = { $app_title } za namestitev potrebuje vsaj { $required_space } prostora na disku. Na voljo je samo { $available_space }.
-setup-windows-version-unsupported = Ta namestitveni program zahteva Windows 7 SP1 ali novejši in se ne more zagnati.
+setup-disk-space-insufficient = Program { $app_title } za namestitev potrebuje vsaj { $required_space } prostora na disku. Na voljo je samo { $available_space }.
+setup-windows-version-unsupported = Ta namestitveni program zahteva sistem Windows 7 SP1 ali novejši in se ne more zagnati.
 setup-embedded-zip-missing = Vgrajene datoteke zip ni bilo mogoče najti. Obrnite se na avtorja aplikacije.
-setup-os-version-required = Ta aplikacija zahteva Windows { $os_version } ali novejši.
+setup-os-version-required = Ta aplikacija zahteva sistem Windows { $os_version } ali novejši.
 setup-cpu-arch-unsupported = Ta aplikacija ({ $machine_arch }) ne podpira arhitekture vašega procesorja.
 setup-stop-app-failed = Aplikacije ni bilo mogoče zaustaviti ({ $error }). Zaprite aplikacijo in poskusite znova zagnati namestitveni program.
 setup-remove-dir-failed = Obstoječe mape aplikacije ni bilo mogoče odstraniti. Zaprite aplikacijo in poskusite znova zagnati namestitveni program. Če težava ne izgine, poskusite aplikacijo najprej odstraniti prek možnosti Programi in funkcije ali znova zaženite računalnik.
@@ -97,7 +97,7 @@ msi-btn-ignore = P&rezri
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Dobrodošli v čarovniku za namestitev programa { $app_title }
-msi-welcome-description = Čarovnik za namestitev bo v računalnik namestil program { $app_title }. Kliknite »Naprej« za nadaljevanje ali »Prekliči« za izhod iz čarovnika za namestitev.
+msi-welcome-description = Čarovnik za namestitev bo v računalnik namestil program { $app_title }. Kliknite »Naprej«, če želite nadaljevati, ali »Prekliči«, če želite zapreti čarovnika za namestitev.
 msi-welcome-update-description = Čarovnik za namestitev bo posodobil program { $app_title } v računalniku. Kliknite »Naprej«, če želite nadaljevati, ali »Prekliči«, če želite zapreti čarovnika za namestitev.
 
 # MSI Installer UI - Exit Dialog
@@ -160,7 +160,7 @@ msi-maint-welcome-description = Čarovnik za namestitev omogoča popravljanje al
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = Spreminjanje, popravljanje ali odstranjevanje namestitve
 msi-maint-type-description = Izberite postopek, ki ga želite izvesti.
-msi-maint-change-button = &Spremeni...
+msi-maint-change-button = &Spremeni ...
 msi-maint-change-text = Uporabnikom omogoča, da spremenijo, katere programske funkcije so nameščene, in da spreminjajo posamezne funkcije.
 msi-maint-change-disabled = Spreminjanje je trenutno onemogočeno.
 msi-maint-repair-button = Po&pravi
@@ -185,7 +185,7 @@ msi-invalid-dir-text = Navedena ciljna mapa je neveljavna ali pa je na nepodprti
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Potreben prostor na disku
 msi-disk-cost-description = Prostor na disku, ki ga potrebujete za namestitev izbranih funkcij.
-msi-disk-cost-text = Na označenih nosilcih ni na voljo dovolj prostora za trenutno izbrane funkcije. Z označenih nosilcev lahko odstranite nekatere datoteke, namestite manj funkcij na lokalne pogone ali izberete drugi ciljni pogon.
+msi-disk-cost-text = Na označenih nosilcih ni na voljo dovolj prostora za trenutno izbrane funkcije. Z označenih nosilcev lahko odstranite nekatere datoteke, namestite manj funkcij na lokalne pogone ali izberete drug ciljni pogon.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = Informacije namestitvenega programa { $app_title }
@@ -209,7 +209,7 @@ msi-files-in-use-exit = I&zhod
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Datoteke v uporabi
 msi-rm-files-in-use-description = Nekatere datoteke, ki jih je treba posodobiti, so trenutno v uporabi.
-msi-rm-files-in-use-text = Navedeni programi uporabljajo datoteke, ki jih je med to namestitvijo treba posodobiti. Lahko dovolite, da jih čarovnik za namestitev samodejno zapre in jih po končani namestitvi poskusi znova zagnati, ali pa jih zaprete ročno in kliknete »V redu« za nadaljevanje namestitve.
+msi-rm-files-in-use-text = Ti programi uporabljajo datoteke, ki jih je treba posodobiti pri tej namestitvi. Lahko dovolite, da jih čarovnik za namestitev samodejno zapre in jih po končani namestitvi poskusi znova zagnati, ali pa jih zaprete ročno in kliknete »V redu« za nadaljevanje namestitve.
 msi-rm-files-in-use-use-rm = Samodejno &zapri programe in jih po končani namestitvi poskusi znova zagnati.
 msi-rm-files-in-use-dont-use-rm = &Ne zapri programov. (Računalnik bo treba zagnati znova.)
 

@@ -16,7 +16,7 @@ btn-open-install-dir = Ouvrir le dossier d'installation
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Autorisation administrateur requise
-elevate-body = { $app_title } a besoin d'une autorisation administrateur pour installer la version { $app_version }. Autoriser cette mise à jour à continuer ?
+elevate-body = { $app_title } a besoin d'une autorisation administrateur pour installer la version { $app_version }. Autoriser cette mise à jour à continuer ?
 
 # Restart required (prerequisite.rs)
 restart-header = Redémarrage requis
@@ -24,21 +24,21 @@ restart-body = Votre ordinateur doit redémarrer avant que l'installation puisse
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Composants supplémentaires requis
-missing-deps-body = { $app_title } nécessite l'installation préalable des éléments suivants : { $deps }. Souhaitez-vous les télécharger et les installer maintenant ?
+missing-deps-body = { $app_title } nécessite l'installation préalable des éléments suivants : { $deps }. Souhaitez-vous les télécharger et les installer maintenant ?
 
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Désinstallation terminée avec des problèmes
 uninstall-errors-body = { $app_title } a été désinstallé, mais certains fichiers ou dossiers n'ont pas pu être supprimés. Vous pouvez les supprimer manuellement, ou réinstaller l'application et essayer de la désinstaller à nouveau.
-uninstall-errors-log = Les détails ont été enregistrés dans : { $path }
+uninstall-errors-log = Les détails ont été enregistrés dans : { $path }
 
 # Overwrite/repair dialog (install.rs)
 overwrite-already-installed = { $app_title } est déjà installé
 overwrite-repair-body = Cette application est déjà installée sur votre ordinateur. Si elle ne fonctionne pas correctement, vous pouvez essayer de la réparer en la réinstallant.
 overwrite-older-installed = { $app_title } est déjà installé
-overwrite-update-body = La version { $old_version } est actuellement installée. Souhaitez-vous effectuer une mise à jour vers la version { $app_version } ?
+overwrite-update-body = La version { $old_version } est actuellement installée. Souhaitez-vous effectuer une mise à jour vers la version { $app_version } ?
 overwrite-newer-installed = Une version plus récente de { $app_title } est déjà installée
-overwrite-downgrade-body = La version { $old_version } est actuellement installée et est plus récente que cet installateur. La rétrogradation n'est pas recommandée et peut causer des problèmes. Continuer quand même ?
-overwrite-footer = Installé dans : { $path }
+overwrite-downgrade-body = La version { $old_version } est actuellement installée et est plus récente que ce programme d'installation. La rétrogradation n'est pas recommandée et peut causer des problèmes. Continuer quand même ?
+overwrite-footer = Installé dans : { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Désinstallation terminée
@@ -74,13 +74,13 @@ error-header = Une erreur s'est produite
 # Setup error (wix msi)
 setup-error-header = L'installation n'a pas pu continuer
 setup-disk-space-insufficient = { $app_title } nécessite au moins { $required_space } d'espace disque pour être installé. Il n'y a que { $available_space } de disponible.
-setup-windows-version-unsupported = Cet installateur nécessite Windows 7 SP1 ou ultérieur et ne peut pas s'exécuter.
+setup-windows-version-unsupported = Ce programme d'installation nécessite Windows 7 SP1 ou ultérieur et ne peut pas s'exécuter.
 setup-embedded-zip-missing = Impossible de trouver le fichier zip intégré. Veuillez contacter l'auteur de l'application.
 setup-os-version-required = Cette application nécessite Windows { $os_version } ou ultérieur.
 setup-cpu-arch-unsupported = Cette application ({ $machine_arch }) ne prend pas en charge l'architecture de votre processeur.
-setup-stop-app-failed = Impossible d'arrêter l'application ({ $error }), veuillez fermer l'application et réessayer d'exécuter l'installateur.
-setup-remove-dir-failed = Impossible de supprimer le dossier existant de l'application, veuillez fermer l'application et réessayer d'exécuter l'installateur. Si le problème persiste, essayez d'abord de désinstaller via Programmes et fonctionnalités, ou de redémarrer votre ordinateur.
-setup-update-exe-missing = Il manque un fichier binaire essentiel (Update.exe) à cet installateur. Veuillez contacter l'auteur de l'application.
+setup-stop-app-failed = Impossible d'arrêter l'application ({ $error }), veuillez fermer l'application et réessayer d'exécuter le programme d'installation.
+setup-remove-dir-failed = Impossible de supprimer le dossier existant de l'application, veuillez fermer l'application et réessayer d'exécuter le programme d'installation. Si le problème persiste, essayez d'abord de désinstaller l'application via Programmes et fonctionnalités, ou de redémarrer votre ordinateur.
+setup-update-exe-missing = Il manque un fichier binaire essentiel (Update.exe) à ce programme d'installation. Veuillez contacter l'auteur de l'application.
 setup-main-exe-missing = L'exécutable principal est introuvable dans le paquet. Veuillez contacter l'auteur de l'application.
 
 # MSI Installer UI - Common
@@ -97,8 +97,8 @@ msi-btn-ignore = &Ignorer
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Bienvenue dans l'Assistant Installation de { $app_title }
-msi-welcome-description = L'Assistant Installation va installer { $app_title } sur l'ordinateur. Cliquez sur Suivant pour continuer, ou sur Annuler pour quitter l'Assistant Installation.
-msi-welcome-update-description = L'Assistant Installation va mettre à jour { $app_title } sur l'ordinateur. Cliquez sur Suivant pour continuer, ou sur Annuler pour quitter l'Assistant Installation.
+msi-welcome-description = L'Assistant Installation va installer { $app_title } sur votre ordinateur. Cliquez sur Suivant pour continuer, ou sur Annuler pour quitter l'Assistant Installation.
+msi-welcome-update-description = L'Assistant Installation va mettre à jour { $app_title } sur votre ordinateur. Cliquez sur Suivant pour continuer, ou sur Annuler pour quitter l'Assistant Installation.
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = Assistant Installation de { $app_title } terminé
@@ -119,7 +119,7 @@ msi-scope-title = Étendue d'installation
 msi-scope-description = Sélectionnez l'étendue d'installation.
 msi-scope-per-user = Installer &uniquement pour vous
 msi-scope-per-machine = Installer pour &tous les utilisateurs
-msi-scope-per-user-description = Installe uniquement pour l'utilisateur actuel
+msi-scope-per-user-description = Installation uniquement pour l'utilisateur actuel
 msi-scope-no-per-user-description = Nécessite des privilèges administrateur
 msi-scope-per-machine-description = Nécessite des privilèges administrateur
 
@@ -151,7 +151,7 @@ msi-progress-removing-title = Suppression de { $app_title }
 msi-progress-removing-text = Veuillez patienter pendant que l'Assistant Installation supprime { $app_title }.
 msi-progress-updating-title = Mise à jour de { $app_title }
 msi-progress-updating-text = Veuillez patienter pendant que l'Assistant Installation met à jour { $app_title }.
-msi-progress-status = Statut :
+msi-progress-status = Statut :
 
 # MSI Installer UI - Maintenance Welcome Dialog
 msi-maint-welcome-title = Bienvenue dans l'Assistant Installation de { $app_title }
@@ -161,34 +161,34 @@ msi-maint-welcome-description = L'Assistant Installation vous permettra de répa
 msi-maint-type-title = Modifier, réparer ou supprimer l'installation
 msi-maint-type-description = Sélectionnez l'opération à exécuter.
 msi-maint-change-button = &Modifier...
-msi-maint-change-text = Permet aux utilisateurs de modifier les composants de programme installés et de modifier des composants individuels.
-msi-maint-change-disabled = Modifier est actuellement désactivé.
+msi-maint-change-text = Permet aux utilisateurs de choisir les composants du programme à installer et de modifier des composants individuels.
+msi-maint-change-disabled = La modification est actuellement désactivée.
 msi-maint-repair-button = &Réparer
 msi-maint-repair-text = Corrige les erreurs de l'installation la plus récente en réparant les fichiers, raccourcis et entrées de Registre manquants ou endommagés.
-msi-maint-repair-disabled = Réparer est actuellement désactivé.
+msi-maint-repair-disabled = La réparation est actuellement désactivée.
 msi-maint-remove-button = S&upprimer
 msi-maint-remove-text = Supprime { $app_title } de votre ordinateur.
-msi-maint-remove-disabled = Supprimer est actuellement désactivé.
+msi-maint-remove-disabled = La suppression est actuellement désactivée.
 
 # MSI Installer UI - Cancel Dialog
-msi-cancel-text = Êtes-vous sûr de vouloir annuler l'installation de { $app_title } ?
+msi-cancel-text = Êtes-vous sûr de vouloir annuler l'installation de { $app_title } ?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Modifier le dossier de destination actuel
 msi-browse-description = Sélectionnez le dossier de destination.
-msi-browse-combo-label = &Dans :
-msi-browse-path-label = &Nom du dossier :
+msi-browse-combo-label = &Dans :
+msi-browse-path-label = &Nom du dossier :
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Le dossier de destination spécifié est invalide ou se trouve sur un type de lecteur non pris en charge.
+msi-invalid-dir-text = Le dossier de destination spécifié n'est pas valide ou se trouve sur un type de lecteur non pris en charge.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Espace disque nécessaire
 msi-disk-cost-description = Espace disque nécessaire pour l'installation des composants sélectionnés.
-msi-disk-cost-text = Les volumes mis en surbrillance ne disposent pas de suffisamment d'espace disque pour les composants actuellement sélectionnés. Vous pouvez supprimer certains fichiers des volumes mis en surbrillance, installer moins de composants sur le(s) lecteur(s) local(aux), ou sélectionner d'autres lecteurs de destination.
+msi-disk-cost-text = Les volumes mis en surbrillance ne disposent pas de suffisamment d'espace disque pour les composants actuellement sélectionnés. Vous pouvez supprimer certains fichiers des volumes mis en surbrillance, installer moins de composants sur les lecteurs locaux ou sélectionner d'autres lecteurs de destination.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = Informations de l'installateur { $app_title }
+msi-error-dlg-title = Informations du programme d'installation de { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = L'Assistant Installation de { $app_title } a pris fin prématurément

@@ -29,7 +29,7 @@ missing-deps-body = { $app_title } necesită ca următoarele să fie instalate m
 # Uninstall with errors (uninstall)
 uninstall-errors-header = Dezinstalarea s-a încheiat cu probleme
 uninstall-errors-body = Aplicația { $app_title } a fost dezinstalată, dar unele fișiere sau foldere nu au putut fi eliminate. Le puteți șterge manual sau puteți reinstala aplicația și încerca din nou dezinstalarea.
-uninstall-errors-log = Detaliile au fost salvate la: { $path }
+uninstall-errors-log = Detaliile au fost salvate în: { $path }
 
 # Overwrite/repair dialog (install.rs)
 overwrite-already-installed = Aplicația { $app_title } este deja instalată
@@ -38,7 +38,7 @@ overwrite-older-installed = Aplicația { $app_title } este deja instalată
 overwrite-update-body = Versiunea { $old_version } este instalată în prezent. Doriți să actualizați la versiunea { $app_version }?
 overwrite-newer-installed = O versiune mai nouă a aplicației { $app_title } este deja instalată
 overwrite-downgrade-body = În prezent este instalată versiunea { $old_version }, care este mai nouă decât acest program de instalare. Retrogradarea nu este recomandată și poate cauza probleme. Continuați oricum?
-overwrite-footer = Instalat la: { $path }
+overwrite-footer = Instalată în: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Dezinstalare finalizată
@@ -73,13 +73,13 @@ error-header = Ceva nu a mers bine
 
 # Setup error (wix msi)
 setup-error-header = Instalarea nu poate continua
-setup-disk-space-insufficient = { $app_title } necesită cel puțin { $required_space } spațiu pe disc pentru instalare. Este disponibil doar { $available_space }.
+setup-disk-space-insufficient = { $app_title } necesită cel puțin { $required_space } de spațiu pe disc pentru instalare. Spațiul disponibil este de numai { $available_space }.
 setup-windows-version-unsupported = Acest program de instalare necesită Windows 7 SP1 sau o versiune ulterioară și nu poate rula.
 setup-embedded-zip-missing = Fișierul zip încorporat nu a putut fi găsit. Contactați autorul aplicației.
 setup-os-version-required = Această aplicație necesită Windows { $os_version } sau o versiune ulterioară.
 setup-cpu-arch-unsupported = Această aplicație ({ $machine_arch }) nu este compatibilă cu arhitectura procesorului dvs.
 setup-stop-app-failed = Aplicația nu a putut fi oprită ({ $error }). Închideți aplicația și încercați să executați din nou programul de instalare.
-setup-remove-dir-failed = Folderul existent al aplicației nu a putut fi eliminat. Închideți aplicația și încercați să executați din nou programul de instalare. Dacă problema persistă, încercați mai întâi să dezinstalați din Programe și caracteristici sau reporniți computerul.
+setup-remove-dir-failed = Folderul existent al aplicației nu a putut fi eliminat. Închideți aplicația și încercați să executați din nou programul de instalare. Dacă problema persistă, încercați mai întâi să dezinstalați aplicația din Programe și caracteristici sau reporniți computerul.
 setup-update-exe-missing = Acestui program de instalare îi lipsește un fișier binar esențial (Update.exe). Contactați autorul aplicației.
 setup-main-exe-missing = Fișierul executabil principal nu a fost găsit în pachet. Contactați autorul aplicației.
 
@@ -161,7 +161,7 @@ msi-maint-welcome-description = Expertul de instalare vă permite să reparați 
 msi-maint-type-title = Modificați, reparați sau eliminați instalarea
 msi-maint-type-description = Selectați operația pe care doriți să o efectuați.
 msi-maint-change-button = &Modificare...
-msi-maint-change-text = Permite utilizatorilor să modifice caracteristicile de program instalate și să modifice caracteristici individuale.
+msi-maint-change-text = Permite utilizatorilor să aleagă ce caracteristici ale programului sunt instalate și să modifice caracteristici individuale.
 msi-maint-change-disabled = Modificarea este momentan dezactivată.
 msi-maint-repair-button = Re&parare
 msi-maint-repair-text = Repară erorile celei mai recente instalări, prin remedierea fișierelor, comenzilor rapide și intrărilor de registry care lipsesc sau sunt deteriorate.
@@ -175,12 +175,12 @@ msi-cancel-text = Sigur revocați instalarea { $app_title }?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Modificați folderul curent de destinație
-msi-browse-description = Răsfoiți la folderul destinație.
+msi-browse-description = Răsfoiți la folderul de destinație.
 msi-browse-combo-label = &Privire în:
 msi-browse-path-label = &Nume folder:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Folderul destinație specificat este nevalid sau se află pe un tip de unitate neacceptat.
+msi-invalid-dir-text = Folderul de destinație specificat este nevalid sau se află pe un tip de unitate neacceptat.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Cerințe de spațiu pe disc
@@ -209,9 +209,9 @@ msi-files-in-use-exit = I&eșire
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Fișiere în uz
 msi-rm-files-in-use-description = Unele fișiere care trebuie actualizate sunt momentan în uz.
-msi-rm-files-in-use-text = Aplicațiile următoare utilizează fișiere care trebuie actualizate de această instalare. Puteți lăsa Expertul de instalare să le închidă automat și să încerce repornirea după finalizarea instalării sau le puteți închide manual și faceți clic pe OK pentru a continua instalarea.
-msi-rm-files-in-use-use-rm = &Se închid automat aplicațiile și se încearcă repornirea după ce instalarea s-a încheiat.
-msi-rm-files-in-use-dont-use-rm = &Nu se închid aplicațiile. (Va fi necesară o repornire.)
+msi-rm-files-in-use-text = Aplicațiile următoare utilizează fișiere care trebuie actualizate de această instalare. Puteți lăsa Expertul de instalare să le închidă automat și să încerce să le repornească sau le puteți închide manual și apoi puteți face clic pe OK pentru a continua instalarea.
+msi-rm-files-in-use-use-rm = &Se închid automat aplicațiile și se încearcă repornirea lor după încheierea instalării.
+msi-rm-files-in-use-dont-use-rm = &Nu se închid aplicațiile. (Va fi necesară repornirea computerului.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Se reia Expertul de instalare { $app_title }
@@ -220,7 +220,7 @@ msi-resume-btn-install = &Instalare
 
 # MSI Installer UI - Readme Dialog
 msi-readme-title = Informații importante
-msi-readme-description = Vă rugăm să citiți următoarele informații înainte de a continua.
+msi-readme-description = Citiți următoarele informații înainte de a continua.
 
 # MSI Installer UI - Downgrade Error
 msi-downgrade-error = O versiune mai nouă a aplicației { $app_title } este deja instalată.

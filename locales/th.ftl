@@ -11,7 +11,7 @@ btn-install = ติดตั้ง
 btn-update = อัปเดต
 btn-downgrade = ดาวน์เกรด
 btn-repair = ซ่อมแซม
-btn-open-log = เปิดบันทึก
+btn-open-log = เปิดไฟล์บันทึก
 btn-open-install-dir = เปิดโฟลเดอร์การติดตั้ง
 btn-ok = ตกลง
 # Elevation (dialogs_common.rs)
@@ -27,18 +27,18 @@ missing-deps-header = ต้องการคอมโพเนนต์เพ�
 missing-deps-body = { $app_title } ต้องติดตั้งสิ่งต่อไปนี้ก่อน: { $deps } คุณต้องการดาวน์โหลดและติดตั้งตอนนี้หรือไม่?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = ถอนการติดตั้งเสร็จสิ้นพร้อมปัญหา
+uninstall-errors-header = ถอนการติดตั้งเสร็จสิ้นแต่พบปัญหา
 uninstall-errors-body = { $app_title } ถูกถอนการติดตั้งแล้ว แต่ไม่สามารถลบไฟล์หรือโฟลเดอร์บางรายการได้ คุณสามารถลบด้วยตนเอง หรือติดตั้งแอปพลิเคชันใหม่และลองถอนการติดตั้งอีกครั้ง
 uninstall-errors-log = รายละเอียดถูกบันทึกไว้ที่: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = ติดตั้ง { $app_title } แล้ว
+overwrite-already-installed = มีการติดตั้ง { $app_title } อยู่แล้ว
 overwrite-repair-body = แอปพลิเคชันนี้ติดตั้งบนคอมพิวเตอร์ของคุณแล้ว หากทำงานไม่ถูกต้อง คุณสามารถลองซ่อมแซมโดยการติดตั้งใหม่
-overwrite-older-installed = ติดตั้ง { $app_title } แล้ว
+overwrite-older-installed = มีการติดตั้ง { $app_title } อยู่แล้ว
 overwrite-update-body = ปัจจุบันติดตั้งเวอร์ชัน { $old_version } อยู่ คุณต้องการอัปเดตเป็นเวอร์ชัน { $app_version } หรือไม่?
-overwrite-newer-installed = ติดตั้งเวอร์ชันใหม่กว่าของ { $app_title } แล้ว
+overwrite-newer-installed = มีการติดตั้ง { $app_title } เวอร์ชันใหม่กว่าอยู่แล้ว
 overwrite-downgrade-body = ปัจจุบันติดตั้งเวอร์ชัน { $old_version } ซึ่งใหม่กว่าตัวติดตั้งนี้ ไม่แนะนำให้ดาวน์เกรดและอาจทำให้เกิดปัญหา ต้องการดำเนินการต่อหรือไม่?
-overwrite-footer = ติดตั้งที่: { $path }
+overwrite-footer = ติดตั้งอยู่ที่: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = ถอนการติดตั้งเสร็จสมบูรณ์
@@ -50,7 +50,7 @@ uninstall-progress-body = กำลังลบไฟล์และทางล
 
 # Install hook failed (install.rs)
 install-hook-header = การติดตั้งสำเร็จบางส่วน
-install-hook-body = การติดตั้งเสร็จสมบูรณ์ แต่บางขั้นตอนอาจล้มเหลว หากแอปพลิเคชันทำงานไม่ถูกต้อง คุณสามารถลองติดตั้งใหม่หรือติดต่อผู้สร้างแอปพลิเคชัน
+install-hook-body = การติดตั้งเสร็จสิ้นแล้ว แต่บางขั้นตอนอาจล้มเหลว หากแอปพลิเคชันทำงานไม่ถูกต้อง คุณสามารถลองติดตั้งใหม่หรือติดต่อผู้สร้างแอปพลิเคชัน
 
 # Splash fallback (splash.rs)
 splash-header = กำลังติดตั้ง { $app_title }
@@ -97,7 +97,7 @@ msi-btn-ignore = ละเ&ว้น
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = ยินดีต้อนรับสู่ตัวช่วยสร้างการติดตั้ง { $app_title }
-msi-welcome-description = ตัวช่วยสร้างการติดตั้งจะติดตั้ง { $app_title } บนเครื่องคอมพิวเตอร์ของคุณ คลิก ถัดไป เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
+msi-welcome-description = ตัวช่วยสร้างการติดตั้งจะติดตั้ง { $app_title } บนคอมพิวเตอร์ของคุณ คลิก ถัดไป เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 msi-welcome-update-description = ตัวช่วยสร้างการติดตั้งจะอัปเดต { $app_title } บนคอมพิวเตอร์ของคุณ คลิก ถัดไป เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 
 # MSI Installer UI - Exit Dialog
@@ -150,7 +150,7 @@ msi-progress-repairing-text = โปรดรอสักครู่ขณะ�
 msi-progress-removing-title = กำลังเอา { $app_title } ออก
 msi-progress-removing-text = โปรดรอสักครู่ขณะที่ตัวช่วยสร้างการติดตั้งทำการเอา { $app_title } ออก
 msi-progress-updating-title = กำลังอัปเดต { $app_title }
-msi-progress-updating-text = โปรดรอสักครู่ขณะที่ตัวช่วยสร้างการติดตั้งอัปเดต { $app_title }
+msi-progress-updating-text = โปรดรอสักครู่ขณะที่ตัวช่วยสร้างการติดตั้งทำการอัปเดต { $app_title }
 msi-progress-status = สถานะ:
 
 # MSI Installer UI - Maintenance Welcome Dialog
@@ -185,7 +185,7 @@ msi-invalid-dir-text = ไดเรกทอรีปลายทางที่
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = ความต้องการพื้นที่ดิสก์
 msi-disk-cost-description = พื้นที่ดิสก์ที่ต้องการสำหรับการติดตั้งคุณลักษณะที่เลือก
-msi-disk-cost-text = ไดรฟ์ข้อมูลที่ไฮไลต์มีพื้นที่ดิสก์ไม่เพียงพอสำหรับคุณลักษณะที่เลือกอยู่ในขณะนี้ คุณสามารถเอาไฟล์บางรายการออกจากไดรฟ์ข้อมูลที่ไฮไลต์ ติดตั้งคุณลักษณะน้อยลง หรือเลือกไดรฟ์ปลายทางอื่น
+msi-disk-cost-text = ไดรฟ์ข้อมูลที่ไฮไลต์มีพื้นที่ดิสก์ไม่เพียงพอสำหรับคุณลักษณะที่เลือกอยู่ในขณะนี้ คุณสามารถเอาไฟล์บางรายการออกจากไดรฟ์ข้อมูลที่ไฮไลต์ เลือกติดตั้งคุณลักษณะลงในไดรฟ์ภายในเครื่องให้น้อยลง หรือเลือกไดรฟ์ปลายทางอื่น
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = ข้อมูลตัวติดตั้ง { $app_title }
@@ -215,7 +215,7 @@ msi-rm-files-in-use-dont-use-rm = &อย่าปิดแอปพลิเค
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = กำลังดำเนินการตัวช่วยสร้างการติดตั้ง { $app_title } ต่อ
-msi-resume-description = ตัวช่วยสร้างการติดตั้งจะดำเนินการติดตั้ง { $app_title } บนคอมพิวเตอร์ของคุณให้เสร็จสมบูรณ์ ให้คลิก ติดตั้ง เพื่อดำเนินการต่อหรือคลิก ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
+msi-resume-description = ตัวช่วยสร้างการติดตั้งจะดำเนินการติดตั้ง { $app_title } บนคอมพิวเตอร์ของคุณให้เสร็จสมบูรณ์ คลิก ติดตั้ง เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 msi-resume-btn-install = &ติดตั้ง
 
 # MSI Installer UI - Readme Dialog
@@ -223,4 +223,4 @@ msi-readme-title = ข้อมูลสำคัญ
 msi-readme-description = โปรดอ่านข้อมูลต่อไปนี้ก่อนดำเนินการต่อ
 
 # MSI Installer UI - Downgrade Error
-msi-downgrade-error = ติดตั้งเวอร์ชันใหม่กว่าของ { $app_title } แล้ว
+msi-downgrade-error = มีการติดตั้ง { $app_title } เวอร์ชันใหม่กว่าอยู่แล้ว

@@ -2,7 +2,7 @@
 title-update = Aktualizace produktu { $app_title }
 title-setup = Instalace produktu { $app_title }
 title-uninstall = Odinstalace produktu { $app_title }
-error-title = Chyba { $program_name }
+error-title = Chyba programu { $program_name }
 
 # Shared buttons
 btn-cancel = Storno
@@ -12,11 +12,11 @@ btn-update = Aktualizovat
 btn-downgrade = Snížit verzi
 btn-repair = Opravit
 btn-open-log = Otevřít protokol
-btn-open-install-dir = Otevřít instalační adresář
+btn-open-install-dir = Otevřít instalační složku
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Vyžadováno oprávnění správce
-elevate-body = { $app_title } potřebuje oprávnění správce k instalaci verze { $app_version }. Povolit pokračování této aktualizace?
+elevate-body = Produkt { $app_title } potřebuje oprávnění správce k instalaci verze { $app_version }. Povolit pokračování této aktualizace?
 
 # Restart required (prerequisite.rs)
 restart-header = Vyžadováno restartování
@@ -50,7 +50,7 @@ uninstall-progress-body = Odebírání souborů a zástupců, počkejte prosím.
 
 # Install hook failed (install.rs)
 install-hook-header = Instalace částečně úspěšná
-install-hook-body = Instalace byla dokončena, ale některé kroky se nemusely zdařit. Pokud aplikace nepracuje správně, můžete ji zkusit znovu nainstalovat nebo kontaktovat autora aplikace.
+install-hook-body = Instalace byla dokončena, ale některé kroky se nemusely zdařit. Pokud aplikace nefunguje správně, můžete ji zkusit znovu nainstalovat nebo kontaktovat autora aplikace.
 
 # Splash fallback (splash.rs)
 splash-header = Instalace produktu { $app_title }
@@ -73,7 +73,7 @@ error-header = Něco se nepovedlo
 
 # Setup error (wix msi)
 setup-error-header = Instalaci nelze dokončit
-setup-disk-space-insufficient = Aplikace { $app_title } vyžaduje k instalaci alespoň { $required_space } místa na disku. K dispozici je pouze { $available_space }.
+setup-disk-space-insufficient = Produkt { $app_title } vyžaduje k instalaci alespoň { $required_space } místa na disku. K dispozici je pouze { $available_space }.
 setup-windows-version-unsupported = Tento instalační program vyžaduje Windows 7 SP1 nebo novější a nelze jej spustit.
 setup-embedded-zip-missing = Vložený soubor zip se nepodařilo najít. Kontaktujte prosím autora aplikace.
 setup-os-version-required = Tato aplikace vyžaduje Windows { $os_version } nebo novější.
@@ -132,7 +132,7 @@ msi-ready-repair-title = Oprava produktu { $app_title } je připravena
 msi-ready-repair-text = Chcete-li zahájit opravu, klikněte na tlačítko Opravit. Jestliže chcete zkontrolovat nebo změnit nastavení instalace, klikněte na tlačítko Zpět.
 msi-ready-remove-title = Odebrání produktu { $app_title } je připraveno
 msi-ready-remove-text = Chcete-li odebrat produkt { $app_title } z počítače, klikněte na tlačítko Odebrat. Jestliže chcete zkontrolovat nebo změnit nastavení instalace, klikněte na tlačítko Zpět.
-msi-ready-update-title = Připraveno k aktualizaci produktu { $app_title }
+msi-ready-update-title = Aktualizace produktu { $app_title } je připravena
 msi-ready-update-text = Chcete-li zahájit aktualizaci, klikněte na tlačítko Aktualizovat. Jestliže chcete zkontrolovat nebo změnit nastavení instalace, klikněte na tlačítko Zpět.
 msi-ready-btn-install = &Nainstalovat
 msi-ready-btn-change = Z&měnit
@@ -180,7 +180,7 @@ msi-browse-combo-label = &Hledat v:
 msi-browse-path-label = &Název složky:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Zadaný cílový adresář je neplatný nebo se nachází na nepodporovaném typu jednotky.
+msi-invalid-dir-text = Zadaná cílová složka je neplatná nebo se nachází na nepodporovaném typu jednotky.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Požadavky na místo na disku
@@ -215,7 +215,7 @@ msi-rm-files-in-use-dont-use-rm = &Neukončovat aplikace. (Bude nutné restartov
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Pokračování Průvodce instalací produktu { $app_title }
-msi-resume-description = Průvodce instalací dokončí instalaci produktu { $app_title } do počítače. Pokračujte kliknutím na tlačítko Nainstalovat, nebo kliknutím na tlačítko Storno ukončete Průvodce instalací.
+msi-resume-description = Průvodce instalací dokončí instalaci produktu { $app_title } do počítače. Pokračujte kliknutím na tlačítko Nainstalovat, nebo kliknutím na tlačítko Storno Průvodce instalací ukončete.
 msi-resume-btn-install = &Nainstalovat
 
 # MSI Installer UI - Readme Dialog

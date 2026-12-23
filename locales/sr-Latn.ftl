@@ -33,7 +33,7 @@ uninstall-errors-log = Detalji su sačuvani u: { $path }
 
 # Overwrite/repair dialog (install.rs)
 overwrite-already-installed = Aplikacija { $app_title } je već instalirana
-overwrite-repair-body = Ova aplikacija je već instalirana na vašem računaru. Ako ne radi ispravno, možete je pokušati popraviti tako što ćete je ponovo instalirati.
+overwrite-repair-body = Ova aplikacija je već instalirana na vašem računaru. Ako ne radi ispravno, možete pokušati da je popravite tako što ćete je ponovo instalirati.
 overwrite-older-installed = Aplikacija { $app_title } je već instalirana
 overwrite-update-body = Trenutno je instalirana verzija { $old_version }. Želite li da ažurirate na verziju { $app_version }?
 overwrite-newer-installed = Novija verzija aplikacije { $app_title } je već instalirana
@@ -50,7 +50,7 @@ uninstall-progress-body = Uklanjanje datoteka i prečica, sačekajte...
 
 # Install hook failed (install.rs)
 install-hook-header = Instalacija je delimično uspela
-install-hook-body = Instalacija je dovršena, ali su neki koraci možda neuspeli. Ako aplikacija ne radi ispravno, možete pokušati ponovnu instalaciju ili se obratiti autoru aplikacije.
+install-hook-body = Instalacija je dovršena, ali neki koraci možda nisu uspeli. Ako aplikacija ne radi ispravno, možete pokušati ponovnu instalaciju ili se obratiti autoru aplikacije.
 
 # Splash fallback (splash.rs)
 splash-header = Instaliranje aplikacije { $app_title }
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = Ugrađena zip datoteka nije pronađena. Obratite se
 setup-os-version-required = Ova aplikacija zahteva Windows { $os_version } ili noviji.
 setup-cpu-arch-unsupported = Ova aplikacija ({ $machine_arch }) ne podržava arhitekturu vašeg procesora.
 setup-stop-app-failed = Zaustavljanje aplikacije nije uspelo ({ $error }), zatvorite aplikaciju i pokušajte ponovo da pokrenete instalater.
-setup-remove-dir-failed = Uklanjanje postojećeg direktorijuma aplikacije nije uspelo, zatvorite aplikaciju i pokušajte ponovo da pokrenete instalater. Ako se problem nastavi, pokušajte prvo da deinstalirate preko stavke Programi i funkcije ili ponovo pokrenite računar.
+setup-remove-dir-failed = Uklanjanje postojećeg direktorijuma aplikacije nije uspelo, zatvorite aplikaciju i pokušajte ponovo da pokrenete instalater. Ako se problem nastavi, pokušajte prvo da deinstalirate aplikaciju preko stavke Programi i funkcije ili ponovo pokrenite računar.
 setup-update-exe-missing = Ovom instalateru nedostaje ključna binarna datoteka (Update.exe). Obratite se autoru aplikacije.
 setup-main-exe-missing = Glavna izvršna datoteka nije pronađena u paketu. Obratite se autoru aplikacije.
 
@@ -117,7 +117,7 @@ msi-license-checkbox = Prihv&atam uslove navedene u ugovoru o licenciranju
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Opseg instalacije
 msi-scope-description = Izaberite opseg instalacije.
-msi-scope-per-user = Instaliraj samo za &vas
+msi-scope-per-user = Instaliraj samo za &mene
 msi-scope-per-machine = Instaliraj za &sve korisnike
 msi-scope-per-user-description = Instalira se samo za trenutnog korisnika
 msi-scope-no-per-user-description = Zahteva administratorske privilegije
@@ -164,7 +164,7 @@ msi-maint-change-button = &Promeni...
 msi-maint-change-text = Omogućava korisnicima da promene koje su funkcije programa instalirane i da promene pojedinačne funkcije.
 msi-maint-change-disabled = Promena je trenutno onemogućena.
 msi-maint-repair-button = P&opravi
-msi-maint-repair-text = Popravlja greške u najnovijoj instalaciji - popravlja datoteke, prečice i stavke registratora koje nedostaju ili koje su oštećene.
+msi-maint-repair-text = Popravlja greške u najnovijoj instalaciji – popravlja datoteke, prečice i stavke registratora koje nedostaju ili koje su oštećene.
 msi-maint-repair-disabled = Popravka je trenutno onemogućena.
 msi-maint-remove-button = &Ukloni
 msi-maint-remove-text = Uklanja { $app_title } sa vašeg računara.
@@ -185,7 +185,7 @@ msi-invalid-dir-text = Navedeni odredišni direktorijum je nevažeći ili se nal
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Zahtevi za prostor na disku
 msi-disk-cost-description = Prostor na disku koji je potreban za instalaciju izabranih funkcija.
-msi-disk-cost-text = Na markiranim volumenima nema dovoljno dostupnog prostora za trenutno izabrane funkcije. Možete ukloniti neke datoteke iz markiranih volumena, instalirati manje funkcija na lokalne disk jedinice ili izabrati druge odredišne disk jedinice.
+msi-disk-cost-text = Na markiranim volumenima nema dovoljno dostupnog prostora za trenutno izabrane funkcije. Možete ukloniti neke datoteke sa markiranih volumena, instalirati manje funkcija na lokalne disk jedinice ili izabrati druge odredišne disk jedinice.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = Informacije instalatera za { $app_title }
@@ -197,7 +197,7 @@ msi-fatal-description2 = Kliknite na dugme „Završi“ da biste izašli iz ča
 
 # MSI Installer UI - User Exit Dialog
 msi-user-exit-title = Čarobnjak za instalaciju proizvoda { $app_title } je prekinut
-msi-user-exit-description1 = Instalacija proizvoda { $app_title } je prekinuta. Sistem nije izmenjen. Da biste ovaj program instalirali kasnije, ponovo pokrenite instalaciju.
+msi-user-exit-description1 = Instalacija proizvoda { $app_title } je prekinuta. Sistem nije izmenjen. Da biste kasnije instalirali ovaj program, ponovo pokrenite instalaciju.
 msi-user-exit-description2 = Kliknite na dugme „Završi“ da biste izašli iz čarobnjaka za instalaciju.
 
 # MSI Installer UI - Files In Use Dialog

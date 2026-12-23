@@ -16,10 +16,10 @@ btn-open-install-dir = Відкрити папку інсталяції
 btn-ok = ОК
 # Elevation (dialogs_common.rs)
 elevate-header = Потрібен дозвіл адміністратора
-elevate-body = Для інсталяції версії { $app_version } програмі { $app_title } потрібен дозвіл адміністратора. Дозволити продовжити це оновлення?
+elevate-body = Для інсталяції версії { $app_version } застосунку { $app_title } потрібен дозвіл адміністратора. Дозволити продовжити це оновлення?
 
 # Restart required (prerequisite.rs)
-restart-header = Потрібно перезавантажити
+restart-header = Потрібне перезавантаження
 restart-body = Перш ніж продовжити інсталяцію, необхідно перезавантажити комп’ютер. Перезавантажте комп’ютер і запустіть інсталятор знову.
 
 # Missing dependencies (prerequisite.rs)
@@ -37,8 +37,8 @@ overwrite-repair-body = Цей застосунок уже інстальова�
 overwrite-older-installed = { $app_title } уже інстальовано
 overwrite-update-body = Зараз інстальовано версію { $old_version }. Оновити до версії { $app_version }?
 overwrite-newer-installed = Уже інстальовано новішу версію { $app_title }
-overwrite-downgrade-body = Зараз інстальовано версію { $old_version }, яка новіша за цей інсталятор. Пониження версії не рекомендовано та може спричинити проблеми. Продовжити попри це?
-overwrite-footer = Інстальовано у: { $path }
+overwrite-downgrade-body = Зараз інстальовано версію { $old_version }, яка новіша за цей інсталятор. Пониження версії не рекомендується та може спричинити проблеми. Продовжити попри це?
+overwrite-footer = Інстальовано в: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = Видалення завершено
@@ -49,7 +49,7 @@ uninstall-progress-header = Видалення { $app_title }
 uninstall-progress-body = Видалення файлів і ярликів, зачекайте…
 
 # Install hook failed (install.rs)
-install-hook-header = Інсталяцію частково завершено
+install-hook-header = Інсталяцію завершено з проблемами
 install-hook-body = Інсталяцію завершено, але деякі кроки могли не виконатися. Якщо застосунок працює неправильно, спробуйте перевстановити його або зверніться до автора застосунку.
 
 # Splash fallback (splash.rs)
@@ -141,8 +141,8 @@ msi-ready-btn-remove = &Видалити
 msi-ready-btn-update = &Оновити
 
 # MSI Installer UI - Progress Dialog
-msi-progress-installing-title = Триває інсталяція { $app_title }
-msi-progress-installing-text = Зачекайте: майстер виконує інсталяцію { $app_title }.
+msi-progress-installing-title = Інсталяція { $app_title }
+msi-progress-installing-text = Зачекайте: майстер інсталяції інсталює { $app_title }.
 msi-progress-changing-title = Змінення { $app_title }
 msi-progress-changing-text = Зачекайте: майстер інсталяції змінює { $app_title }.
 msi-progress-repairing-title = Відновлення { $app_title }
@@ -161,7 +161,7 @@ msi-maint-welcome-description = Майстер інсталяції дає зм�
 msi-maint-type-title = Змінити, відновити або видалити інсталяцію
 msi-maint-type-description = Виберіть операцію, яку потрібно виконати.
 msi-maint-change-button = &Змінити...
-msi-maint-change-text = Дає змогу користувачам змінити, які компоненти програми інстальовані, та змінювати окремі компоненти.
+msi-maint-change-text = Дає змогу користувачам змінювати набір інстальованих компонентів програми та окремі компоненти.
 msi-maint-change-disabled = Змінення наразі вимкнено.
 msi-maint-repair-button = Відно&вити
 msi-maint-repair-text = Виправляє помилки останньої інсталяції — відновлює втрачені або пошкоджені файли, ярлики й записи реєстру.
@@ -175,17 +175,17 @@ msi-cancel-text = Справді скасувати інсталяцію { $app_
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Змінення поточної папки призначення
-msi-browse-description = Перехід до папки призначення.
+msi-browse-description = Перейдіть до папки призначення.
 msi-browse-combo-label = &Шукати в:
 msi-browse-path-label = &Ім’я папки:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Указана папка призначення недійсна або розташована на непідтримуваному типі диска.
+msi-invalid-dir-text = Указана папка призначення недійсна або розташована на диску непідтримуваного типу.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Вимоги до дискового простору
 msi-disk-cost-description = Дисковий простір, необхідний для інсталяції вибраних компонентів.
-msi-disk-cost-text = У виділених томах бракує дискового простору для поточних вибраних компонентів. Можна видалити з виділених томів кілька файлів, інсталювати менше компонентів на локальні диски або вибрати інші диски призначення.
+msi-disk-cost-text = На виділених томах бракує дискового простору для вибраних наразі компонентів. Можна видалити з виділених томів деякі файли, інсталювати менше компонентів на локальні диски або вибрати інші диски призначення.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = Інформація інсталятора { $app_title }

@@ -24,10 +24,10 @@ restart-body = Enne installi jätkamist tuleb arvuti taaskäivitada. Taaskäivit
 
 # Missing dependencies (prerequisite.rs)
 missing-deps-header = Vajalikud on täiendavad komponendid
-missing-deps-body = { $app_title } vajab kõigepealt järgmiste installimist: { $deps }. Kas soovite need nüüd alla laadida ja installida?
+missing-deps-body = { $app_title } vajab kõigepealt järgmiste komponentide installimist: { $deps }. Kas soovite need nüüd alla laadida ja installida?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = Desinstallimine lõpetatud probleemidega
+uninstall-errors-header = Desinstallimine lõppes probleemidega
 uninstall-errors-body = { $app_title } desinstalliti, kuid mõnda faili või kausta ei õnnestunud eemaldada. Saate need käsitsi kustutada või rakenduse uuesti installida ja desinstallimist uuesti proovida.
 uninstall-errors-log = Üksikasjad salvestati asukohta: { $path }
 
@@ -45,11 +45,11 @@ uninstall-header = Desinstallimine lõpetatud
 uninstall-body = Rakendus on teie arvutist edukalt eemaldatud.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = { $app_title } eemaldamine
+uninstall-progress-header = Toote { $app_title } desinstallimine
 uninstall-progress-body = Failide ja otseteede eemaldamine, palun oodake...
 
 # Install hook failed (install.rs)
-install-hook-header = Install õnnestus osaliselt
+install-hook-header = Installimine õnnestus osaliselt
 install-hook-body = Installimine on lõpetatud, kuid mõned sammud võisid ebaõnnestuda. Kui rakendus ei tööta õigesti, võite proovida seda uuesti installida või võtta ühendust rakenduse autoriga.
 
 # Splash fallback (splash.rs)
@@ -58,14 +58,14 @@ splash-body = Toote { $app_title } { $app_version } seadistamine, palun oodake..
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Vajaliku komponendi allalaadimine
-deps-download-body = Laadin alla { $dep_name }, palun oodake...
+deps-download-body = Komponendi { $dep_name } allalaadimine, palun oodake...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Värskenduse installimine
 apply-body = Värskendamine versioonile { $app_version }, palun oodake...
 
 # Start error (start_windows_impl.rs)
-start-corrupt-header = Install on rikutud
+start-corrupt-header = Installitud rakendus on rikutud
 start-corrupt-body = Seda rakendust ei saa käivitada, kuna mõned selle failid puuduvad või on rikutud. Probleemi lahendamiseks installige rakendus uuesti.
 
 # Generic error
@@ -171,7 +171,7 @@ msi-maint-remove-text = Eemaldab toote { $app_title } teie arvutist.
 msi-maint-remove-disabled = Eemaldamine on hetkel keelatud.
 
 # MSI Installer UI - Cancel Dialog
-msi-cancel-text = Kas soovite kindlasti rakenduse { $app_title } installist loobuda?
+msi-cancel-text = Kas soovite kindlasti toote { $app_title } installimisest loobuda?
 
 # MSI Installer UI - Browse Dialog
 msi-browse-title = Praeguse sihtkausta muutmine
@@ -180,7 +180,7 @@ msi-browse-combo-label = &Vaata:
 msi-browse-path-label = &Kausta nimi:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Määratud sihtkaust on kas vigane või asub draivitüübil, mida ei toetata.
+msi-invalid-dir-text = Määratud sihtkaust on vigane või asub draivil, mille tüüpi ei toetata.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Kettaruumi nõuded
@@ -192,7 +192,7 @@ msi-error-dlg-title = { $app_title } installeri teave
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Toote { $app_title } installiviisard peatus enneaegselt
-msi-fatal-description1 = Toote { $app_title } install katkestati. Teie süsteemi pole muudetud. Kui soovite selle programmi hiljem installida, käivitage install uuesti.
+msi-fatal-description1 = Toote { $app_title } installimine katkestati. Teie süsteemi pole muudetud. Kui soovite selle programmi hiljem installida, käivitage install uuesti.
 msi-fatal-description2 = Klõpsake installiviisardist väljumiseks nupul Lõpeta.
 
 # MSI Installer UI - User Exit Dialog

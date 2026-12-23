@@ -1,6 +1,6 @@
 # Shared titles
 title-update = { $app_title } 更新
-title-setup = { $app_title } 安裝
+title-setup = { $app_title } 安裝程式
 title-uninstall = { $app_title } 解除安裝
 error-title = { $program_name } 錯誤
 
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = 找不到內嵌的 zip 檔案。請聯絡應用程�
 setup-os-version-required = 此應用程式需要 Windows { $os_version } 或更新版本。
 setup-cpu-arch-unsupported = 此應用程式 ({ $machine_arch }) 不支援您的 CPU 架構。
 setup-stop-app-failed = 無法停止應用程式 ({ $error })，請關閉應用程式後再次執行安裝程式。
-setup-remove-dir-failed = 無法移除現有的應用程式目錄，請關閉應用程式後再次執行安裝程式。如果問題持續發生，請先透過「程式和功能集」解除安裝，或將電腦重新開機。
+setup-remove-dir-failed = 無法移除現有的應用程式目錄，請關閉應用程式後再次執行安裝程式。如果問題持續發生，請先嘗試透過 [程式和功能] 解除安裝，或將電腦重新開機。
 setup-update-exe-missing = 此安裝程式缺少重要的二進位檔案 (Update.exe)。請聯絡應用程式作者。
 setup-main-exe-missing = 在套件中找不到主要執行檔。請聯絡應用程式作者。
 
@@ -97,8 +97,8 @@ msi-btn-ignore = 忽略(&I)
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = 歡迎使用 { $app_title } 安裝精靈
-msi-welcome-description = 安裝精靈將在您的電腦上安裝 { $app_title }。請按 [下一步] 繼續進行，或按 [取消] 結束安裝精靈。
-msi-welcome-update-description = 安裝精靈將更新您電腦上的 { $app_title }。請按 [下一步] 繼續進行，或按 [取消] 結束安裝精靈。
+msi-welcome-description = 安裝精靈將在您的電腦上安裝 { $app_title }。請按一下 [下一步] 繼續進行，或按一下 [取消] 結束安裝精靈。
+msi-welcome-update-description = 安裝精靈將更新您電腦上的 { $app_title }。請按一下 [下一步] 繼續進行，或按一下 [取消] 結束安裝精靈。
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = 已完成 { $app_title } 安裝精靈
@@ -155,16 +155,16 @@ msi-progress-status = 狀態:
 
 # MSI Installer UI - Maintenance Welcome Dialog
 msi-maint-welcome-title = 歡迎使用 { $app_title } 安裝精靈
-msi-maint-welcome-description = 安裝精靈可以讓您修復或移除 { $app_title }。請按 [下一步] 繼續進行，或按 [取消] 結束安裝精靈。
+msi-maint-welcome-description = 安裝精靈可以讓您修復或移除 { $app_title }。請按一下 [下一步] 繼續進行，或按一下 [取消] 結束安裝精靈。
 
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = 變更、修復或移除安裝
 msi-maint-type-description = 選取您要執行的作業。
 msi-maint-change-button = 變更(&C)...
-msi-maint-change-text = 讓使用者變更已安裝的程式功能以及變更個別功能。
+msi-maint-change-text = 讓使用者變更要安裝哪些程式功能，以及變更個別功能。
 msi-maint-change-disabled = 目前已停用變更。
 msi-maint-repair-button = 修復(&R)
-msi-maint-repair-text = 修復最近安裝中的錯誤 - 修正遺失或損毀的檔案、捷徑和登錄項目。
+msi-maint-repair-text = 修復最近一次安裝的錯誤 - 修正遺失或損毀的檔案、捷徑和登錄項目。
 msi-maint-repair-disabled = 目前已停用修復。
 msi-maint-remove-button = 移除(&M)
 msi-maint-remove-text = 從您的電腦移除 { $app_title }。
@@ -185,7 +185,7 @@ msi-invalid-dir-text = 指定的目的地目錄無效或位於不支援的磁碟
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = 磁碟空間需求
 msi-disk-cost-description = 安裝已選取功能所需的磁碟空間。
-msi-disk-cost-text = 反白顯示的磁碟區沒有足夠磁碟空間可供目前選取的功能使用。您可以從反白顯示的磁碟區移除一些檔案、安裝較少功能，或是選取其他目的地磁碟機。
+msi-disk-cost-text = 反白顯示的磁碟區沒有足夠磁碟空間可供目前選取的功能使用。您可以從反白顯示的磁碟區移除一些檔案、選擇在本機磁碟機上安裝較少功能，或是選取其他目的地磁碟機。
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = { $app_title } 安裝程式資訊
@@ -209,13 +209,13 @@ msi-files-in-use-exit = 結束(&X)
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = 檔案使用中
 msi-rm-files-in-use-description = 有些需要更新的檔案目前正在使用中。
-msi-rm-files-in-use-text = 下列應用程式正在使用要由此安裝程式更新的檔案。您可以讓安裝精靈自動關閉並嘗試重新啟動這些應用程式，或是手動關閉它們後按 [確定] 繼續安裝。
+msi-rm-files-in-use-text = 下列應用程式正在使用要由此安裝程式更新的檔案。您可以讓安裝精靈自動關閉並嘗試重新啟動這些應用程式，或是手動關閉它們，然後按一下 [確定] 繼續安裝。
 msi-rm-files-in-use-use-rm = 自動關閉應用程式(&C)，並在安裝完成後嘗試重新啟動它們。
 msi-rm-files-in-use-dont-use-rm = 不關閉應用程式(&D)。(必須重新開機。)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = 繼續執行 { $app_title } 安裝精靈
-msi-resume-description = 安裝精靈即將完成在您的電腦上安裝 { $app_title }。請按 [安裝] 繼續進行，或按 [取消] 結束安裝精靈。
+msi-resume-description = 安裝精靈將在您的電腦上完成 { $app_title } 的安裝。請按一下 [安裝] 繼續進行，或按一下 [取消] 結束安裝精靈。
 msi-resume-btn-install = 安裝(&I)
 
 # MSI Installer UI - Readme Dialog
