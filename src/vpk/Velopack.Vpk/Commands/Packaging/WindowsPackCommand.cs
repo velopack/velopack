@@ -35,7 +35,7 @@ public class WindowsPackCommand : PackCommand
 
     public string InstConclusion { get; private set; }
 
-    public InstallLocation InstLocation { get; private set; }
+    public InstallLocation InstLocation { get; private set; } = InstallLocation.Either;
 
     public string MsiTopBanner { get; private set; }
     public string MsiDialogBackground { get; private set; }
