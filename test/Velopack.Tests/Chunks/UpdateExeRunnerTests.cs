@@ -70,9 +70,13 @@ public class UpdateExeRunnerTests
         private static string ToSh(string line)
         {
             if (line == Sleep) return "sleep 30";
-            if (line.StartsWith("echoerr ")) return "echo " + line.Substring(8) + " >&2";
+            if (line.StartsWith("echoerr ")) return PrintSh(line.Substring(8)) + " >&2";
+            if (line.StartsWith("echo ")) return PrintSh(line.Substring(5));
             return line;
         }
+
+        // quoted, so sh prints the text verbatim (an unquoted echo drops leading spaces)
+        private static string PrintSh(string text) => "printf '%s\\n' '" + text.Replace("'", "'\\''") + "'";
 
         public void Dispose() => _tempDir.Dispose();
     }
