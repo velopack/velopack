@@ -747,6 +747,43 @@ public class MsiTests
     }
 
     [Fact]
+    public async Task MsiContainsSqChunks()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
+
+        using var logger = _output.BuildLoggerFor<MsiTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var tmpOutput);
+        using var _2 = TempUtil.GetTempDirectory(out var tmpReleaseDir);
+
+        var exe = "testapp.exe";
+        var id = "Test.Squirrel-App";
+        PathHelper.CopyRustAssetTo(exe, tmpOutput);
+
+        var options = new WindowsPackOptions {
+            EntryExecutableName = exe,
+            ReleaseDir = new DirectoryInfo(tmpReleaseDir),
+            PackId = id,
+            PackVersion = "1.0.0",
+            TargetRuntime = RID.Parse("win-x64"),
+            PackDirectory = tmpOutput,
+            BuildMsi = true,
+        };
+
+        var runner = WindowsTestHelper.GetPackRunner(logger);
+        await runner.Run(options);
+
+        var msiPath = Path.Combine(tmpReleaseDir, $"{id}-win.msi");
+        Assert.True(File.Exists(msiPath));
+
+        // the content map has to be installed into current\, or the first update can't be a delta.
+        // File.FileName is "short|long" when the long name is not 8.3, so compare the long part.
+        using var db = new Database(msiPath);
+        var fileNames = db.ExecuteStringQuery("SELECT `FileName` FROM `File`").Select(n => n.Split('|').Last()).ToArray();
+        Assert.Contains("sq.chunks", fileNames);
+        Assert.Contains("sq.version", fileNames);
+    }
+
+    [Fact]
     public async Task TestMsiPerUserInstallAndUpdate()
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");

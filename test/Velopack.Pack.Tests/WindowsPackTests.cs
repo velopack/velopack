@@ -8,7 +8,6 @@ using NuGet.Packaging;
 using Velopack.Chunks;
 using Velopack.Core;
 using Velopack.Packaging.Windows.Commands;
-using WixToolset.Dtf.WindowsInstaller;
 using Velopack.Util;
 using Velopack.Vpk;
 using Velopack.Vpk.Logging;
@@ -279,7 +278,7 @@ public class WindowsPackTests
     }
 
     [Fact]
-    public void PortableAndMsiContainSqChunks()
+    public void PortableContainsSqChunks()
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
 
@@ -300,7 +299,6 @@ public class WindowsPackTests
             PackVersion = version,
             TargetRuntime = RID.Parse("win-x64"),
             PackDirectory = tmpOutput,
-            BuildMsi = true,
         };
 
         var runner = WindowsTestHelper.GetPackRunner(logger);
@@ -315,14 +313,6 @@ public class WindowsPackTests
         EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), portablePath, portableDir);
         Assert.Equal(sqChunks, File.ReadAllBytes(Path.Combine(portableDir, "current", "sq.chunks")));
         Assert.Equal(ReadEntry(zip.GetEntry("lib/app/sq.version")!), File.ReadAllBytes(Path.Combine(portableDir, "current", "sq.version")));
-
-        // msi: the File table carries sq.chunks (installed into current\)
-        var msiPath = Path.Combine(tmpReleaseDir, $"{id}-win.msi");
-        Assert.True(File.Exists(msiPath));
-        using var db = new Database(msiPath);
-        var fileNames = db.ExecuteStringQuery("SELECT `FileName` FROM `File`");
-        Assert.Contains(fileNames, f => f.EndsWith("sq.chunks", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(fileNames, f => f.EndsWith("sq.version", StringComparison.OrdinalIgnoreCase));
     }
 
     private static byte[] ReadEntry(ZipArchiveEntry entry)
