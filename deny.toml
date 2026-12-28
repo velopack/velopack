@@ -2,7 +2,12 @@
 all-features = false
 
 [advisories]
-ignore = []
+ignore = [
+    # zbus 5.19.1 backports the fix (its CHANGELOG cites this advisory), but the advisory only lists
+    # >= 6.9.0 as patched. zbus 6 is out of reach: xdialog and accesskit_unix require zbus 5.
+    # Remove once the advisory lists 5.19.1 as patched or we are on zbus 6.
+    { id = "RUSTSEC-2026-0724", reason = "fixed in zbus 5.19.1, which the advisory does not list yet" },
+]
 
 [licenses]
 allow = [
