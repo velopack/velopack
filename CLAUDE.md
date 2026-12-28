@@ -386,6 +386,10 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
 - `build-samples.yml` is the exception: its macOS jobs use GitHub-hosted runners (`macos-latest`, or `xcode-27` for MAUI, whose
   workload needs a newer Xcode). They only run on the `develop` branch itself, not on PRs or `master`.
 - Windows and Linux jobs use GitHub-hosted runners. Blacksmith is no longer used.
+- In `build-tests.yml` a failed test step must not hide the ones after it: gate later test steps on
+  `!cancelled() && steps.<setup id>.outcome == 'success'`. nextest's `ci` profile has `fail-fast = false` for the same reason.
+- MSI tests belong in `Velopack.Packaging.Tests`: the `vpk-pack` job runs `Velopack.Pack.Tests` with only `velopack_bins` built, so
+  there is no `velopack_wix.dll`.
 
 ## Supply-chain audit
 

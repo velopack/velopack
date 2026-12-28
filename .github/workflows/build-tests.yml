@@ -12,6 +12,8 @@ env:
   CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
   UV_FROZEN: "true"
 
+# A failed test step fails its job, but does not hide the test steps after it: those run as long as the setup steps they
+# need succeeded (`!cancelled() && steps.<id>.outcome == 'success'`).
 jobs:
   rust:
     strategy:
@@ -39,6 +41,7 @@ jobs:
         uses: taiki-e/install-action@cargo-nextest
       ## RUST TESTS
       - name: Check lib-rust
+        id: check-rust
         run: cargo check --locked -p velopack
       - name: Test Rust
         run: >-
@@ -59,11 +62,16 @@ jobs:
           flags: rust
       ## NODEJS TESTS
       - name: Clean Rust Build
+        id: clean
+        if: ${{ !cancelled() && steps.check-rust.outcome == 'success' }}
         run: cargo clean
       - name: Setup Rust Coverage Instrumentation
+        id: instrument
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
         shell: bash
         run: cargo llvm-cov show-env | sed "s/='\(.*\)'/=\1/" >> "$GITHUB_ENV"
       - name: Check lib-nodejs
+        if: ${{ !cancelled() && steps.instrument.outcome == 'success' }}
         working-directory: src/lib-nodejs
         run: |
           npm ci
@@ -178,6 +186,7 @@ jobs:
       # The Rust testapp is built by the build-rust workflow and shipped inside the rust-* artifacts
       # just downloaded; put the host-native copy where the tests expect it (target/release/testapp).
       - name: Prepare Rust testapp
+        id: prepare
         shell: bash
         run: |
           if [[ "${{ matrix.os }}" == "windows" ]]; then
@@ -200,6 +209,7 @@ jobs:
           --coverage --coverage-output-format cobertura
           --coverage-output ${{ github.workspace }}/test/coverage/coverage.${{ matrix.os }}.Velopack.Tests.xml
       - name: Test Velopack.Packaging.Tests
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: >-
           dotnet test --project test/Velopack.Packaging.Tests/Velopack.Packaging.Tests.csproj
           --no-build -c Release
@@ -208,6 +218,7 @@ jobs:
           --coverage --coverage-output-format cobertura
           --coverage-output ${{ github.workspace }}/test/coverage/coverage.${{ matrix.os }}.Velopack.Packaging.Tests.xml
       - name: Test Velopack.CommandLine.Tests
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: >-
           dotnet test --project test/Velopack.CommandLine.Tests/Velopack.CommandLine.Tests.csproj
           --no-build -c Release
@@ -216,6 +227,7 @@ jobs:
           --coverage --coverage-output-format cobertura
           --coverage-output ${{ github.workspace }}/test/coverage/coverage.${{ matrix.os }}.Velopack.CommandLine.Tests.xml
       - name: Test Velopack.Pack.Tests
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: >-
           dotnet test --project test/Velopack.Pack.Tests/Velopack.Pack.Tests.csproj
           --no-build -c Release
@@ -321,6 +333,7 @@ jobs:
           --report-github
           --report-spekt-junit --report-spekt-junit-filename ./test/coverage/junit.CrossCompile.Pack.xml
       - name: Upload Cross-Compile Artifacts
+        id: upload-cross
         uses: actions/upload-artifact@v7
         with:
           name: cross-${{ matrix.os }}
@@ -344,24 +357,28 @@ jobs:
           --cobertura --output-path ./test/coverage/coverage.rust-integration.${{ matrix.os }}.xml
       ## START CROSS-COMPILATION TESTING
       - name: Clean Rust Build
+        id: clean-cross
+        if: ${{ !cancelled() && steps.upload-cross.outcome == 'success' }}
         run: cargo clean
       - name: Wait for Artifacts
         uses: ./.github/actions/wait-artifact
-        if: ${{ matrix.os == 'ubuntu' || matrix.os == 'windows' }}
+        id: wait-cross
+        if: ${{ !cancelled() && steps.clean-cross.outcome == 'success' && (matrix.os == 'ubuntu' || matrix.os == 'windows') }}
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           max_wait_seconds: 900
           artifacts: cross-macos,cross-ubuntu,cross-windows
           verbose: true
       - name: Download Cross Artifacts
-        if: ${{ matrix.os == 'ubuntu' || matrix.os == 'windows' }}
+        id: download-cross
+        if: ${{ !cancelled() && steps.wait-cross.outcome == 'success' && (matrix.os == 'ubuntu' || matrix.os == 'windows') }}
         uses: actions/download-artifact@v8
         with:
           path: test/artifacts
           pattern: cross-*
           merge-multiple: true
       - name: Test Cross-Compiled Apps
-        if: ${{ matrix.os == 'ubuntu' || matrix.os == 'windows' }}
+        if: ${{ !cancelled() && steps.download-cross.outcome == 'success' && (matrix.os == 'ubuntu' || matrix.os == 'windows') }}
         env:
           VELOPACK_CROSS_ARTIFACTS: true
         run: >-

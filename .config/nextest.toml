@@ -2,6 +2,8 @@
 slow-timeout = { period = "60s", terminate-after = 5 }
 
 [profile.ci]
+# one CI run lists every failure
+fail-fast = false
 slow-timeout = { period = "60s", terminate-after = 5 }
 
 [profile.ci.junit]
