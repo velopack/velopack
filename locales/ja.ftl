@@ -27,9 +27,9 @@ missing-deps-header = 追加のコンポーネントが必要です
 missing-deps-body = { $app_title } を実行するには、まず以下をインストールする必要があります: { $deps }。今すぐダウンロードしてインストールしますか?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = アンインストールが問題と共に完了しました
+uninstall-errors-header = アンインストールは完了しましたが、問題が発生しました
 uninstall-errors-body = { $app_title } はアンインストールされましたが、一部のファイルまたはフォルダーを削除できませんでした。手動で削除するか、アプリケーションを再インストールしてからアンインストールを再試行してください。
-uninstall-errors-log = 詳細は次に保存されました: { $path }
+uninstall-errors-log = 詳細は次の場所に保存されました: { $path }
 
 # Overwrite/repair dialog (install.rs)
 overwrite-already-installed = { $app_title } は既にインストールされています
@@ -57,11 +57,11 @@ splash-header = { $app_title } をインストールしています
 splash-body = { $app_title } { $app_version } をセットアップしています。しばらくお待ちください...
 
 # Dependency download (prerequisite.rs)
-deps-download-header = 必要なコンポーネントをダウンロード中
+deps-download-header = 必要なコンポーネントをダウンロードしています
 deps-download-body = { $dep_name } をダウンロードしています。しばらくお待ちください...
 
 # Apply progress (apply_*_impl.rs)
-apply-header = 更新をインストール中
+apply-header = 更新をインストールしています
 apply-body = バージョン { $app_version } に更新しています。しばらくお待ちください...
 
 # Start error (start_windows_impl.rs)
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = 埋め込まれた zip ファイルが見つかり�
 setup-os-version-required = このアプリケーションには Windows { $os_version } 以降が必要です。
 setup-cpu-arch-unsupported = このアプリケーション ({ $machine_arch }) はお使いの CPU アーキテクチャをサポートしていません。
 setup-stop-app-failed = アプリケーションを停止できませんでした ({ $error })。アプリケーションを閉じてから、インストーラーを再度実行してください。
-setup-remove-dir-failed = 既存のアプリケーション ディレクトリを削除できませんでした。アプリケーションを閉じてから、インストーラーを再度実行してください。問題が解決しない場合は、先に「プログラムと機能」からアンインストールするか、コンピューターを再起動してみてください。
+setup-remove-dir-failed = 既存のアプリケーション フォルダーを削除できませんでした。アプリケーションを閉じてから、インストーラーを再度実行してください。問題が解決しない場合は、先に「プログラムと機能」からアンインストールするか、コンピューターを再起動してみてください。
 setup-update-exe-missing = このインストーラーには重要なバイナリ (Update.exe) がありません。アプリケーションの作者に連絡してください。
 setup-main-exe-missing = パッケージ内にメインの実行ファイルが見つかりませんでした。アプリケーションの作者に連絡してください。
 
@@ -117,9 +117,9 @@ msi-license-checkbox = 使用許諾契約書に同意します(&A)
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = インストール範囲
 msi-scope-description = インストール範囲を選択してください。
-msi-scope-per-user = 自分のみにインストール(&Y)
-msi-scope-per-machine = すべてのユーザーにインストール(&A)
-msi-scope-per-user-description = 現在のユーザーのみにインストールします
+msi-scope-per-user = 自分のみを対象にインストール(&Y)
+msi-scope-per-machine = すべてのユーザーを対象にインストール(&A)
+msi-scope-per-user-description = 現在のユーザーのみを対象にインストールします
 msi-scope-no-per-user-description = 管理者権限が必要です
 msi-scope-per-machine-description = 管理者権限が必要です
 
@@ -164,7 +164,7 @@ msi-maint-change-button = 変更(&C)...
 msi-maint-change-text = インストールするプログラム機能や個々の機能を変更できます。
 msi-maint-change-disabled = 変更は現在無効になっています。
 msi-maint-repair-button = 修復(&R)
-msi-maint-repair-text = 直近のインストールのエラーを修復します - 見つからないか壊れたファイル、ショートカット、レジストリ エントリを修正します。
+msi-maint-repair-text = 直近のインストールのエラーを修復します。見つからないか破損しているファイル、ショートカット、レジストリ エントリを修正します。
 msi-maint-repair-disabled = 修復は現在無効になっています。
 msi-maint-remove-button = 削除(&M)
 msi-maint-remove-text = { $app_title } をコンピューターから削除します。
@@ -180,7 +180,7 @@ msi-browse-combo-label = 場所(&L):
 msi-browse-path-label = フォルダー名(&D):
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = 指定されたインストール先ディレクトリが無効か、サポートされていないドライブ タイプにあります。
+msi-invalid-dir-text = 指定されたインストール先フォルダーが無効か、サポートされていないドライブ タイプにあります。
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = 必要なディスク領域
@@ -203,15 +203,15 @@ msi-user-exit-description2 = セットアップ ウィザードを終了する�
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = 使用中のファイル
 msi-files-in-use-description = 更新する必要のある一部のファイルは現在使用中です。
-msi-files-in-use-text = 以下のアプリケーションが、このセットアップで更新する必要のあるファイルを使用しています。これらのアプリケーションを閉じてから、[再試行] をクリックしてインストールを続行するか、[キャンセル] をクリックして終了してください。
+msi-files-in-use-text = 以下のアプリケーションが、このセットアップで更新する必要のあるファイルを使用しています。これらのアプリケーションを閉じてから、インストールを続行するには [再試行] を、キャンセルするには [終了] をクリックしてください。
 msi-files-in-use-exit = 終了(&X)
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = 使用中のファイル
 msi-rm-files-in-use-description = 更新する必要のある一部のファイルは現在使用中です。
-msi-rm-files-in-use-text = 以下のアプリケーションが、このセットアップで更新する必要のあるファイルを使用しています。セットアップ ウィザードに自動的にこれらのアプリケーションを閉じて再起動を試みさせるか、手動で閉じてから [OK] をクリックしてインストールを続行することができます。
-msi-rm-files-in-use-use-rm = アプリケーションを自動的に閉じて(&C)、セットアップ完了後に再起動を試みる。
-msi-rm-files-in-use-dont-use-rm = アプリケーションを閉じない(&D)。(再起動が必要になります。)
+msi-rm-files-in-use-text = 以下のアプリケーションが、このセットアップで更新する必要のあるファイルを使用しています。セットアップ ウィザードでこれらのアプリケーションを自動的に閉じて再起動を試みるか、手動で閉じてから [OK] をクリックしてインストールを続行することができます。
+msi-rm-files-in-use-use-rm = アプリケーションを自動的に閉じ、セットアップ完了後にアプリケーションの再起動を試みる(&C)
+msi-rm-files-in-use-dont-use-rm = アプリケーションを閉じない (コンピューターの再起動が必要)(&D)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = { $app_title } セットアップ ウィザードの再開
@@ -223,4 +223,4 @@ msi-readme-title = お読みください
 msi-readme-description = 続行する前に、以下の情報をお読みください。
 
 # MSI Installer UI - Downgrade Error
-msi-downgrade-error = { $app_title } の新しいバージョンが既にインストールされています。
+msi-downgrade-error = { $app_title } のより新しいバージョンが既にインストールされています。

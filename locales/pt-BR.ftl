@@ -6,28 +6,28 @@ error-title = Erro do { $program_name }
 
 # Shared buttons
 btn-cancel = Cancelar
-btn-install-update = Instalar Atualização
+btn-install-update = Instalar atualização
 btn-install = Instalar
 btn-update = Atualizar
-btn-downgrade = Fazer Downgrade
+btn-downgrade = Fazer downgrade
 btn-repair = Reparar
-btn-open-log = Abrir Log
-btn-open-install-dir = Abrir Diretório de Instalação
+btn-open-log = Abrir log
+btn-open-install-dir = Abrir diretório de instalação
 btn-ok = OK
 # Elevation (dialogs_common.rs)
-elevate-header = Permissão de Administrador Necessária
+elevate-header = Permissão de administrador necessária
 elevate-body = O { $app_title } precisa de permissão de administrador para instalar a versão { $app_version }. Permitir que esta atualização continue?
 
 # Restart required (prerequisite.rs)
-restart-header = Reinicialização Necessária
+restart-header = Reinicialização necessária
 restart-body = Seu computador precisa ser reiniciado antes que a instalação possa continuar. Reinicie seu computador e execute a instalação novamente.
 
 # Missing dependencies (prerequisite.rs)
-missing-deps-header = Componentes Adicionais Necessários
+missing-deps-header = Componentes adicionais necessários
 missing-deps-body = O { $app_title } precisa que os seguintes itens sejam instalados primeiro: { $deps }. Deseja baixá-los e instalá-los agora?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = Desinstalação Concluída com Problemas
+uninstall-errors-header = Desinstalação concluída com problemas
 uninstall-errors-body = O { $app_title } foi desinstalado, mas alguns arquivos ou pastas não puderam ser removidos. Você pode excluí-los manualmente ou reinstalar o aplicativo e tentar desinstalá-lo novamente.
 uninstall-errors-log = Os detalhes foram salvos em: { $path }
 
@@ -37,19 +37,19 @@ overwrite-repair-body = Este aplicativo já está instalado no seu computador. S
 overwrite-older-installed = O { $app_title } já está instalado
 overwrite-update-body = A versão { $old_version } está instalada atualmente. Deseja atualizar para a versão { $app_version }?
 overwrite-newer-installed = Uma versão mais recente do { $app_title } já está instalada
-overwrite-downgrade-body = A versão { $old_version } está instalada atualmente, que é mais recente que este instalador. Fazer downgrade não é recomendado e pode causar problemas. Continuar mesmo assim?
+overwrite-downgrade-body = A versão { $old_version }, que é mais recente que este instalador, está instalada atualmente. Fazer downgrade não é recomendado e pode causar problemas. Continuar mesmo assim?
 overwrite-footer = Instalado em: { $path }
 
 # Uninstall complete (uninstall.rs)
-uninstall-header = Desinstalação Concluída
+uninstall-header = Desinstalação concluída
 uninstall-body = O aplicativo foi removido com sucesso do seu computador.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = Desinstalando { $app_title }
+uninstall-progress-header = Desinstalando o { $app_title }
 uninstall-progress-body = Removendo arquivos e atalhos, aguarde...
 
 # Install hook failed (install.rs)
-install-hook-header = Instalação Parcialmente Bem-sucedida
+install-hook-header = Instalação parcialmente bem-sucedida
 install-hook-body = A instalação foi concluída, mas algumas etapas podem ter falhado. Se o aplicativo não funcionar corretamente, você pode tentar reinstalá-lo ou entrar em contato com o autor do aplicativo.
 
 # Splash fallback (splash.rs)
@@ -57,22 +57,22 @@ splash-header = Instalando o { $app_title }
 splash-body = Configurando o { $app_title } { $app_version }, aguarde...
 
 # Dependency download (prerequisite.rs)
-deps-download-header = Baixando Componente Necessário
+deps-download-header = Baixando componente necessário
 deps-download-body = Baixando { $dep_name }, aguarde...
 
 # Apply progress (apply_*_impl.rs)
-apply-header = Instalando Atualização
+apply-header = Instalando atualização
 apply-body = Atualizando para a versão { $app_version }, aguarde...
 
 # Start error (start_windows_impl.rs)
-start-corrupt-header = Instalação Danificada
-start-corrupt-body = Este aplicativo não pode iniciar porque alguns de seus arquivos estão ausentes ou danificados. Reinstale o aplicativo para corrigir isso.
+start-corrupt-header = Instalação danificada
+start-corrupt-body = Este aplicativo não pode ser iniciado porque alguns de seus arquivos estão ausentes ou danificados. Reinstale o aplicativo para corrigir isso.
 
 # Generic error
-error-header = Algo Deu Errado
+error-header = Algo deu errado
 
 # Setup error (wix msi)
-setup-error-header = A Instalação Não Pôde Continuar
+setup-error-header = A instalação não pôde continuar
 setup-disk-space-insufficient = O { $app_title } requer pelo menos { $required_space } de espaço em disco para ser instalado. Há apenas { $available_space } disponíveis.
 setup-windows-version-unsupported = Este instalador requer o Windows 7 SP1 ou posterior e não pode ser executado.
 setup-embedded-zip-missing = Não foi possível encontrar o arquivo zip incorporado. Entre em contato com o autor do aplicativo.
@@ -92,16 +92,16 @@ msi-btn-finish = &Concluir
 msi-btn-ok = OK
 msi-btn-yes = &Sim
 msi-btn-no = &Não
-msi-btn-retry = Tenta&r Novamente
+msi-btn-retry = &Repetir
 msi-btn-ignore = &Ignorar
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Bem-vindo ao Assistente para Instalação do { $app_title }
-msi-welcome-description = O Assistente para Instalação vai instalar o { $app_title } no seu computador. Clique em Avançar para continuar ou em Cancelar para sair do Assistente para Instalação.
+msi-welcome-description = O Assistente para Instalação instalará o { $app_title } no seu computador. Clique em Avançar para continuar ou em Cancelar para sair do Assistente para Instalação.
 msi-welcome-update-description = O Assistente para Instalação atualizará o { $app_title } no seu computador. Clique em Avançar para continuar ou em Cancelar para sair do Assistente para Instalação.
 
 # MSI Installer UI - Exit Dialog
-msi-exit-title = Concluído o Assistente para Instalação do { $app_title }
+msi-exit-title = O Assistente para Instalação do { $app_title } foi concluído
 msi-exit-description = Clique no botão Concluir para sair do Assistente para Instalação.
 msi-exit-launch-checkbox = Iniciar o { $app_title }
 
@@ -112,10 +112,10 @@ msi-prepare-description = Aguarde enquanto o Assistente para Instalação se pre
 # MSI Installer UI - License Agreement Dialog
 msi-license-title = Contrato de Licença de Usuário Final
 msi-license-description = Leia atenciosamente o contrato de licença a seguir.
-msi-license-checkbox = &Aceito os termos do Contrato de Licença
+msi-license-checkbox = A&ceito os termos do Contrato de Licença
 
 # MSI Installer UI - Install Scope Dialog
-msi-scope-title = Escopo de Instalação
+msi-scope-title = Escopo de instalação
 msi-scope-description = Selecione o escopo de instalação.
 msi-scope-per-user = Instalar ape&nas para você
 msi-scope-per-machine = Instalar para &todos os usuários
@@ -160,7 +160,7 @@ msi-maint-welcome-description = O Assistente para Instalação permitirá que vo
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = Alterar, reparar ou remover a instalação
 msi-maint-type-description = Selecione a operação que você deseja executar.
-msi-maint-change-button = &Alterar...
+msi-maint-change-button = A&lterar...
 msi-maint-change-text = Permite aos usuários alterar quais recursos do programa estão instalados e alterar recursos individuais.
 msi-maint-change-disabled = Alterar está desativado no momento.
 msi-maint-repair-button = Re&parar
@@ -183,12 +183,12 @@ msi-browse-path-label = &Nome da pasta:
 msi-invalid-dir-text = O diretório de destino especificado é inválido ou está em um tipo de unidade sem suporte.
 
 # MSI Installer UI - Disk Cost Dialog
-msi-disk-cost-title = Requisitos de Espaço em Disco
+msi-disk-cost-title = Requisitos de espaço em disco
 msi-disk-cost-description = Espaço em disco necessário para a instalação dos recursos selecionados.
-msi-disk-cost-text = Os volumes realçados não possuem espaço em disco suficiente disponível para os recursos selecionados atualmente. Você pode remover arquivos dos volumes realçados, escolher instalar menos recursos nas unidades locais, ou selecionar unidades de destino diferentes.
+msi-disk-cost-text = Os volumes realçados não possuem espaço em disco suficiente disponível para os recursos selecionados atualmente. Você pode remover arquivos dos volumes realçados, escolher instalar menos recursos nas unidades locais ou selecionar unidades de destino diferentes.
 
 # MSI Installer UI - Error Dialog
-msi-error-dlg-title = Informações do Instalador do { $app_title }
+msi-error-dlg-title = Informações do instalador do { $app_title }
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = O Assistente para Instalação do { $app_title } foi encerrado prematuramente
@@ -201,17 +201,17 @@ msi-user-exit-description1 = A instalação do { $app_title } foi interrompida. 
 msi-user-exit-description2 = Clique no botão Concluir para sair do Assistente para Instalação.
 
 # MSI Installer UI - Files In Use Dialog
-msi-files-in-use-title = Arquivos em Uso
+msi-files-in-use-title = Arquivos em uso
 msi-files-in-use-description = Alguns arquivos que precisam ser atualizados estão em uso.
-msi-files-in-use-text = Os aplicativos a seguir estão usando arquivos que precisam ser atualizados por esta instalação. Feche os aplicativos e clique em Tentar Novamente para continuar a instalação ou em Cancelar para encerrá-la.
-msi-files-in-use-exit = Sai&r
+msi-files-in-use-text = Os aplicativos a seguir estão usando arquivos que precisam ser atualizados por esta instalação. Feche os aplicativos e clique em Repetir para continuar a instalação ou em Sair para cancelá-la.
+msi-files-in-use-exit = &Sair
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
-msi-rm-files-in-use-title = Arquivos em Uso
+msi-rm-files-in-use-title = Arquivos em uso
 msi-rm-files-in-use-description = Alguns arquivos que precisam ser atualizados estão em uso.
 msi-rm-files-in-use-text = Os aplicativos a seguir estão usando arquivos que precisam ser atualizados por esta instalação. Você pode permitir que o Assistente para Instalação feche automaticamente e tente reiniciar esses aplicativos ou pode fechá-los manualmente e clicar em OK para continuar a instalação.
 msi-rm-files-in-use-use-rm = &Fechar automaticamente os aplicativos e tentar reiniciá-los após a conclusão da instalação.
-msi-rm-files-in-use-dont-use-rm = &Não fechar os aplicativos. (Será necessário reinicializar.)
+msi-rm-files-in-use-dont-use-rm = &Não fechar os aplicativos. (Será necessário reiniciar o computador.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Continuando o Assistente para Instalação do { $app_title }

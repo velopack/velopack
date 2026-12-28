@@ -11,7 +11,7 @@ btn-install = ติดตั้ง
 btn-update = อัปเดต
 btn-downgrade = ดาวน์เกรด
 btn-repair = ซ่อมแซม
-btn-open-log = เปิดบันทึก
+btn-open-log = เปิดไฟล์บันทึก
 btn-open-install-dir = เปิดโฟลเดอร์การติดตั้ง
 btn-ok = ตกลง
 # Elevation (dialogs_common.rs)
@@ -27,18 +27,18 @@ missing-deps-header = ต้องการคอมโพเนนต์เพ�
 missing-deps-body = { $app_title } ต้องติดตั้งสิ่งต่อไปนี้ก่อน: { $deps } คุณต้องการดาวน์โหลดและติดตั้งตอนนี้หรือไม่?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = ถอนการติดตั้งเสร็จสิ้นพร้อมปัญหา
+uninstall-errors-header = ถอนการติดตั้งเสร็จสิ้นแต่พบปัญหา
 uninstall-errors-body = { $app_title } ถูกถอนการติดตั้งแล้ว แต่ไม่สามารถลบไฟล์หรือโฟลเดอร์บางรายการได้ คุณสามารถลบด้วยตนเอง หรือติดตั้งแอปพลิเคชันใหม่และลองถอนการติดตั้งอีกครั้ง
 uninstall-errors-log = รายละเอียดถูกบันทึกไว้ที่: { $path }
 
 # Overwrite/repair dialog (install.rs)
-overwrite-already-installed = ติดตั้ง { $app_title } แล้ว
+overwrite-already-installed = มีการติดตั้ง { $app_title } อยู่แล้ว
 overwrite-repair-body = แอปพลิเคชันนี้ติดตั้งบนคอมพิวเตอร์ของคุณแล้ว หากทำงานไม่ถูกต้อง คุณสามารถลองซ่อมแซมโดยการติดตั้งใหม่
-overwrite-older-installed = ติดตั้ง { $app_title } แล้ว
+overwrite-older-installed = มีการติดตั้ง { $app_title } อยู่แล้ว
 overwrite-update-body = ปัจจุบันติดตั้งเวอร์ชัน { $old_version } อยู่ คุณต้องการอัปเดตเป็นเวอร์ชัน { $app_version } หรือไม่?
-overwrite-newer-installed = ติดตั้งเวอร์ชันใหม่กว่าของ { $app_title } แล้ว
+overwrite-newer-installed = มีการติดตั้ง { $app_title } เวอร์ชันใหม่กว่าอยู่แล้ว
 overwrite-downgrade-body = ปัจจุบันติดตั้งเวอร์ชัน { $old_version } ซึ่งใหม่กว่าตัวติดตั้งนี้ ไม่แนะนำให้ดาวน์เกรดและอาจทำให้เกิดปัญหา ต้องการดำเนินการต่อหรือไม่?
-overwrite-footer = ติดตั้งที่: { $path }
+overwrite-footer = ติดตั้งอยู่ที่: { $path }
 
 # Uninstall complete (uninstall.rs)
 uninstall-header = ถอนการติดตั้งเสร็จสมบูรณ์
@@ -50,7 +50,7 @@ uninstall-progress-body = กำลังลบไฟล์และทางล
 
 # Install hook failed (install.rs)
 install-hook-header = การติดตั้งสำเร็จบางส่วน
-install-hook-body = การติดตั้งเสร็จสมบูรณ์ แต่บางขั้นตอนอาจล้มเหลว หากแอปพลิเคชันทำงานไม่ถูกต้อง คุณสามารถลองติดตั้งใหม่หรือติดต่อผู้สร้างแอปพลิเคชัน
+install-hook-body = การติดตั้งเสร็จสิ้นแล้ว แต่บางขั้นตอนอาจล้มเหลว หากแอปพลิเคชันทำงานไม่ถูกต้อง คุณสามารถลองติดตั้งใหม่หรือติดต่อผู้สร้างแอปพลิเคชัน
 
 # Splash fallback (splash.rs)
 splash-header = กำลังติดตั้ง { $app_title }
@@ -79,7 +79,7 @@ setup-embedded-zip-missing = ไม่พบไฟล์ zip ที่ฝัง�
 setup-os-version-required = แอปพลิเคชันนี้ต้องการ Windows { $os_version } ขึ้นไป
 setup-cpu-arch-unsupported = แอปพลิเคชันนี้ ({ $machine_arch }) ไม่รองรับสถาปัตยกรรม CPU ของคุณ
 setup-stop-app-failed = ไม่สามารถหยุดแอปพลิเคชันได้ ({ $error }) โปรดปิดแอปพลิเคชันแล้วลองเรียกใช้ตัวติดตั้งอีกครั้ง
-setup-remove-dir-failed = ไม่สามารถลบไดเรกทอรีแอปพลิเคชันที่มีอยู่ได้ โปรดปิดแอปพลิเคชันแล้วลองเรียกใช้ตัวติดตั้งอีกครั้ง หากปัญหายังคงอยู่ ให้ลองถอนการติดตั้งก่อนผ่านโปรแกรมและคุณลักษณะ หรือรีสตาร์ทคอมพิวเตอร์ของคุณ
+setup-remove-dir-failed = ไม่สามารถลบไดเรกทอรีแอปพลิเคชันที่มีอยู่ได้ โปรดปิดแอปพลิเคชันแล้วลองเรียกใช้ตัวติดตั้งอีกครั้ง หากปัญหายังคงอยู่ ให้ลองถอนการติดตั้งก่อนผ่าน โปรแกรมและคุณลักษณะ หรือเริ่มระบบคอมพิวเตอร์ของคุณใหม่
 setup-update-exe-missing = ตัวติดตั้งนี้ขาดไฟล์ไบนารีที่สำคัญ (Update.exe) โปรดติดต่อผู้สร้างแอปพลิเคชัน
 setup-main-exe-missing = ไม่พบไฟล์ปฏิบัติการหลักในแพ็กเกจ โปรดติดต่อผู้สร้างแอปพลิเคชัน
 
@@ -93,11 +93,11 @@ msi-btn-ok = ตกลง
 msi-btn-yes = &ใช่
 msi-btn-no = &ไม่
 msi-btn-retry = &ลองใหม่
-msi-btn-ignore = &ละเว้น
+msi-btn-ignore = ละเ&ว้น
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = ยินดีต้อนรับสู่ตัวช่วยสร้างการติดตั้ง { $app_title }
-msi-welcome-description = ตัวช่วยสร้างการติดตั้งจะติดตั้ง { $app_title } บนเครื่องคอมพิวเตอร์ของคุณ คลิก ถัดไป เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
+msi-welcome-description = ตัวช่วยสร้างการติดตั้งจะติดตั้ง { $app_title } บนคอมพิวเตอร์ของคุณ คลิก ถัดไป เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 msi-welcome-update-description = ตัวช่วยสร้างการติดตั้งจะอัปเดต { $app_title } บนคอมพิวเตอร์ของคุณ คลิก ถัดไป เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 
 # MSI Installer UI - Exit Dialog
@@ -137,7 +137,7 @@ msi-ready-update-text = คลิก อัปเดต เพื่อเริ
 msi-ready-btn-install = &ติดตั้ง
 msi-ready-btn-change = เ&ปลี่ยน
 msi-ready-btn-repair = ซ่อ&มแซม
-msi-ready-btn-remove = เอ&าออก
+msi-ready-btn-remove = เ&อาออก
 msi-ready-btn-update = &อัปเดต
 
 # MSI Installer UI - Progress Dialog
@@ -150,7 +150,7 @@ msi-progress-repairing-text = โปรดรอสักครู่ขณะ�
 msi-progress-removing-title = กำลังเอา { $app_title } ออก
 msi-progress-removing-text = โปรดรอสักครู่ขณะที่ตัวช่วยสร้างการติดตั้งทำการเอา { $app_title } ออก
 msi-progress-updating-title = กำลังอัปเดต { $app_title }
-msi-progress-updating-text = โปรดรอสักครู่ขณะที่ตัวช่วยสร้างการติดตั้งอัปเดต { $app_title }
+msi-progress-updating-text = โปรดรอสักครู่ขณะที่ตัวช่วยสร้างการติดตั้งทำการอัปเดต { $app_title }
 msi-progress-status = สถานะ:
 
 # MSI Installer UI - Maintenance Welcome Dialog
@@ -164,7 +164,7 @@ msi-maint-change-button = เ&ปลี่ยน...
 msi-maint-change-text = อนุญาตให้ผู้ใช้เปลี่ยนแปลงคุณลักษณะของโปรแกรมที่จะติดตั้งและเปลี่ยนแปลงคุณลักษณะแต่ละรายการ
 msi-maint-change-disabled = ขณะนี้ปิดใช้งานการเปลี่ยน
 msi-maint-repair-button = ซ่อ&มแซม
-msi-maint-repair-text = ซ่อมแซมข้อผิดพลาดในการติดตั้งครั้งล่าสุด - แก้ไขแฟ้มที่ขาดหายและเสียหาย ทางลัด และรายการรีจิสทรี
+msi-maint-repair-text = ซ่อมแซมข้อผิดพลาดในการติดตั้งครั้งล่าสุด - แก้ไขไฟล์ที่ขาดหายหรือเสียหาย ทางลัด และรายการรีจิสทรี
 msi-maint-repair-disabled = ขณะนี้ปิดใช้งานการซ่อมแซม
 msi-maint-remove-button = เ&อาออก
 msi-maint-remove-text = เอา { $app_title } ออกจากคอมพิวเตอร์ของคุณ
@@ -183,9 +183,9 @@ msi-browse-path-label = &ชื่อโฟลเดอร์:
 msi-invalid-dir-text = ไดเรกทอรีปลายทางที่ระบุไม่ถูกต้องหรืออยู่ในชนิดของไดรฟ์ที่ไม่รองรับ
 
 # MSI Installer UI - Disk Cost Dialog
-msi-disk-cost-title = ความต้องการเนื้อที่ดิสก์
-msi-disk-cost-description = เนื้อที่ดิสก์ที่ต้องการสำหรับการติดตั้งคุณลักษณะที่เลือก
-msi-disk-cost-text = ไดรฟ์ข้อมูลที่เลือกมีเนื้อที่ดิสก์ไม่เพียงพอสำหรับคุณลักษณะที่เลือกอยู่ในขณะนี้ คุณสามารถเอาบางแฟ้มออกจากไดรฟ์ข้อมูลที่เลือก ติดตั้งคุณลักษณะน้อยลง หรือเลือกไดรฟ์ปลายทางอื่น
+msi-disk-cost-title = ความต้องการพื้นที่ดิสก์
+msi-disk-cost-description = พื้นที่ดิสก์ที่ต้องการสำหรับการติดตั้งคุณลักษณะที่เลือก
+msi-disk-cost-text = ไดรฟ์ข้อมูลที่ไฮไลต์มีพื้นที่ดิสก์ไม่เพียงพอสำหรับคุณลักษณะที่เลือกอยู่ในขณะนี้ คุณสามารถเอาไฟล์บางรายการออกจากไดรฟ์ข้อมูลที่ไฮไลต์ เลือกติดตั้งคุณลักษณะลงในไดรฟ์ภายในเครื่องให้น้อยลง หรือเลือกไดรฟ์ปลายทางอื่น
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = ข้อมูลตัวติดตั้ง { $app_title }
@@ -201,21 +201,21 @@ msi-user-exit-description1 = การติดตั้ง { $app_title } ถ�
 msi-user-exit-description2 = คลิกปุ่ม เสร็จสิ้น เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 
 # MSI Installer UI - Files In Use Dialog
-msi-files-in-use-title = แฟ้มถูกใช้งานอยู่
-msi-files-in-use-description = แฟ้มที่จำเป็นต้องปรับปรุงมีการใช้งานอยู่แล้วในขณะนี้
-msi-files-in-use-text = โปรแกรมประยุกต์ต่อไปนี้กำลังใช้งานแฟ้มที่จำเป็นต้องได้รับการปรับปรุงโดยโปรแกรมติดตั้งนี้ ปิดโปรแกรมประยุกต์เหล่านี้แล้วคลิก ลองใหม่ เพื่อทำการติดตั้งต่อหรือคลิก ยกเลิก เพื่อออก
+msi-files-in-use-title = ไฟล์ถูกใช้งานอยู่
+msi-files-in-use-description = ไฟล์บางรายการที่จำเป็นต้องอัปเดตกำลังถูกใช้งานอยู่ในขณะนี้
+msi-files-in-use-text = แอปพลิเคชันต่อไปนี้กำลังใช้ไฟล์ที่ตัวติดตั้งนี้จำเป็นต้องอัปเดต ปิดแอปพลิเคชันเหล่านี้แล้วคลิก ลองใหม่ เพื่อทำการติดตั้งต่อ หรือคลิก จบการทำงาน เพื่อยกเลิกการติดตั้ง
 msi-files-in-use-exit = &จบการทำงาน
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
-msi-rm-files-in-use-title = แฟ้มถูกใช้งานอยู่
-msi-rm-files-in-use-description = แฟ้มที่จำเป็นต้องปรับปรุงมีการใช้งานอยู่แล้วในขณะนี้
-msi-rm-files-in-use-text = โปรแกรมประยุกต์ต่อไปนี้กำลังใช้แฟ้มที่จำเป็นต้องได้รับการปรับปรุงโดยโปรแกรมติดตั้งนี้ คุณสามารถปล่อยให้ตัวช่วยสร้างการติดตั้งปิดและพยายามเริ่มโปรแกรมประยุกต์เหล่านี้ใหม่โดยอัตโนมัติ หรือคุณสามารถปิดด้วยตนเองและคลิก ตกลง เพื่อทำการติดตั้งต่อ
-msi-rm-files-in-use-use-rm = ปิ&ดโปรแกรมประยุกต์โดยอัตโนมัติและพยายามเริ่มใหม่หลังจากการติดตั้งเสร็จสมบูรณ์
-msi-rm-files-in-use-dont-use-rm = &อย่าปิดโปรแกรมประยุกต์ (จำเป็นต้องเริ่มระบบใหม่)
+msi-rm-files-in-use-title = ไฟล์ถูกใช้งานอยู่
+msi-rm-files-in-use-description = ไฟล์บางรายการที่จำเป็นต้องอัปเดตกำลังถูกใช้งานอยู่ในขณะนี้
+msi-rm-files-in-use-text = แอปพลิเคชันต่อไปนี้กำลังใช้ไฟล์ที่ตัวติดตั้งนี้จำเป็นต้องอัปเดต คุณสามารถปล่อยให้ตัวช่วยสร้างการติดตั้งปิดและพยายามเริ่มแอปพลิเคชันเหล่านี้ใหม่โดยอัตโนมัติ หรือคุณสามารถปิดด้วยตนเองและคลิก ตกลง เพื่อทำการติดตั้งต่อ
+msi-rm-files-in-use-use-rm = ปิ&ดแอปพลิเคชันโดยอัตโนมัติและพยายามเริ่มใหม่หลังจากการติดตั้งเสร็จสมบูรณ์
+msi-rm-files-in-use-dont-use-rm = &อย่าปิดแอปพลิเคชัน (จำเป็นต้องเริ่มระบบใหม่)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = กำลังดำเนินการตัวช่วยสร้างการติดตั้ง { $app_title } ต่อ
-msi-resume-description = ตัวช่วยสร้างการติดตั้งจะดำเนินการติดตั้ง { $app_title } บนคอมพิวเตอร์ของคุณให้เสร็จสมบูรณ์ ให้คลิก ติดตั้ง เพื่อดำเนินการต่อหรือคลิก ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
+msi-resume-description = ตัวช่วยสร้างการติดตั้งจะดำเนินการติดตั้ง { $app_title } บนคอมพิวเตอร์ของคุณให้เสร็จสมบูรณ์ คลิก ติดตั้ง เพื่อดำเนินการต่อ หรือ ยกเลิก เพื่อออกจากตัวช่วยสร้างการติดตั้ง
 msi-resume-btn-install = &ติดตั้ง
 
 # MSI Installer UI - Readme Dialog
@@ -223,4 +223,4 @@ msi-readme-title = ข้อมูลสำคัญ
 msi-readme-description = โปรดอ่านข้อมูลต่อไปนี้ก่อนดำเนินการต่อ
 
 # MSI Installer UI - Downgrade Error
-msi-downgrade-error = ติดตั้งเวอร์ชันใหม่กว่าของ { $app_title } แล้ว
+msi-downgrade-error = มีการติดตั้ง { $app_title } เวอร์ชันใหม่กว่าอยู่แล้ว

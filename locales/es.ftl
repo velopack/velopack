@@ -54,15 +54,15 @@ install-hook-body = La instalación se ha completado, pero algunos pasos pueden 
 
 # Splash fallback (splash.rs)
 splash-header = Instalando { $app_title }
-splash-body = Configurando { $app_title } { $app_version }, por favor espere...
+splash-body = Configurando { $app_title } { $app_version }, espere...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Descargando componente necesario
-deps-download-body = Descargando { $dep_name }, por favor espere...
+deps-download-body = Descargando { $dep_name }, espere...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Instalando actualización
-apply-body = Actualizando a la versión { $app_version }, por favor espere...
+apply-body = Actualizando a la versión { $app_version }, espere...
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = Instalación dañada
@@ -75,7 +75,7 @@ error-header = Algo salió mal
 setup-error-header = La instalación no pudo continuar
 setup-disk-space-insufficient = { $app_title } requiere al menos { $required_space } de espacio en disco para instalarse. Solo hay { $available_space } disponibles.
 setup-windows-version-unsupported = Este instalador requiere Windows 7 SP1 o posterior y no puede ejecutarse.
-setup-embedded-zip-missing = No se pudo encontrar el archivo zip integrado. Póngase en contacto con el autor de la aplicación.
+setup-embedded-zip-missing = No se pudo encontrar el archivo zip incrustado. Póngase en contacto con el autor de la aplicación.
 setup-os-version-required = Esta aplicación requiere Windows { $os_version } o posterior.
 setup-cpu-arch-unsupported = Esta aplicación ({ $machine_arch }) no es compatible con la arquitectura de su CPU.
 setup-stop-app-failed = No se pudo detener la aplicación ({ $error }). Cierre la aplicación e intente ejecutar el instalador de nuevo.
@@ -117,7 +117,7 @@ msi-license-checkbox = A&cepto los términos del Contrato de licencia
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Ámbito de la instalación
 msi-scope-description = Seleccione el ámbito de instalación.
-msi-scope-per-user = Instalar &solo para usted
+msi-scope-per-user = Instalar solo para &usted
 msi-scope-per-machine = Instalar para &todos los usuarios
 msi-scope-per-user-description = Se instala solo para el usuario actual
 msi-scope-no-per-user-description = Requiere privilegios de administrador
@@ -138,7 +138,7 @@ msi-ready-btn-install = &Instalar
 msi-ready-btn-change = &Cambiar
 msi-ready-btn-repair = Re&parar
 msi-ready-btn-remove = &Quitar
-msi-ready-btn-update = &Actualizar
+msi-ready-btn-update = Act&ualizar
 
 # MSI Installer UI - Progress Dialog
 msi-progress-installing-title = Instalando { $app_title }
@@ -164,7 +164,7 @@ msi-maint-change-button = &Cambiar...
 msi-maint-change-text = Permite a los usuarios cambiar qué características del programa se instalan y cambiar características individuales.
 msi-maint-change-disabled = Cambiar está deshabilitado actualmente.
 msi-maint-repair-button = Re&parar
-msi-maint-repair-text = Repara errores en la instalación más reciente - corrige archivos, accesos directos y entradas de Registro que faltan o están dañados.
+msi-maint-repair-text = Repara errores en la instalación más reciente: corrige archivos, accesos directos y entradas del Registro que faltan o están dañados.
 msi-maint-repair-disabled = Reparar está deshabilitado actualmente.
 msi-maint-remove-button = &Quitar
 msi-maint-remove-text = Quita { $app_title } de su equipo.
@@ -203,7 +203,7 @@ msi-user-exit-description2 = Haga clic en el botón Finalizar para salir del Asi
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Archivos en uso
 msi-files-in-use-description = Algunos archivos que es necesario actualizar se están utilizando en este momento.
-msi-files-in-use-text = Las siguientes aplicaciones están utilizando archivos que el programa de instalación debe actualizar. Cierre estas aplicaciones y haga clic en Reintentar para continuar con la instalación o en Cancelar para salir de ella.
+msi-files-in-use-text = Las siguientes aplicaciones están utilizando archivos que el programa de instalación debe actualizar. Cierre estas aplicaciones y haga clic en Reintentar para continuar con la instalación o en Salir para cancelarla.
 msi-files-in-use-exit = S&alir
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
@@ -211,7 +211,7 @@ msi-rm-files-in-use-title = Archivos en uso
 msi-rm-files-in-use-description = Algunos archivos que es necesario actualizar se están utilizando en este momento.
 msi-rm-files-in-use-text = Las siguientes aplicaciones están utilizando archivos que el programa de instalación debe actualizar. Puede dejar que el Asistente para la instalación cierre e intente reiniciar estas aplicaciones automáticamente, o puede cerrarlas manualmente y hacer clic en Aceptar para continuar con la instalación.
 msi-rm-files-in-use-use-rm = &Cerrar automáticamente las aplicaciones e intentar reiniciarlas después de que finalice la instalación.
-msi-rm-files-in-use-dont-use-rm = &No cerrar las aplicaciones. (Será necesario reiniciar.)
+msi-rm-files-in-use-dont-use-rm = &No cerrar las aplicaciones. (Será necesario reiniciar el equipo.)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = Reanudando el Asistente para la instalación de { $app_title }

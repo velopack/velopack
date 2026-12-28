@@ -12,7 +12,7 @@ btn-update = အပ်ဒိတ်
 btn-downgrade = ဒေါင်းဂရိတ်
 btn-repair = ပြုပြင်
 btn-open-log = လုပ်ဆောင်မှုမှတ်တမ်း ဖွင့်
-btn-open-install-dir = ဖိုင်တွဲ ဖွင့်
+btn-open-install-dir = ထည့်သွင်းထားသည့် ဖိုင်တွဲ ဖွင့်
 btn-ok = အိုကေ
 # Elevation (dialogs_common.rs)
 elevate-header = စီမံခန့်ခွဲသူ ခွင့်ပြုချက် လိုသည်
@@ -37,7 +37,7 @@ overwrite-repair-body = ဤအက်ပ်ကို ကွန်ပျူတာ�
 overwrite-older-installed = { $app_title } ကို ထည့်သွင်းထားပြီးဖြစ်သည်
 overwrite-update-body = ဗားရှင်း { $old_version } ကို ထည့်သွင်းထားသည်။ ဗားရှင်း { $app_version } သို့ အပ်ဒိတ်လုပ်လိုပါသလား။
 overwrite-newer-installed = { $app_title } ၏ ပိုသစ်သည့် ဗားရှင်းကို ထည့်သွင်းထားပြီးဖြစ်သည်
-overwrite-downgrade-body = ဗားရှင်း { $old_version } ကို ထည့်သွင်းထားသည်။ ၎င်းသည် ဤထည့်သွင်းမှုထက် ပိုသစ်သည်။ ဒေါင်းဂရိတ်လုပ်ရန် အကြံမပြုပါ။ ပြဿနာဖြစ်နိုင်သည်။ မည်သို့ပင်ဖြစ်စေ ဆက်လုပ်လိုပါသလား။
+overwrite-downgrade-body = ဗားရှင်း { $old_version } ကို ထည့်သွင်းထားသည်။ ၎င်းသည် ဤထည့်သွင်းမှု ပရိုဂရမ်ရှိ ဗားရှင်းထက် ပိုသစ်သည်။ ဒေါင်းဂရိတ်လုပ်ရန် အကြံမပြုပါ။ ပြဿနာဖြစ်နိုင်သည်။ မည်သို့ပင်ဖြစ်စေ ဆက်လုပ်လိုပါသလား။
 overwrite-footer = ထည့်သွင်းထားသည့် နေရာ - { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -66,7 +66,7 @@ apply-body = ဗားရှင်း { $app_version } သို့ အပ်ဒ
 
 # Start error (start_windows_impl.rs)
 start-corrupt-header = ထည့်သွင်းမှု ပျက်စီးနေသည်
-start-corrupt-body = ဖိုင်အချို့ ပျောက်နေသည် သို့မဟုတ် ပျက်စီးနေသောကြောင့် ဤအက်ပ်ကို မစတင်နိုင်ပါ။ ပြင်ရန် အက်ပ်ကို ပြန်ထည့်သွင်းပါ။
+start-corrupt-body = ဖိုင်အချို့ ပျောက်နေခြင်း သို့မဟုတ် ပျက်စီးနေခြင်းကြောင့် ဤအက်ပ်ကို မစတင်နိုင်ပါ။ ပြင်ရန် အက်ပ်ကို ပြန်ထည့်သွင်းပါ။
 
 # Generic error
 error-header = တစ်ခုခု မှားသွားသည်
@@ -74,13 +74,13 @@ error-header = တစ်ခုခု မှားသွားသည်
 # Setup error (wix msi)
 setup-error-header = ထည့်သွင်းမှုကို ဆက်မလုပ်နိုင်ပါ
 setup-disk-space-insufficient = { $app_title } ထည့်သွင်းရန် အနည်းဆုံး ဒစ်ခ်နေရာ { $required_space } လိုသည်။ ရနိုင်သည်မှာ { $available_space } သာ ဖြစ်သည်။
-setup-windows-version-unsupported = ဤထည့်သွင်းမှုသည် Windows 7 SP1 သို့မဟုတ် နောက်ပိုင်း လိုအပ်သည်။ လုပ်ဆောင်၍ မရပါ။
+setup-windows-version-unsupported = ဤထည့်သွင်းမှု ပရိုဂရမ်သည် Windows 7 SP1 သို့မဟုတ် နောက်ပိုင်း ဗားရှင်း လိုအပ်သည်။ လုပ်ဆောင်၍ မရပါ။
 setup-embedded-zip-missing = အတွင်းထည့်ထားသည့် zip ဖိုင်ကို မတွေ့ပါ။ အက်ပ် ရေးသူကို ဆက်သွယ်ပါ။
-setup-os-version-required = ဤအက်ပ်သည် Windows { $os_version } သို့မဟုတ် နောက်ပိုင်း လိုအပ်သည်။
-setup-cpu-arch-unsupported = ဤအက်ပ် ({ $machine_arch }) သည် သင့် CPU ဗိသုကာနှင့် မကိုက်ညီပါ။
+setup-os-version-required = ဤအက်ပ်သည် Windows { $os_version } သို့မဟုတ် နောက်ပိုင်း ဗားရှင်း လိုအပ်သည်။
+setup-cpu-arch-unsupported = ဤအက်ပ် ({ $machine_arch }) သည် သင့် CPU အမျိုးအစားနှင့် မကိုက်ညီပါ။
 setup-stop-app-failed = အက်ပ်ကို မရပ်နိုင်ပါ ({ $error })။ အက်ပ်ကို ပိတ်ပြီး ထည့်သွင်းမှုကို ပြန်လုပ်ပါ။
-setup-remove-dir-failed = ရှိနေသည့် အက်ပ် ဖိုင်တွဲကို မဖယ်ရှားနိုင်ပါ။ အက်ပ်ကို ပိတ်ပြီး ထည့်သွင်းမှုကို ပြန်လုပ်ပါ။ ဆက်ဖြစ်နေပါက Programs & Features တွင် အရင် ဖြုတ်ပါ၊ သို့မဟုတ် ကွန်ပျူတာကို ပြန်စတင်ပါ။
-setup-update-exe-missing = ဤထည့်သွင်းမှုတွင် လိုအပ်သည့် ဖိုင် (Update.exe) မရှိပါ။ အက်ပ် ရေးသူကို ဆက်သွယ်ပါ။
+setup-remove-dir-failed = ရှိနေသည့် အက်ပ် ဖိုင်တွဲကို မဖယ်ရှားနိုင်ပါ။ အက်ပ်ကို ပိတ်ပြီး ထည့်သွင်းမှုကို ပြန်လုပ်ပါ။ ဆက်ဖြစ်နေပါက Programs and Features တွင် အရင် ဖြုတ်ပါ၊ သို့မဟုတ် ကွန်ပျူတာကို ပြန်စတင်ပါ။
+setup-update-exe-missing = ဤထည့်သွင်းမှု ပရိုဂရမ်တွင် မရှိမဖြစ် လိုအပ်သည့် ဖိုင် (Update.exe) မပါဝင်ပါ။ အက်ပ် ရေးသူကို ဆက်သွယ်ပါ။
 setup-main-exe-missing = ပက်ကေ့ဂျ်ထဲတွင် ပင်မ ပရိုဂရမ်ကို မတွေ့ပါ။ အက်ပ် ရေးသူကို ဆက်သွယ်ပါ။
 
 # MSI Installer UI - Common
@@ -97,12 +97,12 @@ msi-btn-ignore = &လျစ်လျူရှု
 
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = { $app_title } ထည့်သွင်းမှု ဝစ်ဇတ်မှ ကြိုဆိုပါသည်
-msi-welcome-description = ထည့်သွင်းမှု ဝစ်ဇတ်သည် ကွန်ပျူတာတွင် { $app_title } ကို ထည့်သွင်းမည်။ ဆက်လုပ်ရန် ရှေ့သို့ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ပယ်ဖျက် ကို နှိပ်ပါ။
-msi-welcome-update-description = ထည့်သွင်းမှု ဝစ်ဇတ်သည် ကွန်ပျူတာတွင် { $app_title } ကို အပ်ဒိတ်လုပ်မည်။ ဆက်လုပ်ရန် ရှေ့သို့ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ပယ်ဖျက် ကို နှိပ်ပါ။
+msi-welcome-description = ထည့်သွင်းမှု ဝစ်ဇတ်သည် ကွန်ပျူတာတွင် { $app_title } ကို ထည့်သွင်းမည်။ ဆက်လုပ်ရန် ‘ရှေ့သို့’ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ‘ပယ်ဖျက်’ ကို နှိပ်ပါ။
+msi-welcome-update-description = ထည့်သွင်းမှု ဝစ်ဇတ်သည် ကွန်ပျူတာတွင် { $app_title } ကို အပ်ဒိတ်လုပ်မည်။ ဆက်လုပ်ရန် ‘ရှေ့သို့’ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ‘ပယ်ဖျက်’ ကို နှိပ်ပါ။
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = { $app_title } ထည့်သွင်းမှု ဝစ်ဇတ် ပြီးပါပြီ
-msi-exit-description = ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ပြီးပါပြီ ကို နှိပ်ပါ။
+msi-exit-description = ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ‘ပြီးပါပြီ’ ကို နှိပ်ပါ။
 msi-exit-launch-checkbox = { $app_title } ကို ဖွင့်ပါ
 
 # MSI Installer UI - Prepare Dialog
@@ -110,7 +110,7 @@ msi-prepare-title = { $app_title } ထည့်သွင်းမှု ဝစ�
 msi-prepare-description = ထည့်သွင်းမှု ဝစ်ဇတ်က ထည့်သွင်းခြင်းကို လမ်းညွှန်ရန် ပြင်ဆင်နေသည်။ ခဏစောင့်ပါ။
 
 # MSI Installer UI - License Agreement Dialog
-msi-license-title = လိုင်စင် သဘောတူညီချက်
+msi-license-title = အသုံးပြုသူ လိုင်စင် သဘောတူညီချက်
 msi-license-description = အောက်ပါ လိုင်စင် သဘောတူညီချက်ကို သေချာဖတ်ပါ။
 msi-license-checkbox = လိုင်စင် သဘောတူညီချက်ပါ စည်းကမ်းများကို &လက်ခံပါသည်
 
@@ -122,22 +122,22 @@ msi-readme-description = ဆက်မလုပ်မီ အောက်ပါ �
 msi-scope-title = ထည့်သွင်းမည့် အတိုင်းအတာ
 msi-scope-description = ထည့်သွင်းမည့် အတိုင်းအတာကို ရွေးပါ။
 msi-scope-per-user = &သင်တစ်ဦးတည်းအတွက် ထည့်သွင်း
-msi-scope-per-machine = &အကောင့်အားလုံးအတွက် ထည့်သွင်း
-msi-scope-per-user-description = လက်ရှိ အကောင့်အတွက်သာ ထည့်သွင်းသည်
+msi-scope-per-machine = &အသုံးပြုသူအားလုံးအတွက် ထည့်သွင်း
+msi-scope-per-user-description = လက်ရှိ အသုံးပြုသူအတွက်သာ ထည့်သွင်းသည်
 msi-scope-no-per-user-description = စီမံခန့်ခွဲသူ ခွင့်ပြုချက် လိုသည်
 msi-scope-per-machine-description = စီမံခန့်ခွဲသူ ခွင့်ပြုချက် လိုသည်
 
 # MSI Installer UI - Verify Ready Dialog
 msi-ready-install-title = { $app_title } ထည့်သွင်းရန် အသင့်ဖြစ်ပါပြီ
-msi-ready-install-text = ထည့်သွင်းခြင်း စတင်ရန် ထည့်သွင်း ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် နောက်သို့ ကို နှိပ်ပါ။
+msi-ready-install-text = ထည့်သွင်းခြင်း စတင်ရန် ‘ထည့်သွင်း’ ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် ‘နောက်သို့’ ကို နှိပ်ပါ။
 msi-ready-change-title = { $app_title } ပြောင်းလဲရန် အသင့်ဖြစ်ပါပြီ
-msi-ready-change-text = ပြောင်းလဲခြင်း စတင်ရန် ပြောင်းလဲ ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် နောက်သို့ ကို နှိပ်ပါ။
+msi-ready-change-text = ပြောင်းလဲခြင်း စတင်ရန် ‘ပြောင်းလဲ’ ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် ‘နောက်သို့’ ကို နှိပ်ပါ။
 msi-ready-repair-title = { $app_title } ပြုပြင်ရန် အသင့်ဖြစ်ပါပြီ
-msi-ready-repair-text = ပြုပြင်ခြင်း စတင်ရန် ပြုပြင် ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် နောက်သို့ ကို နှိပ်ပါ။
+msi-ready-repair-text = ပြုပြင်ခြင်း စတင်ရန် ‘ပြုပြင်’ ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် ‘နောက်သို့’ ကို နှိပ်ပါ။
 msi-ready-remove-title = { $app_title } ဖယ်ရှားရန် အသင့်ဖြစ်ပါပြီ
-msi-ready-remove-text = ကွန်ပျူတာမှ { $app_title } ကို ဖယ်ရှားရန် ဖယ်ရှား ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် နောက်သို့ ကို နှိပ်ပါ။
+msi-ready-remove-text = ကွန်ပျူတာမှ { $app_title } ကို ဖယ်ရှားရန် ‘ဖယ်ရှား’ ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် ‘နောက်သို့’ ကို နှိပ်ပါ။
 msi-ready-update-title = { $app_title } အပ်ဒိတ်လုပ်ရန် အသင့်ဖြစ်ပါပြီ
-msi-ready-update-text = အပ်ဒိတ် စတင်ရန် အပ်ဒိတ် ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် နောက်သို့ ကို နှိပ်ပါ။
+msi-ready-update-text = အပ်ဒိတ် စတင်ရန် ‘အပ်ဒိတ်’ ကို နှိပ်ပါ။ ဆက်တင်များ ကြည့်ရန် သို့မဟုတ် ပြင်ရန် ‘နောက်သို့’ ကို နှိပ်ပါ။
 msi-ready-btn-install = &ထည့်သွင်း
 msi-ready-btn-change = ပြောင်း&လဲ
 msi-ready-btn-repair = &ပြုပြင်
@@ -159,7 +159,7 @@ msi-progress-status = အခြေအနေ -
 
 # MSI Installer UI - Maintenance Welcome Dialog
 msi-maint-welcome-title = { $app_title } ထည့်သွင်းမှု ဝစ်ဇတ်မှ ကြိုဆိုပါသည်
-msi-maint-welcome-description = ထည့်သွင်းမှု ဝစ်ဇတ်ဖြင့် { $app_title } ကို ပြုပြင်နိုင်သည် သို့မဟုတ် ဖယ်ရှားနိုင်သည်။ ဆက်လုပ်ရန် ရှေ့သို့ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ပယ်ဖျက် ကို နှိပ်ပါ။
+msi-maint-welcome-description = ထည့်သွင်းမှု ဝစ်ဇတ်ဖြင့် { $app_title } ကို ပြုပြင်နိုင်သည် သို့မဟုတ် ဖယ်ရှားနိုင်သည်။ ဆက်လုပ်ရန် ‘ရှေ့သို့’ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ‘ပယ်ဖျက်’ ကို နှိပ်ပါ။
 
 # MSI Installer UI - Maintenance Type Dialog
 msi-maint-type-title = ထည့်သွင်းမှုကို ပြောင်းလဲ၊ ပြုပြင်၊ သို့မဟုတ် ဖယ်ရှား
@@ -180,7 +180,7 @@ msi-cancel-text = { $app_title } ထည့်သွင်းခြင်းက�
 # MSI Installer UI - Browse Dialog
 msi-browse-title = ထည့်သွင်းမည့် ဖိုင်တွဲကို ပြောင်းပါ
 msi-browse-description = ထည့်သွင်းမည့် ဖိုင်တွဲကို ရှာဖွေ ရွေးချယ်ပါ။
-msi-browse-combo-label = &ကြည့်နေသည့် နေရာ -
+msi-browse-combo-label = &နေရာ -
 msi-browse-path-label = &ဖိုင်တွဲ အမည် -
 
 # MSI Installer UI - Invalid Directory Dialog
@@ -195,32 +195,32 @@ msi-disk-cost-text = အရောင်ခြယ်ထားသည့် အက�
 msi-error-dlg-title = { $app_title } ထည့်သွင်းမှု အချက်အလက်
 
 # MSI Installer UI - Fatal Error Dialog
-msi-fatal-title = { $app_title } ထည့်သွင်းမှု ဝစ်ဇတ် စောစီးစွာ ရပ်သွားသည်
+msi-fatal-title = { $app_title } ထည့်သွင်းမှု ဝစ်ဇတ် မပြီးဆုံးမီ ရပ်သွားသည်
 msi-fatal-description1 = { $app_title } ထည့်သွင်းမှု ရပ်သွားသည်။ စနစ်တွင် ဘာမျှ မပြောင်းပါ။ နောက်မှ ထည့်သွင်းလိုပါက ထည့်သွင်းမှုကို ပြန်လုပ်ပါ။
-msi-fatal-description2 = ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ပြီးပါပြီ ကို နှိပ်ပါ။
+msi-fatal-description2 = ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ‘ပြီးပါပြီ’ ကို နှိပ်ပါ။
 
 # MSI Installer UI - User Exit Dialog
 msi-user-exit-title = { $app_title } ထည့်သွင်းမှု ဝစ်ဇတ် ရပ်သွားသည်
 msi-user-exit-description1 = { $app_title } ထည့်သွင်းမှု ရပ်သွားသည်။ စနစ်တွင် ဘာမျှ မပြောင်းပါ။ နောက်မှ ထည့်သွင်းလိုပါက ထည့်သွင်းမှုကို ပြန်လုပ်ပါ။
-msi-user-exit-description2 = ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ပြီးပါပြီ ကို နှိပ်ပါ။
+msi-user-exit-description2 = ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ‘ပြီးပါပြီ’ ကို နှိပ်ပါ။
 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = သုံးနေဆဲ ဖိုင်များ
 msi-files-in-use-description = အပ်ဒိတ်လုပ်ရန် လိုသည့် ဖိုင်အချို့ကို ယခု သုံးနေသည်။
-msi-files-in-use-text = ဤထည့်သွင်းမှုက အပ်ဒိတ်လုပ်ရမည့် ဖိုင်များကို အောက်ပါ အက်ပ်များ သုံးနေသည်။ ၎င်းတို့ကို ပိတ်ပြီး ဆက်လုပ်ရန် ထပ်စမ်း ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှုကို ရပ်ရန် ထွက် ကို နှိပ်ပါ။
+msi-files-in-use-text = ဤထည့်သွင်းမှုက အပ်ဒိတ်လုပ်ရမည့် ဖိုင်များကို အောက်ပါ အက်ပ်များ သုံးနေသည်။ ၎င်းတို့ကို ပိတ်ပြီး ဆက်လုပ်ရန် ‘ထပ်စမ်း’ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှုကို ရပ်ရန် ‘ထွက်’ ကို နှိပ်ပါ။
 msi-files-in-use-exit = &ထွက်
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = သုံးနေဆဲ ဖိုင်များ
 msi-rm-files-in-use-description = အပ်ဒိတ်လုပ်ရန် လိုသည့် ဖိုင်အချို့ကို ယခု သုံးနေသည်။
-msi-rm-files-in-use-text = ဤထည့်သွင်းမှုက အပ်ဒိတ်လုပ်ရမည့် ဖိုင်များကို အောက်ပါ အက်ပ်များ သုံးနေသည်။ ထည့်သွင်းမှု ဝစ်ဇတ်က ၎င်းတို့ကို ပိတ်ပြီး ထည့်သွင်းမှု ပြီးသောအခါ ပြန်ဖွင့်ရန် ကြိုးစားနိုင်သည်။ သို့မဟုတ် ကိုယ်တိုင် ပိတ်ပြီး ဆက်လုပ်ရန် အိုကေ ကို နှိပ်ပါ။
+msi-rm-files-in-use-text = ဤထည့်သွင်းမှုက အပ်ဒိတ်လုပ်ရမည့် ဖိုင်များကို အောက်ပါ အက်ပ်များ သုံးနေသည်။ ထည့်သွင်းမှု ဝစ်ဇတ်က ၎င်းတို့ကို ပိတ်ပြီး ထည့်သွင်းမှု ပြီးသောအခါ ပြန်ဖွင့်ရန် ကြိုးစားနိုင်သည်။ သို့မဟုတ် ကိုယ်တိုင် ပိတ်ပြီး ဆက်လုပ်ရန် ‘အိုကေ’ ကို နှိပ်ပါ။
 msi-rm-files-in-use-use-rm = အက်ပ်များကို အလိုအလျောက် &ပိတ်ပြီး ထည့်သွင်းမှု ပြီးသောအခါ ပြန်ဖွင့်ရန် ကြိုးစားပါ။
-msi-rm-files-in-use-dont-use-rm = အက်ပ်များကို &မပိတ်ပါနှင့်။ (ပြန်စတင်ရန် လိုမည်။)
+msi-rm-files-in-use-dont-use-rm = အက်ပ်များကို &မပိတ်ပါနှင့်။ (ကွန်ပျူတာကို ပြန်စတင်ရန် လိုမည်။)
 
 # MSI Installer UI - Resume Dialog
 msi-resume-title = { $app_title } ထည့်သွင်းမှု ဝစ်ဇတ်ကို ဆက်လုပ်နေသည်
-msi-resume-description = ထည့်သွင်းမှု ဝစ်ဇတ်သည် ကွန်ပျူတာတွင် { $app_title } ထည့်သွင်းခြင်းကို ပြီးအောင် လုပ်မည်။ ဆက်လုပ်ရန် ထည့်သွင်း ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ပယ်ဖျက် ကို နှိပ်ပါ။
+msi-resume-description = ထည့်သွင်းမှု ဝစ်ဇတ်သည် ကွန်ပျူတာတွင် { $app_title } ထည့်သွင်းခြင်းကို ပြီးအောင် လုပ်မည်။ ဆက်လုပ်ရန် ‘ထည့်သွင်း’ ကို နှိပ်ပါ၊ သို့မဟုတ် ထည့်သွင်းမှု ဝစ်ဇတ်မှ ထွက်ရန် ‘ပယ်ဖျက်’ ကို နှိပ်ပါ။
 msi-resume-btn-install = &ထည့်သွင်း
 
 # MSI Installer UI - Downgrade Error
-msi-downgrade-error = { $app_title } ၏ ပိုသစ်သည့် ဗားရှင်းကို ထည့်သွင်းထားပြီး ဖြစ်သည်။
+msi-downgrade-error = { $app_title } ၏ ပိုသစ်သည့် ဗားရှင်းကို ထည့်သွင်းထားပြီးဖြစ်သည်။

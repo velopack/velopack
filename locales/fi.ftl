@@ -16,7 +16,7 @@ btn-open-install-dir = Avaa asennuskansio
 btn-ok = OK
 # Elevation (dialogs_common.rs)
 elevate-header = Järjestelmänvalvojan oikeudet vaaditaan
-elevate-body = { $app_title } tarvitsee järjestelmänvalvojan oikeudet versiota { $app_version } asennettaessa. Salli päivityksen jatkua?
+elevate-body = { $app_title } tarvitsee järjestelmänvalvojan oikeudet version { $app_version } asentamiseen. Sallitaanko päivityksen jatkaminen?
 
 # Restart required (prerequisite.rs)
 restart-header = Uudelleenkäynnistys vaaditaan
@@ -27,9 +27,9 @@ missing-deps-header = Lisäkomponentteja vaaditaan
 missing-deps-body = { $app_title } edellyttää, että seuraavat asennetaan ensin: { $deps }. Haluatko ladata ja asentaa ne nyt?
 
 # Uninstall with errors (uninstall)
-uninstall-errors-header = Poisto valmistui ongelmin
+uninstall-errors-header = Poisto valmistui, mutta ongelmia ilmeni
 uninstall-errors-body = { $app_title } poistettiin, mutta joitakin tiedostoja tai kansioita ei voitu poistaa. Voit poistaa ne käsin tai asentaa sovelluksen uudelleen ja yrittää poistoa uudelleen.
-uninstall-errors-log = Tiedot tallennettiin: { $path }
+uninstall-errors-log = Lisätiedot tallennettiin tiedostoon: { $path }
 
 # Overwrite/repair dialog (install.rs)
 overwrite-already-installed = { $app_title } on jo asennettu
@@ -37,7 +37,7 @@ overwrite-repair-body = Tämä sovellus on jo asennettu tietokoneeseesi. Jos se 
 overwrite-older-installed = { $app_title } on jo asennettu
 overwrite-update-body = Versio { $old_version } on tällä hetkellä asennettuna. Haluatko päivittää versioon { $app_version }?
 overwrite-newer-installed = Tuotteesta { $app_title } on jo asennettu uudempi versio
-overwrite-downgrade-body = Versio { $old_version } on tällä hetkellä asennettuna, ja se on uudempi kuin tämä asennusohjelma. Aiemman version asentamista ei suositella ja se voi aiheuttaa ongelmia. Jatketaanko silti?
+overwrite-downgrade-body = Versio { $old_version } on tällä hetkellä asennettuna, ja se on uudempi kuin tämä asennusohjelma. Aiemman version asentamista ei suositella, ja se voi aiheuttaa ongelmia. Jatketaanko silti?
 overwrite-footer = Asennettu sijaintiin: { $path }
 
 # Uninstall complete (uninstall.rs)
@@ -45,7 +45,7 @@ uninstall-header = Poisto valmis
 uninstall-body = Sovellus on poistettu tietokoneestasi.
 
 # Uninstall progress (uninstall.rs)
-uninstall-progress-header = Poistetaan { $app_title }
+uninstall-progress-header = Poistetaan tuotetta { $app_title }
 uninstall-progress-body = Poistetaan tiedostoja ja pikakuvakkeita, odota...
 
 # Install hook failed (install.rs)
@@ -53,12 +53,12 @@ install-hook-header = Asennus onnistui osittain
 install-hook-body = Asennus on valmis, mutta jotkin vaiheet saattoivat epäonnistua. Jos sovellus ei toimi oikein, voit yrittää asentaa sen uudelleen tai ottaa yhteyttä sovelluksen tekijään.
 
 # Splash fallback (splash.rs)
-splash-header = Asennetaan { $app_title }
-splash-body = Määritetään { $app_title } { $app_version }, odota...
+splash-header = Asennetaan tuotetta { $app_title }
+splash-body = Asennetaan tuotetta { $app_title } { $app_version }, odota...
 
 # Dependency download (prerequisite.rs)
 deps-download-header = Ladataan tarvittavaa komponenttia
-deps-download-body = Ladataan { $dep_name }, odota...
+deps-download-body = Ladataan komponenttia { $dep_name }, odota...
 
 # Apply progress (apply_*_impl.rs)
 apply-header = Asennetaan päivitystä
@@ -79,9 +79,9 @@ setup-embedded-zip-missing = Upotettua zip-tiedostoa ei löytynyt. Ota yhteyttä
 setup-os-version-required = Tämä sovellus vaatii Windowsin version { $os_version } tai uudemman.
 setup-cpu-arch-unsupported = Tämä sovellus ({ $machine_arch }) ei tue suorittimesi arkkitehtuuria.
 setup-stop-app-failed = Sovelluksen pysäyttäminen epäonnistui ({ $error }). Sulje sovellus ja yritä suorittaa asennusohjelma uudelleen.
-setup-remove-dir-failed = Olemassa olevan sovelluskansion poistaminen epäonnistui. Sulje sovellus ja yritä suorittaa asennusohjelma uudelleen. Jos ongelma jatkuu, kokeile ensin poistaa asennus kohdasta Ohjelmat ja toiminnot tai käynnistää tietokone uudelleen.
+setup-remove-dir-failed = Olemassa olevan sovelluskansion poistaminen epäonnistui. Sulje sovellus ja yritä suorittaa asennusohjelma uudelleen. Jos ongelma jatkuu, yritä ensin poistaa sovelluksen asennus kohdassa Ohjelmat ja toiminnot tai käynnistä tietokone uudelleen.
 setup-update-exe-missing = Tästä asennusohjelmasta puuttuu kriittinen binääritiedosto (Update.exe). Ota yhteyttä sovelluksen tekijään.
-setup-main-exe-missing = Pääsuoritustiedostoa ei löytynyt paketista. Ota yhteyttä sovelluksen tekijään.
+setup-main-exe-missing = Suoritettavaa päätiedostoa ei löytynyt paketista. Ota yhteyttä sovelluksen tekijään.
 
 # MSI Installer UI - Common
 msi-dlg-title = { $app_title } -asennus
@@ -98,7 +98,7 @@ msi-btn-ignore = &Ohita
 # MSI Installer UI - Welcome Dialog
 msi-welcome-title = Tervetuloa tuotteen { $app_title } ohjattuun asennukseen
 msi-welcome-description = Ohjattu asennus asentaa tuotteen { $app_title } tietokoneeseen. Voit jatkaa valitsemalla Seuraava tai lopettaa ohjatun asennuksen valitsemalla Peruuta.
-msi-welcome-update-description = Ohjattu asennus päivittää tuotteen { $app_title } tietokoneeseen. Voit jatkaa valitsemalla Seuraava tai lopettaa ohjatun asennuksen valitsemalla Peruuta.
+msi-welcome-update-description = Ohjattu asennus päivittää tietokoneessa olevan tuotteen { $app_title }. Voit jatkaa valitsemalla Seuraava tai lopettaa ohjatun asennuksen valitsemalla Peruuta.
 
 # MSI Installer UI - Exit Dialog
 msi-exit-title = Tuotteen { $app_title } ohjattu asennus on suoritettu
@@ -117,7 +117,7 @@ msi-license-checkbox = &Hyväksyn käyttöoikeussopimuksen ehdot
 # MSI Installer UI - Install Scope Dialog
 msi-scope-title = Asennuksen laajuus
 msi-scope-description = Valitse asennuksen laajuus.
-msi-scope-per-user = Asenna vain &sinulle
+msi-scope-per-user = Asenna &vain sinulle
 msi-scope-per-machine = Asenna &kaikille käyttäjille
 msi-scope-per-user-description = Asentaa vain nykyiselle käyttäjälle
 msi-scope-no-per-user-description = Vaatii järjestelmänvalvojan oikeudet
@@ -162,13 +162,13 @@ msi-maint-type-title = Korjaa tai poista asennus tai muuta sitä
 msi-maint-type-description = Valitse suoritettava toiminto.
 msi-maint-change-button = &Muuta
 msi-maint-change-text = Antaa käyttäjien muuttaa, mitkä ohjelmaominaisuudet asennetaan, ja muuttaa yksittäisiä ominaisuuksia.
-msi-maint-change-disabled = Muuta ei ole tällä hetkellä käytettävissä.
+msi-maint-change-disabled = Muuttaminen ei ole tällä hetkellä käytettävissä.
 msi-maint-repair-button = &Korjaa
 msi-maint-repair-text = Korjaa uusimman asennuksen virheitä korjaamalla puuttuvia tai vioittuneita tiedostoja, pikakuvakkeita ja rekisterimerkintöjä.
-msi-maint-repair-disabled = Korjaa ei ole tällä hetkellä käytettävissä.
+msi-maint-repair-disabled = Korjaaminen ei ole tällä hetkellä käytettävissä.
 msi-maint-remove-button = &Poista
 msi-maint-remove-text = Poistaa tuotteen { $app_title } tietokoneesta.
-msi-maint-remove-disabled = Poista ei ole tällä hetkellä käytettävissä.
+msi-maint-remove-disabled = Poistaminen ei ole tällä hetkellä käytettävissä.
 
 # MSI Installer UI - Cancel Dialog
 msi-cancel-text = Haluatko varmasti peruuttaa tuotteen { $app_title } asennuksen?
@@ -177,39 +177,39 @@ msi-cancel-text = Haluatko varmasti peruuttaa tuotteen { $app_title } asennuksen
 msi-browse-title = Vaihda nykyistä kohdekansiota
 msi-browse-description = Selaa kohdekansioon.
 msi-browse-combo-label = &Kohde:
-msi-browse-path-label = &Kansion nimi:
+msi-browse-path-label = Kansion &nimi:
 
 # MSI Installer UI - Invalid Directory Dialog
-msi-invalid-dir-text = Määritetty kohdehakemisto on joko virheellinen tai sellaisessa asematyypissä, jota ei tueta.
+msi-invalid-dir-text = Määritetty kohdekansio on joko virheellinen tai sijaitsee asemassa, jonka tyyppiä ei tueta.
 
 # MSI Installer UI - Disk Cost Dialog
 msi-disk-cost-title = Levytilavaatimukset
 msi-disk-cost-description = Valittujen ominaisuuksien asentamiseen vaadittava levytila.
-msi-disk-cost-text = Korostetuissa asemissa ei ole tarpeeksi vapaata levytilaa valituille ominaisuuksille. Voit poistaa tiedostoja korostetuista asemista, asentaa vähemmän ominaisuuksia paikallisille asemille tai valita eri kohdeasemat.
+msi-disk-cost-text = Korostetuissa asemissa ei ole tarpeeksi vapaata levytilaa valituille ominaisuuksille. Voit poistaa tiedostoja korostetuista asemista, asentaa vähemmän ominaisuuksia paikallisiin asemiin tai valita eri kohdeasemat.
 
 # MSI Installer UI - Error Dialog
 msi-error-dlg-title = { $app_title } -asennusohjelman tiedot
 
 # MSI Installer UI - Fatal Error Dialog
 msi-fatal-title = Tuotteen { $app_title } ohjattu asennus päättyi ennenaikaisesti
-msi-fatal-description1 = Tuotteen { $app_title } asennus keskeytettiin. Järjestelmääsi ei ole muutettu. Voit asentaa tämän ohjelman myöhemmin suorittamalla asennuksen uudelleen.
+msi-fatal-description1 = Tuotteen { $app_title } asennus keskeytyi. Järjestelmääsi ei ole muutettu. Voit asentaa tämän ohjelman myöhemmin suorittamalla asennuksen uudelleen.
 msi-fatal-description2 = Lopeta ohjattu asennus valitsemalla Valmis.
 
 # MSI Installer UI - User Exit Dialog
 msi-user-exit-title = Tuotteen { $app_title } ohjattu asennus keskeytyi
-msi-user-exit-description1 = Tuotteen { $app_title } asennus keskeytettiin. Järjestelmääsi ei ole muutettu. Voit asentaa tämän ohjelman myöhemmin suorittamalla asennuksen uudelleen.
+msi-user-exit-description1 = Tuotteen { $app_title } asennus keskeytyi. Järjestelmääsi ei ole muutettu. Voit asentaa tämän ohjelman myöhemmin suorittamalla asennuksen uudelleen.
 msi-user-exit-description2 = Lopeta ohjattu asennus valitsemalla Valmis.
 
 # MSI Installer UI - Files In Use Dialog
 msi-files-in-use-title = Tiedostoja on käytössä
 msi-files-in-use-description = Jotkin päivitettävät tiedostot ovat tällä hetkellä käytössä.
-msi-files-in-use-text = Seuraavat sovellukset käyttävät tiedostoja, jotka tämän asennuksen on päivitettävä. Sulje sovellukset ja jatka sitten asennusta valitsemalla Yritä uudelleen tai lopeta valitsemalla Peruuta.
+msi-files-in-use-text = Seuraavat sovellukset käyttävät tiedostoja, jotka tämän asennuksen on päivitettävä. Sulje sovellukset ja jatka sitten asennusta valitsemalla Yritä uudelleen tai peruuta se valitsemalla Lopeta.
 msi-files-in-use-exit = &Lopeta
 
 # MSI Installer UI - Restart Manager Files In Use Dialog
 msi-rm-files-in-use-title = Tiedostoja on käytössä
 msi-rm-files-in-use-description = Jotkin päivitettävät tiedostot ovat tällä hetkellä käytössä.
-msi-rm-files-in-use-text = Seuraavat sovellukset käyttävät tiedostoja, jotka tämän asennuksen on päivitettävä. Voit antaa ohjatun asennuksen automaattisesti sulkea ja yrittää käynnistää ne uudelleen, tai voit sulkea ne käsin ja jatkaa asennusta valitsemalla OK.
+msi-rm-files-in-use-text = Seuraavat sovellukset käyttävät tiedostoja, jotka tämän asennuksen on päivitettävä. Voit antaa ohjatun asennuksen sulkea sovellukset automaattisesti ja yrittää käynnistää ne uudelleen, tai voit sulkea ne käsin ja jatkaa asennusta valitsemalla OK.
 msi-rm-files-in-use-use-rm = &Sulje sovellukset automaattisesti ja yritä käynnistää ne uudelleen asennuksen jälkeen.
 msi-rm-files-in-use-dont-use-rm = &Älä sulje sovelluksia. (Uudelleenkäynnistys vaaditaan.)
 
@@ -223,4 +223,4 @@ msi-readme-title = Tärkeitä tietoja
 msi-readme-description = Lue seuraavat tiedot ennen jatkamista.
 
 # MSI Installer UI - Downgrade Error
-msi-downgrade-error = Tuotteen { $app_title } uudempi versio on jo asennettu.
+msi-downgrade-error = Tuotteesta { $app_title } on jo asennettu uudempi versio.
