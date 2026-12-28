@@ -534,21 +534,6 @@ public class ChunkedZipWriterTests
         Assert.Equal("MyApp", pkg.Id);
     }
 
-#if NET8_0
-    [Fact]
-    public void RepackIsByteIdenticalOnNet8()
-    {
-        using var _1 = TempUtil.GetTempDirectory(out var workDir);
-        var packDir = Path.Combine(workDir, "pack");
-        var nuspec = ChunkTestTree.CreateDefaultPackDir(packDir);
-        var first = ChunkTestTree.Pack(workDir, packDir, nuspec, "MyApp");
-        var second = ChunkTestTree.Pack(workDir, packDir, nuspec, "MyApp");
-        Assert.Equal(File.ReadAllBytes(first.NupkgPath), File.ReadAllBytes(second.NupkgPath));
-        Assert.Equal(first.Pointer.Sha256, second.Pointer.Sha256);
-        Assert.Equal(first.Pointer.Offset, second.Pointer.Offset);
-    }
-#endif
-
     [Fact]
     public void Zip64ManyEntries()
     {

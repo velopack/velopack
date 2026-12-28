@@ -72,11 +72,15 @@ pub fn assemble_cli(context: LocationContext, staged: Option<&Path>, parent_pid:
     };
     // The running updater is, by construction, the one next to `current/sq.chunks`.
     let updater_local_source = std::env::current_exe().unwrap_or_else(|_| locator.get_update_path());
+    #[cfg(target_os = "linux")]
+    let root_dir = locator.get_appimage_path();
+    #[cfg(not(target_os = "linux"))]
+    let root_dir = locator.get_root_dir();
     let ctx = AssembleContext {
         staged_dir: staged.to_path_buf(),
         current_dir: locator.get_current_bin_dir(),
         updater_local_source,
-        root_dir: locator.get_root_dir(),
+        root_dir,
     };
     info!("Assembling staged update in {:?}", ctx.staged_dir);
 

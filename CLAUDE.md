@@ -188,8 +188,7 @@ update is pending** (a download put the target's newer updater there on purpose;
 - `ChunkBlob` opens `chunks.bin` with `FileShare.ReadWrite` so `assemble` can read it while C# still holds it.
 - An upload by an **older** vpk re-serialises the whole channel feed and drops every pointer; clients take full
   downloads until two releases by a new vpk have shipped. Do not mix vpk versions on one channel.
-- Packed fixture regeneration and the `net8.0;net10.0` Packaging.Tests split are described under Packaging Flow. CI runs
-  each Packaging.Tests framework in its own step (`-f net8.0` / `-f net10.0`) so each writes its own JUnit file.
+- Packed fixture regeneration is described under Packaging Flow.
 - Windows-only chunk tests skip with `Assert.SkipUnless(ChunksSupported, ...)`, never an early `return` (that reports a
   pass on Linux/macOS); `ChunkPathNotUsedOffWindows` pins the platform gate.
 - `VelopackApp.Run` reads/sets the process-wide `VelopackLocator.Current` and logs to it on a second run, so a stale
@@ -245,12 +244,9 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 
 5. **Post-processing**: Writes `releases.<channel>.json` (asset feed for update clients) and legacy `RELEASES` file.
 
-`test/Velopack.Packaging.Tests` multi-targets `net8.0;net10.0` so the chunk writer runs on both zlib (net8) and zlib-ng
-(net10); the net10.0 build compiles only `Chunking/**` tests, and `TestTfmsInParallel=false` runs the two test processes
-one after the other (they would otherwise collide on TempUtil's `temp.N` names and the TestApp publish output). Only
-`RepackIsByteIdenticalOnNet8` asserts byte-identical repacks. The packed golden fixtures
+vpk only ships on net10.0+, so the chunk writer always runs on zlib-ng and no test asserts byte-identical repacks. The packed golden fixtures
 `test/fixtures/delta-v2/ChunkTestApp-*.nupkg` + `releases.win.json` are produced by
-`dotnet test --project test/Velopack.Packaging.Tests -f net8.0 -- --filter-method "*RegenerateChunkTestAppFixtures*" -explicit only`
+`dotnet test --project test/Velopack.Packaging.Tests -- --filter-method "*RegenerateChunkTestAppFixtures*" -explicit only`
 (xunit v3 skips `Explicit` tests without `-explicit on|only`) and pinned (Section A, contents, feed pointers) by `ChunkTestAppFixturesMatchGenerator`.
 
 **`--signTemplate`** (`CodeSign.Sign`): the template is a shell command, run by `cmd.exe /C` on Windows and by

@@ -90,13 +90,13 @@ pub fn recover_current_dir_locked(root: &Path) -> Result<()> {
     }
 
     for (_, path) in backups {
-        match remove_dir_all::remove_dir_all(&path) {
+        match shared::remove_dir_all(&path) {
             Ok(()) => info!("Removed leftover backup {:?}", path),
             Err(e) => warn!("Failed to remove leftover backup {:?}: {}", path, e),
         }
     }
     for path in copies {
-        match remove_dir_all::remove_dir_all(&path) {
+        match shared::remove_dir_all(&path) {
             Ok(()) => info!("Removed leftover copy {:?}", path),
             Err(e) => warn!("Failed to remove leftover copy {:?}: {}", path, e),
         }
