@@ -566,8 +566,16 @@ fn recover_current_from_backup() {
     commands::recover_current_dir(&root).unwrap();
     assert_eq!(fs::read(root.join("current").join("data").join("x.bin")).unwrap(), b"1.0.2");
     assert!(leftovers(&root).is_empty());
+}
 
-    // nothing to restore from: nothing is touched
+// Never calls `start`: the app it launches may still be running, which would keep `current` from being deleted.
+#[cfg(target_os = "windows")]
+#[test]
+fn recover_without_backup_touches_nothing() {
+    dialogs::set_silent(true);
+    let tmp = tempdir().unwrap();
+    let root = tmp.path().join("app");
+    install_v1(&root);
     fs::remove_dir_all(root.join("current")).unwrap();
     make_backup(&root, "current.new-1700000950-ffff", "9.9.9");
     commands::recover_current_dir(&root).unwrap();
