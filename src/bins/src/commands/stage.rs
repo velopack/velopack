@@ -1,10 +1,11 @@
-use crate::delta::stage::{clean_up, from_package, from_ranges, Invalid, Report};
+use crate::delta::stage::{clean_up, from_bundle, from_package, from_ranges, Invalid, Report};
 use crate::prepared::{dir, files};
 use crate::shared::{self, failpoint};
 use anyhow::{Context, Result};
 use std::cell::Cell;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use velopack::bundle::{BundleZip, Manifest};
 use velopack::store::{self, Record, RecordState};
 use velopack::VelopackAsset;
 
@@ -105,6 +106,43 @@ pub fn stage(store: &Path, root: &Path, app_id: &str, asset: &VelopackAsset, who
     Ok(true)
 }
 
+/// Builds the update to the whole package `bundle`, whose manifest is `manifest`, for the app at `root`: for a caller
+/// that has the package itself and applies the update at once. Returns the id of the update, its record with the list
+/// of the tree and the stamp of the installed app, and its prepared directory. The record stays `Downloading` in the
+/// store, so what a kill leaves is cleaned up like a download that nobody continues. The caller holds the lock of the
+/// app.
+pub fn stage_bundle(
+    store: &Path,
+    root: &Path,
+    manifest: &Manifest,
+    bundle: &BundleZip,
+    elevated: bool,
+    progress: &dyn Fn(i16),
+) -> Result<(String, Record, PathBuf)> {
+    let run = Run {
+        store,
+        root: store::resolve_root(root),
+        elevated,
+    };
+    let asset = VelopackAsset {
+        PackageId: manifest.id.clone(),
+        Version: manifest.version.to_string(),
+        Type: "Full".to_owned(),
+        ..Default::default()
+    };
+    let (id, record, dir) = run.create(&manifest.id, &asset)?;
+    match from_bundle(&dir, bundle, progress).and_then(|entries| run.list(&dir, record, &entries)) {
+        Ok(record) => {
+            clean_up(&dir);
+            Ok((id, record, dir))
+        }
+        Err(e) => {
+            run.discard(|other, _| other == id);
+            Err(e)
+        }
+    }
+}
+
 fn is_same_asset(recorded: &VelopackAsset, asset: &VelopackAsset) -> bool {
     if asset.SHA256.is_empty() {
         recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)
@@ -158,6 +196,12 @@ impl Run<'_> {
             return Ok((id, record, dir));
         }
 
+        self.create(app_id, asset)
+    }
+
+    /// Begins a new update to `asset`, in the place of every other that was begun. Returns its id, its record and its
+    /// prepared directory.
+    fn create(&self, app_id: &str, asset: &VelopackAsset) -> Result<(String, Record, PathBuf)> {
         self.discard(|_, record| record.State == RecordState::Downloading);
         let record = Record {
             Format: store::RECORD_FORMAT,
@@ -172,16 +216,22 @@ impl Run<'_> {
         Ok((id, record, dir))
     }
 
-    /// Writes the list of the tree in `dir` and makes its update ready.
-    fn make_ready(&self, id: &str, dir: &Path, mut record: Record, entries: &[files::Entry]) -> Result<()> {
+    /// Writes the list of the tree in `dir`. Returns the record with the list and the stamp of the installed app.
+    fn list(&self, dir: &Path, mut record: Record, entries: &[files::Entry]) -> Result<Record> {
         // an app counts as complete when its manifest is there, so a tree without one could never be applied
         if !store::manifest_path(&dir.join("current")).exists() {
             return Err(Invalid("The package has no manifest where an app has it.".to_owned()).into());
         }
         record.FilesSHA256 = files::write(dir, entries)?;
+        record.BaseStamp = store::base_stamp(&self.root);
+        Ok(record)
+    }
+
+    /// Writes the list of the tree in `dir` and makes its update ready.
+    fn make_ready(&self, id: &str, dir: &Path, record: Record, entries: &[files::Entry]) -> Result<()> {
+        let mut record = self.list(dir, record, entries)?;
         failpoint::hit("before-ready");
         record.State = RecordState::Ready;
-        record.BaseStamp = store::base_stamp(&self.root);
         record.write(&store::record_path(self.store, id))?;
         failpoint::hit("record-ready");
         Ok(())

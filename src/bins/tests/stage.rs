@@ -498,6 +498,54 @@ fn an_asset_with_only_the_older_checksum_is_built_and_found_again() {
     app.assert_ready(APP, &new);
 }
 
+/// Builds the update to the package `bytes` as the `apply` command of an old library and Setup do: from a package
+/// that the caller has itself.
+fn stage_bundle(app: &Installed, bytes: &[u8]) -> anyhow::Result<(String, Record, PathBuf)> {
+    let package = app.tmp.path().join("has.nupkg");
+    fs::write(&package, bytes).unwrap();
+    let mut bundle = velopack::bundle::load_bundle_from_file(&package).unwrap();
+    let manifest = bundle.read_manifest().unwrap();
+    commands::stage_bundle(&app.store, &app.root, &manifest, &bundle, false, &|_| {})
+}
+
+#[test]
+fn a_package_that_the_caller_has_is_built_in_one_run() {
+    let (old, new, package) = two_versions(43);
+    let app = installed(&old);
+    // a download that was begun gives way to it
+    assert_eq!(stage(&app, &pack(APP, "1.2.0", &new).asset, true).code, NEEDS_MORE);
+
+    let (id, record, dir) = stage_bundle(&app, &package.bytes).unwrap();
+    let (stored, located) = app.only_update(RecordState::Downloading);
+    assert_eq!((located, app.records()[0].0.clone()), (dir.clone(), id));
+    assert_eq!((stored.AppId.as_str(), stored.Asset.Version.as_str()), (APP, "1.1.0"));
+    assert!(store::find_pending(&app.store, &app.root).is_none(), "nobody else applies it");
+    assert!(
+        read_tree(&dir, &LISTED) == placed(APP, &new, true),
+        "the tree is not the one of the package"
+    );
+    files::verify(&dir, &record.FilesSHA256).unwrap();
+    assert_eq!(record.BaseStamp, store::base_stamp(&app.root));
+    for entry in fs::read_dir(&dir).unwrap() {
+        let name = entry.unwrap().file_name();
+        assert!(name == "files.txt" || LISTED.iter().any(|part| name == *part), "{name:?} is left");
+    }
+}
+
+#[test]
+fn a_package_that_the_caller_has_and_that_cannot_be_used_leaves_nothing() {
+    let (old, _, _) = two_versions(44);
+    let app = installed(&old);
+    let mut zip = Zip::default();
+    let manifest = manifest_of(APP, "1.1.0");
+    zip.add(&format!("{APP}.nuspec"), 0, manifest.as_bytes(), manifest.as_bytes());
+    zip.add("lib/app/../../../outside.txt", 0, b"outside", b"outside");
+
+    let error = stage_bundle(&app, &zip.finish()).unwrap_err();
+    assert!(error.is::<Invalid>(), "{error:#}");
+    assert!(app.records().is_empty() && app.directories().is_empty());
+}
+
 // ---- finding and replacing updates
 
 #[test]

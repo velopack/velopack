@@ -14,8 +14,9 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use velopack::bundle::{self, BundleZip};
 use velopack::misc::{calculate_sha1_sha256, retry_io, to_hex};
-use velopack::{bundle, store, VelopackAsset};
+use velopack::{store, VelopackAsset};
 
 /// The whole package in a prepared directory.
 pub const PACKAGE_NAME: &str = "package.nupkg";
@@ -65,24 +66,29 @@ pub fn from_package(dir: &Path, asset: &VelopackAsset, report: &dyn Fn(Report)) 
         .into());
     }
 
+    let bundle = bundle::load_bundle_from_file(&package).map_err(package_error)?;
+    from_bundle(dir, &bundle, &|percent| report(Report::Progress(percent))).map(Some)
+}
+
+/// Builds the tree in `dir` from the whole package `bundle`. Returns what is in the tree.
+pub fn from_bundle(dir: &Path, bundle: &BundleZip, progress: &dyn Fn(i16)) -> Result<Vec<Entry>> {
     // nothing of an earlier run is taken over
     let part = dir.join(PART);
     for path in files::LISTED.map(|name| dir.join(name)).iter().chain([&part]) {
         delete(path)?;
     }
-    extract(&package, &part, &|percent| report(Report::Progress(percent)))?;
+    extract(bundle, &part, progress)?;
     for name in files::LISTED {
         if part.join(name).exists() {
             // on Windows the rename fails while another process reads a file that was just written
             retry_io(|| fs::rename(part.join(name), dir.join(name)))?;
         }
     }
-    Ok(Some(files::list(dir)?))
+    files::list(dir)
 }
 
 /// Extracts the parts of the tree from a package into `to`.
-fn extract(package: &Path, to: &Path, progress: &dyn Fn(i16)) -> Result<()> {
-    let bundle = bundle::load_bundle_from_file(package).map_err(package_error)?;
+fn extract(bundle: &BundleZip, to: &Path, progress: &dyn Fn(i16)) -> Result<()> {
     for name in bundle.get_file_names().map_err(package_error)? {
         // older packages have backslashes, and the name of a folder ends with a separator
         let name = name.replace('\\', "/");
@@ -113,7 +119,7 @@ fn extract(package: &Path, to: &Path, progress: &dyn Fn(i16)) -> Result<()> {
 }
 
 /// What went wrong while a package was read: unless the disk failed, the package is what is wrong.
-fn package_error(error: velopack::Error) -> anyhow::Error {
+pub fn package_error(error: velopack::Error) -> anyhow::Error {
     match error {
         velopack::Error::Io(_) => error.into(),
         other => Invalid(other.to_string()).into(),
