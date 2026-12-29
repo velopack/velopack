@@ -363,6 +363,10 @@ public class WindowsLegacyMigrationTests
             retries: 10,
             retryDelay: 1000);
 
+        // Setup has started the app. The one with 0.0.84 applies a package by itself when it finds one at its start, with
+        // the updater that is there at that moment, so it has to end before the download begins.
+        TestHelper.WaitUntil(() => File.Open(appExe, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose());
+
         using var app = new InstalledTestApp("LegacyTestApp", InstalledTestApp.CSharp, ["2.0.0", "3.0.0"], logger, installDir: rootDir);
         app.Publish(["2.0.0"], realChecksums: true);
         WindowsTestHelper.RunNoCoverage(appExe, ["download", app.FeedDir], currentDir, logger, exitCode: 0);
