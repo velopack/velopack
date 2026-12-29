@@ -481,6 +481,7 @@ public partial class UpdateManagerTests
         // the package is downloaded again only when it is not the one of the feed
         await app.DownloadAsync(um);
         Assert.Equal(1, source.WholeDownloads);
+        File.Delete(installedUpdater);
         File.WriteAllText(package, "the release was published again");
         await app.DownloadAsync(um);
         Assert.Equal(2, source.WholeDownloads);
