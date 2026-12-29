@@ -102,7 +102,8 @@ fn move_stubs_and_updater(root: &Path, dir: &Path, entries: &[Entry]) {
 
 /// Reads the listed file at `path`, which must have the content that the list says.
 fn read_listed(path: &Path, entry: &Entry) -> Result<Vec<u8>> {
-    let content = fs::read(path)?;
+    // antivirus may still hold a file that was just written
+    let content = misc::retry_io(|| fs::read(path))?;
     let is_listed = matches!(&entry.kind, Kind::File { sha256, .. } if Sha256::digest(&content)[..] == sha256[..]);
     ensure!(is_listed, "{path:?} is not what the file list says.");
     Ok(content)

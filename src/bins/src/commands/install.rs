@@ -217,7 +217,15 @@ fn replace(root: &Path, app: &Manifest, previous_main_exe: &str, id: &str, recor
             .into();
         }
         e
-    })
+    })?;
+    // the swap only logs an updater that it could not put in place, and without one the app can never update
+    if !root.join("Update.exe").exists() {
+        return Err(SetupError::UpdateExeMissing {
+            app_title: app.title.clone(),
+        }
+        .into());
+    }
+    Ok(())
 }
 
 /// Does what belongs to an install once the new version is in place. Returns the locator of the installed app.
