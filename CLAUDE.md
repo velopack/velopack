@@ -262,7 +262,8 @@ directory too.
     left under such a name two days ago or earlier (not a directory with an `old/`). A script killed hard between its last two moves
     leaves the previous bundle in `.velopack-<id>/old`, owned by root: only a person can put that back.
 - **`apply [--package F]`** (old libraries; frozen). Without `--package`: the pending record of the root is applied as by
-  `apply-prepared`, else the newest `*-full.nupkg` in `--packageDir`, else in the old packages folder (Windows `{root}\packages`);
+  `apply-prepared`, else the newest `*-full.nupkg` in `--packageDir`, else in the old default packages folder (Windows
+  `{root}\packages`, Linux `/var/tmp/velopack/{AppId}/packages`, macOS `~/Library/Caches/velopack/{AppId}/packages`);
   `--packageDir` never becomes the store. `apply_package_impl` builds the tree from `F` where it is (`commands/apply_package.rs`,
   `stage_bundle`), in a prepared directory of the default store, with the progress dialog open, and the swap above takes it. Its
   record stays `Downloading` until it becomes `Garbage`, so nobody else applies it and a kill leaves what a later download or sweep

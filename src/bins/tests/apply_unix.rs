@@ -203,10 +203,13 @@ fn download_package(change: fn(&mut Vec<u8>)) -> Installed {
 }
 
 impl Installed {
-    /// Runs the command as a library of an earlier version does.
-    fn apply(&self) -> Output {
+    /// Runs the command as a library of an earlier version does, which names the package or leaves it to be found.
+    fn apply(&self, with_package: bool) -> Output {
         let mut command = Command::new(&self.updater);
-        command.args(["apply", "--silent", "--norestart", "--package"]).arg(&self.package);
+        command.args(["apply", "--silent", "--norestart"]);
+        if with_package {
+            command.arg("--package").arg(&self.package);
+        }
         command
             .arg("--rootDir")
             .arg(&self.root)
@@ -236,17 +239,19 @@ impl Installed {
 
 #[test]
 fn the_apply_command_installs_a_package() {
-    let app = download_package(|_| {});
-    let applied = app.apply();
-    assert!(applied.status.success(), "{applied:?}");
-    assert!(app.installed() == placed(APP, &app.next, false), "the app is not the new version");
-    app.assert_nothing_is_left();
-    // the folder of the packages is not used for anything else
-    let names: Vec<_> = fs::read_dir(app.package.parent().unwrap())
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    assert!(names == [&*app.package], "{names:?}");
+    for with_package in [true, false] {
+        let app = download_package(|_| {});
+        let applied = app.apply(with_package);
+        assert!(applied.status.success(), "{applied:?}");
+        assert!(app.installed() == placed(APP, &app.next, false), "the app is not the new version");
+        app.assert_nothing_is_left();
+        // the folder of the packages is not used for anything else
+        let names: Vec<_> = fs::read_dir(app.package.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert!(names == [&*app.package], "{names:?}");
+    }
 }
 
 #[test]
@@ -259,7 +264,7 @@ fn the_apply_command_deletes_a_package_that_cannot_be_used() {
     ];
     for (name, change) in changes {
         let app = download_package(change);
-        let applied = app.apply();
+        let applied = app.apply(true);
         assert!(!applied.status.success(), "{name}: {applied:?}");
         assert!(app.installed() == app.before, "{name}: the app was changed");
         assert!(!app.package.exists(), "{name}: the package would be tried again");

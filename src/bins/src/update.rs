@@ -330,14 +330,14 @@ fn apply(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatche
             return commands::apply_prepared(&store, &locator, &id, shared::is_elevated(), wait, restart, exe_args);
         }
         // where an old library keeps its packages, which is never the store
+        let packages_dir = matches.get_one::<PathBuf>("packageDir").cloned();
         #[cfg(windows)]
-        let packages_dir = matches
-            .get_one::<PathBuf>("packageDir")
-            .cloned()
-            .unwrap_or_else(|| locator.get_root_dir().join("packages"));
+        let packages_dir = packages_dir.or_else(|| Some(locator.get_root_dir().join("packages")));
         #[cfg(unix)]
-        let packages_dir = locator.get_packages_dir();
-        package = velopack::locator::find_latest_full_package(&packages_dir).map(|found| found.0);
+        let packages_dir = packages_dir.or_else(|| Some(commands::old_packages_places(&locator.get_manifest_id()).pop()?.join("packages")));
+        package = packages_dir
+            .and_then(|dir| velopack::locator::find_latest_full_package(&dir))
+            .map(|found| found.0);
     }
     commands::apply(&locator, restart, wait, package.as_ref(), exe_args, commands::HookRunMode::All)?;
     Ok(())

@@ -102,7 +102,7 @@ fn fallback_places(fallback: &Path) -> Vec<PathBuf> {
 
 /// Where the packages of an app were.
 #[cfg(target_os = "macos")]
-fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
+pub fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
     #[allow(deprecated)]
     let home = std::env::home_dir();
     home.map(|home| home.join("Library/Caches/velopack").join(app_id)).into_iter().collect()
@@ -110,7 +110,7 @@ fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
 
 /// Where the packages of an app were.
 #[cfg(target_os = "linux")]
-fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
+pub fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
     vec![Path::new("/var/tmp/velopack").join(app_id)]
 }
 
