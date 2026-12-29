@@ -217,7 +217,7 @@ fn a_package_with_a_wrong_checksum_is_not_kept() {
     let result = manager.download_updates(&update, None);
     assert!(matches!(result, Err(Error::ChecksumInvalid(..))), "{result:?}");
     assert_eq!(server.requests().len(), 1);
-    assert!(names_in(&package_folder(&config)).iter().all(|name| !name.ends_with(".nupkg")));
+    assert!(names_in(&package_folder(&config)).is_empty());
     assert!(manager.get_update_pending_restart().is_none());
 }
 

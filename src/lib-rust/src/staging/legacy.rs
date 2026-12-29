@@ -60,7 +60,10 @@ pub fn download(
     if verify_checksum(&package, asset).is_err() {
         let partial = package.with_extension("partial");
         super::download_package(source, asset, &partial, progress, sleep)?;
-        verify_checksum(&partial, asset)?;
+        if let Err(e) = verify_checksum(&partial, asset) {
+            let _ = fs::remove_file(&partial);
+            return Err(e);
+        }
         fs::rename(&partial, &package)?;
     }
     for other in fs::read_dir(&folder)?.flatten().map(|entry| entry.path()).filter(|path| *path != package) {
