@@ -10,18 +10,21 @@ use std::process::Command;
 
 /// `$1` is the folder of the app, `$2` the id of the update, `$3` the name of the AppImage. The new AppImage comes on the
 /// standard input, so root opens no path that the user can change. The `find` line deletes what a killed run left, and
-/// `rm` the prepared directory of the user, which is at the same place when the folder is one like `/tmp`.
+/// `rm` the prepared directory of the user, which is at the same place when the folder is one like `/tmp`. The trap
+/// deletes an incomplete copy when the disk is full, for example.
 pub const REPLACE_APPIMAGE: &str = r#"set -e; cd "$1"
 find . -maxdepth 1 -name '.velopack-*' -user 0 -mtime +1 -exec rm -rf {} + || true
-new="./.velopack-$2"; rm -rf "$new"; cat > "$new"; chmod 755 "$new"; sync; mv -f "$new" "./$3""#;
+new="./.velopack-$2"; rm -rf "$new"; trap 'rm -f "$new"' EXIT
+cat > "$new"; chmod 755 "$new"; sync; mv -f "$new" "./$3""#;
 
 /// `$1` is the folder of the app, `$2` the id of the update, `$3` the name of the bundle, `$4` the new bundle. The `find`
-/// line deletes what a killed run left, unless that holds the previous version of an app. Between the last two moves
-/// the app is missing: the trap puts the previous version back when the script ends there.
+/// line deletes what a killed run left, unless that holds the previous version of an app. An incomplete `new` of a run
+/// with the same id goes first, because `mv` would move the new bundle into it. Between the last two moves the app is
+/// missing: the trap puts the previous version back when the script ends there.
 pub const REPLACE_BUNDLE: &str = r#"set -e; cd "$1"
 find . -maxdepth 1 -name '.velopack-*' -user 0 -mtime +1 ! -exec test -e {}/old \; -exec rm -rf {} + || true
 dir="./.velopack-$2"; mkdir -p "$dir"; trap '[ -e "./$3" ] || mv "$dir/old" "./$3"' EXIT
-mv "$4" "$dir/new"; mv "./$3" "$dir/old"; mv "$dir/new" "./$3"; rm -rf "$dir""#;
+rm -rf "$dir/new"; mv "$4" "$dir/new"; mv "./$3" "$dir/old"; mv "$dir/new" "./$3"; rm -rf "$dir""#;
 
 /// Runs its first argument, a script, as root with the other four as the arguments of the script.
 pub const RUN_AS_ADMINISTRATOR: &str = r#"on run argv

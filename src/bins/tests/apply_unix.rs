@@ -416,6 +416,32 @@ fn the_scripts_delete_what_a_killed_run_left() {
     }
 }
 
+/// The next start of the app runs the script again with the same id.
+#[test]
+fn the_scripts_do_not_use_an_incomplete_copy_of_a_killed_run() {
+    for script in [elevate_unix::REPLACE_APPIMAGE, elevate_unix::REPLACE_BUNDLE] {
+        let swap = swap_of("apps", "App");
+        fs::create_dir_all(swap.folder.join(dir::dir_name(ID)).join("new")).unwrap();
+        let output = swap.run("/bin/sh", script);
+        assert!(output.status.success(), "{output:?}");
+        swap.assert_replaced("App");
+    }
+}
+
+#[test]
+fn an_app_image_that_cannot_be_copied_leaves_nothing() {
+    let swap = swap_of("apps", "App");
+    let path = swap.fake("cat", "echo incomplete; exit 1");
+    let output = swap
+        .command("/bin/sh", elevate_unix::REPLACE_APPIMAGE)
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    assert_eq!(fs::read_to_string(&swap.app).unwrap(), "old");
+    assert_eq!(fs::read_dir(&swap.folder).unwrap().count(), 1, "the incomplete copy is left");
+}
+
 #[test]
 fn a_failed_cleanup_does_not_stop_an_update() {
     for script in [elevate_unix::REPLACE_APPIMAGE, elevate_unix::REPLACE_BUNDLE] {
