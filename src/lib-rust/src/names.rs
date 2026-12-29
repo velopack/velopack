@@ -22,6 +22,8 @@ impl PathRules {
     };
 }
 
+// The names that vpk refuses when it packs for Windows. `misc::is_plain_win32_name` is another rule with a list of its
+// own, for a path that loses its verbatim prefix: a change to one is not a change to the other.
 const RESERVED_NAMES: [&str; 24] = [
     "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3",
     "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
@@ -97,7 +99,8 @@ pub fn check_link_target(link: &str, target: &str, rules: PathRules) -> Result<(
 }
 
 /// Creates the folders that `path` (with `/` separators) lies in below `tree`, and returns the whole path. Each of
-/// them must be a real directory: what is written through a link lands where the link leads.
+/// them must be a real directory: what is written through a link lands where the link leads. The caller has checked
+/// `path` (`check_path`).
 pub fn create_parents(tree: &Path, path: &str) -> Result<PathBuf, Error> {
     let mut folder = tree.to_path_buf();
     let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
