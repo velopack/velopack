@@ -1,11 +1,11 @@
 //! `files.txt`: the list of everything `stage` prepared in a directory. Apply checks the directory against the list
-//! before it changes anything, and an elevated apply copies exactly what is listed.
+//! before it changes anything, and what an elevated apply copies is exactly what is listed.
 //!
 //! One line per file or link below `current`, `updater` and `stubs`, fields separated by a tab:
 //! `file`, SHA-256 (hex), length, path; or `link`, target, `0`, path. Paths are relative to the directory and use `/`.
 
 use crate::shared::failpoint;
-use anyhow::{anyhow, bail, ensure, Context, Result};
+use anyhow::{anyhow, bail, ensure, Result};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -130,7 +130,7 @@ pub fn list(dir: &Path) -> Result<Vec<Entry>> {
                 target: target.map_err(|target| anyhow!("The target {target:?} of {full:?} cannot be listed."))?,
             }
         } else {
-            let (sha256, length) = hash_file(&full, None)?;
+            let (sha256, length) = hash_file(File::open(&full)?, None)?;
             File::options().write(true).open(&full)?.sync_all()?;
             Kind::File { sha256, length }
         };
@@ -157,44 +157,43 @@ fn verify_entry(dir: &Path, entry: &Entry) -> Result<()> {
     let path = dir.join(&entry.path);
     let meta = fs::symlink_metadata(&path)?;
     let matches = match &entry.kind {
-        Kind::File { sha256, length } => meta.is_file() && meta.len() == *length && hash_file(&path, None)? == (*sha256, *length),
+        Kind::File { sha256, length } => meta.is_file() && meta.len() == *length && hash_file(File::open(&path)?, None)? == (*sha256, *length),
         Kind::Link { target } => meta.is_symlink() && fs::read_link(&path)?.to_str() == Some(target.as_str()),
     };
     ensure!(matches, "{path:?} is not what the file list says.");
     Ok(())
 }
 
-/// Copies what the list of `from` names into the new directory `to`, into newly created files that are flushed. The
-/// list must have the given SHA-256 and every copied file the content that the list says, so `to` gets exactly what
-/// was verified before, whatever else is in `from` by now. Only a Windows update is copied, so a link is refused.
-pub fn copy(from: &Path, to: &Path, sha256: &str) -> Result<Vec<Entry>> {
-    let entries = read(from, sha256)?;
-    fs::create_dir(to).with_context(|| format!("Failed to create {to:?}"))?;
-    entries.par_iter().try_for_each(|entry| copy_entry(from, to, entry))?;
-    Ok(entries)
+/// Copies the listed files `entries` into the directory `to`, into newly created files that are flushed. `open` opens
+/// the file to copy for its path in the list. Every copied file must have the content that the list says, so `to`
+/// gets exactly what was verified before, whatever else is in the place of it by now. Only a Windows update is
+/// copied, so a link is refused.
+pub fn copy(entries: &[Entry], to: &Path, open: &(dyn Fn(&str) -> Result<File> + Sync)) -> Result<()> {
+    entries.par_iter().try_for_each(|entry| copy_entry(entry, to, open))
 }
 
-fn copy_entry(from: &Path, to: &Path, entry: &Entry) -> Result<()> {
-    let (source, target) = (from.join(&entry.path), to.join(&entry.path));
+fn copy_entry(entry: &Entry, to: &Path, open: &(dyn Fn(&str) -> Result<File> + Sync)) -> Result<()> {
+    let target = to.join(&entry.path);
     if let Some(folder) = target.parent() {
         fs::create_dir_all(folder)?;
     }
     match &entry.kind {
         Kind::File { sha256, length } => {
+            let source = open(&entry.path)?;
             let mut file = File::options().write(true).create_new(true).open(&target)?;
-            let copied = hash_file(&source, Some(&mut file))?;
-            ensure!(copied == (*sha256, *length), "{source:?} is not what the file list says.");
+            let copied = hash_file(source, Some(&mut file))?;
+            ensure!(copied == (*sha256, *length), "'{}' is not what the file list says.", entry.path);
             file.sync_all()?;
             failpoint::hit("file-copied");
         }
-        Kind::Link { .. } => bail!("{source:?} is a link, and only files are copied."),
+        Kind::Link { .. } => bail!("'{}' is a link, and only files are copied.", entry.path),
     }
     Ok(())
 }
 
-/// Reads a file, writing what it reads to `copy` if there is one. Returns the SHA-256 and the length of what was read.
-fn hash_file(path: &Path, mut copy: Option<&mut File>) -> Result<([u8; 32], u64)> {
-    let mut file = File::open(path)?;
+/// Reads `file` to its end, writing what it reads to `copy` if there is one. Returns the SHA-256 and the length of
+/// what was read.
+fn hash_file(mut file: File, mut copy: Option<&mut File>) -> Result<([u8; 32], u64)> {
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 64 * 1024];
     let mut length = 0;
@@ -503,6 +502,14 @@ mod tests {
         assert!(verify(&dir, &sha256).is_err());
     }
 
+    /// Copies what the list of `from` names into the new directory `to`, opening every file where the list has it.
+    fn copy_listed(from: &Path, to: &Path, sha256: &str) -> Result<Vec<Entry>> {
+        let entries = read(from, sha256)?;
+        fs::create_dir(to)?;
+        copy(&entries, to, &|path| Ok(File::open(from.join(path))?))?;
+        Ok(entries)
+    }
+
     #[test]
     fn copy_takes_exactly_what_is_listed() {
         let tmp = tempfile::tempdir().unwrap();
@@ -511,7 +518,7 @@ mod tests {
         fs::write(from.join("ranges.bin"), "x").unwrap();
 
         let to = tmp.path().join("copy");
-        assert_eq!(copy(&from, &to, &sha256).unwrap(), entries);
+        assert_eq!(copy_listed(&from, &to, &sha256).unwrap(), entries);
         for entry in &entries {
             assert_eq!(fs::read(to.join(&entry.path)).unwrap(), fs::read(from.join(&entry.path)).unwrap());
         }
@@ -540,14 +547,17 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let (from, _, sha256) = prepared(tmp.path());
             tamper(&from);
-            assert!(copy(&from, &tmp.path().join("copy"), &sha256).is_err(), "{name}");
+            assert!(copy_listed(&from, &tmp.path().join("copy"), &sha256).is_err(), "{name}");
         }
 
         let tmp = tempfile::tempdir().unwrap();
-        let (from, _, sha256) = prepared(tmp.path());
+        let (from, entries, _) = prepared(tmp.path());
         let to = tmp.path().join("copy");
-        fs::create_dir(&to).unwrap();
-        assert!(copy(&from, &to, &sha256).is_err(), "the target must be new");
+        fs::create_dir_all(to.join("current")).unwrap();
+        fs::write(to.join("current/app.exe"), "what was there").unwrap();
+        let open = |path: &str| Ok(File::open(from.join(path))?);
+        assert!(copy(&entries, &to, &open).is_err(), "a file that is there is not replaced");
+        assert_eq!(fs::read_to_string(to.join("current/app.exe")).unwrap(), "what was there");
 
         let tmp = tempfile::tempdir().unwrap();
         let (from, mut entries, _) = prepared(tmp.path());
@@ -558,6 +568,17 @@ mod tests {
             },
         });
         let sha256 = write(&from, &entries).unwrap();
-        assert!(copy(&from, &tmp.path().join("copy"), &sha256).is_err(), "a link is not copied");
+        assert!(copy_listed(&from, &tmp.path().join("copy"), &sha256).is_err(), "a link is not copied");
+    }
+
+    #[test]
+    fn copy_reads_only_what_its_caller_opens() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (_, entries, _) = prepared(tmp.path());
+        let to = tmp.path().join("copy");
+        let refuse = |path: &str| -> Result<File> { bail!("'{path}' is not opened") };
+        assert!(copy(&entries, &to, &refuse).is_err());
+        let files = WalkDir::new(&to).into_iter().flatten().filter(|item| item.file_type().is_file());
+        assert_eq!(files.count(), 0, "a file was copied that the caller did not open");
     }
 }

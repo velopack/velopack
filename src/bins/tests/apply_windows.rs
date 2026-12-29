@@ -1,5 +1,5 @@
-//! Applying an update on Windows: the swap of `current`, the stubs and the updater, the copy that an elevated process
-//! makes of an update that a user prepared, the `apply` command of old libraries, and what is left after a kill.
+//! Applying an update on Windows: the swap of `current`, the stubs and the updater, how an elevated process takes an
+//! update that a user prepared into the root, the `apply` command of old libraries, and what is left after a kill.
 #![cfg(windows)]
 
 mod common;
@@ -7,7 +7,9 @@ use common::package::*;
 use common::update::{prepare_update, Update};
 use common::*;
 
-use std::fs;
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::SystemTime;
@@ -17,6 +19,8 @@ use velopack_bins::commands::apply_prepared_windows::{apply_elevated_child, Prep
 use velopack_bins::prepared::{dir, recover, sweep};
 use velopack_bins::shared::{failpoint, OperationWait};
 use velopack_bins::{commands, dialogs};
+use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
 
 const APP: &str = "SwapTestApp";
 const PREVIOUS_UPDATER: &str = "the previous updater";
@@ -43,9 +47,57 @@ fn in_store(mut update: Update) -> Update {
     update
 }
 
-/// The place in the root of the app where an elevated process copies the update to.
-fn copy_in_root(update: &Update) -> PathBuf {
+/// The place in the root of the app where an elevated process takes the update to.
+fn dir_in_root(update: &Update) -> PathBuf {
     update.root.join(dir::dir_name(&update.id))
+}
+
+/// Keeps a file in the tree of the update open, as antivirus does. Windows renames no directory while a file below
+/// it is open, so the tree cannot be moved and is copied.
+fn hold_tree(update: &Update) -> File {
+    File::open(update.dir.join("current").join("sq.version")).unwrap()
+}
+
+/// What identifies each file below `folder` on its volume, by the path of the file in `folder`. A file that is
+/// moved keeps it, and a copy has another one.
+fn file_ids(folder: &Path) -> BTreeMap<PathBuf, u64> {
+    let files = walkdir::WalkDir::new(folder)
+        .into_iter()
+        .flatten()
+        .filter(|entry| entry.file_type().is_file());
+    let id = |path: &Path| {
+        let file = File::open(path).unwrap();
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.unwrap();
+        u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow)
+    };
+    files
+        .map(|entry| (entry.path().strip_prefix(folder).unwrap().to_path_buf(), id(entry.path())))
+        .collect()
+}
+
+/// The owner and the access list of what is at `path`, with the flags of the list, as PowerShell reads them.
+fn security_of(path: &Path) -> String {
+    let read = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "(Get-Acl -LiteralPath $env:SECURITY_OF).Sddl",
+        ])
+        .env("SECURITY_OF", path)
+        .output()
+        .unwrap();
+    assert!(read.status.success(), "{read:?}");
+    // the text has no space in it, and no line break of the console belongs to it
+    let text: String = String::from_utf8(read.stdout).unwrap().split_whitespace().collect();
+    assert!(text.starts_with("O:"), "{path:?}: {text}");
+    text
+}
+
+fn icacls(path: &Path, args: &[&str]) {
+    let changed = Command::new("icacls").arg(path).args(args).output().unwrap();
+    assert!(changed.status.success(), "{changed:?}");
 }
 
 fn installed_version(update: &Update) -> String {
@@ -243,48 +295,223 @@ fn the_next_command_puts_the_updater_back_that_a_killed_apply_moved_away() {
 // ---- the elevated child
 
 #[test]
-fn the_elevated_child_installs_a_copy_of_what_the_user_prepared() {
+fn the_elevated_child_moves_the_tree_that_the_user_prepared_into_the_root() {
     let update = in_store(portable_update());
     let other = update.root.join(dir::dir_name(&"d".repeat(32)));
     fs::create_dir_all(other.join("current")).unwrap();
-    // what a process puts into the directory after the update was checked
-    fs::write(update.dir.join("current").join("added.dll"), "added").unwrap();
+    let prepared = file_ids(&update.dir.join("current"));
+    // what a process puts beside the tree after the update was checked
     fs::write(update.dir.join("stubs").join("Added.exe"), "added").unwrap();
 
     elevated_child(&update).unwrap();
     assert_new_version(&update);
     assert!(updater_in_root(&update) == new_updater(&update));
+    assert!(
+        file_ids(&update.root.join("current")) == prepared,
+        "the files of the app are not the prepared ones"
+    );
+    assert!(!update.dir.join("current").exists(), "the tree is still in the store");
     assert!(!update.root.join("Added.exe").exists());
-    assert!(!copy_in_root(&update).exists(), "the copy is left");
+    assert!(!dir_in_root(&update).exists(), "the directory in the root is left");
     assert!(!other.exists(), "what another elevated apply left is still there");
     // the store belongs to the process that asked for the update
     assert!(update.dir.exists());
     assert_eq!(update.record().unwrap().State, RecordState::Ready);
 }
 
-/// Checks that the elevated child refuses the update after `change` was made to it, and leaves the app as it is.
-fn assert_not_copied(name: &str, change: fn(&Update)) {
+#[test]
+fn the_elevated_child_installs_a_copy_of_a_tree_that_it_cannot_move() {
     let update = in_store(portable_update());
-    let before = update.installed();
-    change(&update);
-    assert!(elevated_child(&update).is_err(), "{name}");
-    assert!(update.installed() == before, "{name}: the app was changed");
-    assert!(!copy_in_root(&update).exists(), "{name}: the copy is left");
+    let prepared = file_ids(&update.dir.join("current"));
+    // what a process puts into the directory after the update was checked
+    fs::write(update.dir.join("current").join("added.dll"), "added").unwrap();
+    fs::write(update.dir.join("stubs").join("Added.exe"), "added").unwrap();
+
+    let held = hold_tree(&update);
+    elevated_child(&update).unwrap();
+    drop(held);
+    assert_new_version(&update);
+    assert!(updater_in_root(&update) == new_updater(&update));
+    let installed = file_ids(&update.root.join("current"));
+    assert!(installed.iter().all(|(path, id)| prepared[path] != *id), "a file was moved");
+    assert!(!update.root.join("Added.exe").exists());
+    assert!(!dir_in_root(&update).exists(), "the copy is left");
+    // the store belongs to the process that asked for the update
+    assert!(update.dir.join("current").join("added.dll").exists());
+    assert_eq!(update.record().unwrap().State, RecordState::Ready);
 }
 
 #[test]
-fn the_elevated_child_copies_only_what_the_file_list_says() {
-    assert_not_copied("a changed file of the same length", |update| {
+fn a_tree_that_was_moved_is_checked_in_the_root_before_it_is_applied() {
+    let update = in_store(portable_update());
+    let before = update.installed();
+    fs::write(update.dir.join("current").join("added.dll"), "added").unwrap();
+    let error = elevated_child(&update).unwrap_err();
+    assert!(format!("{error:#}").contains("is not in the file list"), "{error:#}");
+    assert!(update.installed() == before, "the app was changed");
+    assert!(!dir_in_root(&update).exists(), "an update that can never be applied is left in the root");
+}
+
+/// A file of the new version that is three folders deep in `current`, by its path there.
+fn deep_file(update: &Update) -> PathBuf {
+    let path = update.tree.keys().find(|path| path.matches('/').count() == 2);
+    path.expect("the new version has no file that is three folders deep").split('/').collect()
+}
+
+/// Checks that an elevated apply gives a tree that a user prepared the owner and the access lists that it would
+/// have if it had been created in the root. `update` is ready in the store or in the root.
+fn assert_adopted(update: Update) {
+    let tree = update.dir.join("current");
+    let deep = deep_file(&update);
+    fs::create_dir(tree.join(&deep).with_file_name("empty folder")).unwrap();
+    // The files of the user are theirs, and on a machine like CI a file that an elevated process creates is not.
+    // Some entries also let everyone do everything and take nothing from the folders above.
+    let user = String::from_utf8(Command::new("whoami").output().unwrap().stdout).unwrap();
+    icacls(&tree, &["/setowner", user.trim(), "/T"]);
+    let entries = [
+        PathBuf::from("sq.version"),
+        deep.clone(),
+        deep.iter().take(1).collect(),
+        deep.with_file_name("empty folder"),
+    ];
+    for entry in entries.iter().map(|entry| tree.join(entry)) {
+        // a folder passes its list on, or what is in it would be left without one
+        let everyone = if entry.is_dir() {
+            "*S-1-1-0:(OI)(CI)F"
+        } else {
+            "*S-1-1-0:F"
+        };
+        icacls(&entry, &["/inheritance:r", "/grant", everyone]);
+    }
+    assert!(security_of(&tree.join(&deep)).contains("D:P"), "the access list is not one of its own");
+
+    elevated_child(&update).unwrap();
+    assert_new_version(&update);
+    for entry in &entries {
+        let adopted = update.root.join("current").join(entry);
+        let created = adopted.with_file_name("created beside it");
+        if adopted.is_dir() {
+            fs::create_dir(&created).unwrap();
+        } else {
+            fs::write(&created, "").unwrap();
+        }
+        assert_eq!(security_of(&adopted), security_of(&created), "{entry:?}");
+        if adopted.is_dir() {
+            fs::remove_dir(&created).unwrap();
+        } else {
+            fs::remove_file(&created).unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_tree_that_is_moved_into_the_root_gets_the_owner_and_the_access_lists_of_the_root() {
+    assert_adopted(in_store(portable_update()));
+}
+
+#[test]
+fn a_tree_that_an_elevated_process_applies_in_the_root_gets_the_owner_and_the_access_lists_of_the_root() {
+    assert_adopted(portable_update());
+}
+
+/// A change to an update that was checked, made with something in the folder `outside`. Returns what in `outside`
+/// an elevated process must not reach through the update, if there is such a thing.
+type Change = fn(&mut Update, &Path) -> Option<PathBuf>;
+
+/// Moves the file or folder `path` of the tree of the update to `outside`. Returns where it is in the tree and where
+/// it is now.
+fn move_outside(update: &Update, outside: &Path, path: &str) -> (PathBuf, PathBuf) {
+    let (inside, moved) = (update.dir.join("current").join(path), outside.join(path));
+    fs::rename(&inside, &moved).unwrap();
+    (inside, moved)
+}
+
+const CHANGES: [(&str, Change); 6] = [
+    ("a changed file of the same length", |update, _| {
         let manifest = update.dir.join("current").join("sq.version");
         let mut content = fs::read(&manifest).unwrap();
         content[0] ^= 1;
         fs::write(manifest, content).unwrap();
-    });
-    assert_not_copied("a junction in the place of the tree", |update| {
-        let tree = update.dir.join("current");
-        fs::rename(&tree, update.dir.join("moved")).unwrap();
-        link_dir(&tree, &update.root.join("current"));
-    });
+        None
+    }),
+    ("a junction in the tree", |update, outside| {
+        let (inside, moved) = move_outside(update, outside, "data");
+        link_dir(&inside, &moved);
+        Some(moved)
+    }),
+    ("a file with a second name outside the tree", |update, outside| {
+        let second = outside.join("second name");
+        fs::hard_link(update.dir.join("current").join("empty.txt"), &second).unwrap();
+        Some(second)
+    }),
+    ("a junction in the place of the tree", |update, outside| {
+        let (tree, moved) = (update.dir.join("current"), outside.join("current"));
+        fs::rename(&tree, &moved).unwrap();
+        link_dir(&tree, &moved);
+        Some(moved)
+    }),
+    ("a junction in the place of the prepared directory", |update, outside| {
+        let moved = outside.join(dir::dir_name(&update.id));
+        fs::rename(&update.dir, &moved).unwrap();
+        link_dir(&update.dir, &moved);
+        Some(moved)
+    }),
+    ("a directory with another name", |update, _| {
+        let renamed = update.dir.with_file_name(dir::dir_name(&"f".repeat(32)));
+        fs::rename(&update.dir, &renamed).unwrap();
+        update.dir = renamed;
+        None
+    }),
+];
+
+/// Checks that the elevated child refuses the update after `change` was made to it, when it can move the tree or
+/// when it has to copy it, and that it leaves the app as it is, nothing in the root, and what is outside untouched.
+fn assert_refused(name: &str, change: Change, copied: bool) {
+    let mut update = in_store(portable_update());
+    let before = update.installed();
+    let outside = update.tmp.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    let reached = change(&mut update, &outside);
+    let outside_before = (read_tree(update.tmp.path(), &["outside"]), reached.as_deref().map(security_of));
+
+    let held = copied.then(|| hold_tree(&update));
+    assert!(elevated_child(&update).is_err(), "{name}");
+    drop(held);
+    assert!(update.installed() == before, "{name}: the app was changed");
+    assert!(!dir_in_root(&update).exists(), "{name}: a directory is left in the root");
+    let outside_after = (read_tree(update.tmp.path(), &["outside"]), reached.as_deref().map(security_of));
+    assert!(outside_after == outside_before, "{name}: what is outside the update was changed");
+}
+
+#[test]
+fn the_elevated_child_moves_only_what_the_file_list_says_and_nothing_with_a_link_in_it() {
+    for (name, change) in CHANGES {
+        assert_refused(name, change, false);
+    }
+}
+
+#[test]
+fn the_elevated_child_copies_only_what_the_file_list_says_and_nothing_through_a_link() {
+    for (name, change) in CHANGES {
+        assert_refused(name, change, true);
+    }
+}
+
+#[test]
+fn the_elevated_child_takes_nothing_through_a_file_symlink() {
+    // only an administrator can make one, or anyone on a machine in developer mode
+    let tmp = tempfile::tempdir().unwrap();
+    if std::os::windows::fs::symlink_file(tmp.path().join("target"), tmp.path().join("link")).is_err() {
+        return;
+    }
+    for copied in [false, true] {
+        let change: Change = |update, outside| {
+            let (inside, moved) = move_outside(update, outside, "empty.txt");
+            std::os::windows::fs::symlink_file(&moved, inside).unwrap();
+            Some(moved)
+        };
+        assert_refused("a file symlink in the tree", change, copied);
+    }
 }
 
 #[test]
@@ -295,7 +522,7 @@ fn the_elevated_child_refuses_another_file_list_than_the_one_that_was_checked() 
     let error = elevated_child_with(&update, &"0".repeat(64), &record.BaseStamp).unwrap_err();
     assert!(format!("{error:#}").contains("is not the recorded one"), "{error:#}");
     assert!(update.installed() == before, "the app was changed");
-    assert!(!copy_in_root(&update).exists());
+    assert!(!dir_in_root(&update).exists());
 }
 
 #[test]
@@ -312,12 +539,11 @@ fn an_update_that_an_elevated_download_left_in_the_root_is_applied_where_it_is()
     let error = elevated_child(&update).unwrap_err();
     assert!(format!("{error:#}").contains("is not in the file list"), "{error:#}");
     assert!(update.installed() == before, "the app was changed");
+    assert!(!update.dir.exists(), "an update that can never be applied is left in the root");
 }
 
-#[test]
-fn an_elevated_copy_that_was_killed_is_made_again_by_the_next_apply() {
-    let update = in_store(portable_update());
-    let before = update.installed();
+/// Kills the elevated child of an apply at the given point.
+fn kill_elevated_child(update: &Update, kill_point: &str) {
     let record = update.record().unwrap();
     let (from, parent) = (update.dir.to_str().unwrap(), std::process::id().to_string());
     let child = ["apply-prepared", "--elevatedChild", "--norestart", "--id", &update.id, "--from", from];
@@ -329,11 +555,63 @@ fn an_elevated_copy_that_was_killed_is_made_again_by_the_next_apply() {
         "--parentPid",
         &parent,
     ];
-    let killed = run_update(&update, &[&child[..], &checked[..]].concat(), "file-copied");
-    assert_eq!(killed.status.code(), Some(failpoint::EXIT_CODE), "{}", log_of(&update));
-    assert!(copy_in_root(&update).exists());
-    assert!(update.installed() == before, "the app was changed");
+    let killed = run_update(update, &[&child[..], &checked[..]].concat(), kill_point);
+    assert_eq!(killed.status.code(), Some(failpoint::EXIT_CODE), "{kill_point}: {}", log_of(update));
+}
 
+/// Wherever the elevated child is killed, the update is whole in one place: in the store until the tree is moved,
+/// in the root from then on. The next apply finds it there, and nothing is downloaded again.
+#[test]
+fn an_elevated_child_that_was_killed_leaves_the_update_to_the_next_apply() {
+    for (kill_point, is_moved) in [("file-copied", false), ("tree-moved", true), ("tree-adopted", true)] {
+        let update = in_store(portable_update());
+        let before = update.installed();
+        kill_elevated_child(&update, kill_point);
+        assert!(update.installed() == before, "{kill_point}: the app was changed");
+        assert!(dir_in_root(&update).exists(), "{kill_point}");
+        assert_eq!(update.dir.join("current").exists(), !is_moved, "{kill_point}");
+        let whole = if is_moved {
+            dir_in_root(&update)
+        } else {
+            update.dir.clone()
+        };
+        assert_eq!(dir::locate(&update.store, &update.id, &update.root), Some(whole), "{kill_point}");
+
+        apply(&update).unwrap();
+        assert_new_version(&update);
+        update.assert_deleted();
+    }
+}
+
+#[test]
+fn an_update_whose_swap_failed_after_its_tree_was_moved_stays_in_the_root_for_the_next_apply() {
+    let update = in_store(portable_update());
+    let before = update.installed();
+    // a file of the app that is open keeps `current` from being renamed
+    let open = File::open(update.root.join("current").join("sq.version")).unwrap();
+    assert!(elevated_child(&update).is_err());
+    drop(open);
+    assert!(update.installed() == before, "the app was changed");
+    assert!(!update.dir.join("current").exists());
+    assert!(dir_in_root(&update).join("current").exists(), "the only copy of the update was deleted");
+
+    apply(&update).unwrap();
+    assert_new_version(&update);
+    update.assert_deleted();
+}
+
+#[test]
+fn a_copy_whose_swap_failed_is_not_left_in_the_root() {
+    let update = in_store(portable_update());
+    let before = update.installed();
+    let held = hold_tree(&update);
+    let open = File::open(update.root.join("current").join("sq.version")).unwrap();
+    assert!(elevated_child(&update).is_err());
+    drop((held, open));
+    assert!(update.installed() == before, "the app was changed");
+    assert!(!dir_in_root(&update).exists(), "the copy is left");
+
+    // the update is still whole in the store
     apply(&update).unwrap();
     assert_new_version(&update);
     update.assert_deleted();

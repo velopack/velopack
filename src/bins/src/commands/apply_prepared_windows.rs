@@ -4,10 +4,11 @@ use super::apply_package::stage_package;
 use super::apply_prepared::{discard, lock_app};
 use super::HookRunMode;
 use crate::dialogs::progress::ProgressReporter;
-use crate::prepared::{dir, files, recover};
-use crate::shared::{self, swap_windows};
+use crate::prepared::files::{self, Entry};
+use crate::prepared::{adopt, dir, recover};
+use crate::shared::{self, failpoint, swap_windows};
 use crate::{dialogs, windows};
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
@@ -16,6 +17,7 @@ use velopack::bundle::{self, Manifest};
 use velopack::constants;
 use velopack::locator::{auto_locate_app_manifest, LocationContext, VelopackLocator};
 use velopack::lockfile::LockFile;
+use velopack::misc;
 use velopack::process::{self, WaitResult};
 use velopack::store::{self, Record};
 
@@ -24,7 +26,8 @@ pub struct Prepared<'a> {
     /// The resolved root of the app.
     pub root: &'a Path,
     pub id: &'a str,
-    /// The prepared directory of the update: the one in the root, or the one in the store, which is copied.
+    /// The prepared directory of the update: the one in the root, or the one in the store, which is moved or copied
+    /// into the root.
     pub from: &'a Path,
     /// The SHA-256 of the file list of the update.
     pub files_sha: &'a str,
@@ -109,29 +112,21 @@ fn replace_or_elevate(
 }
 
 /// The `apply-prepared --elevatedChild` command: replaces the app for a process that may not write the root. That
-/// process holds the lock of the app and has checked the update. This one opens no store, and it takes everything
-/// that it installs from a copy that it makes itself by the file list, so the app gets exactly what was checked.
+/// process holds the lock of the app and has checked the update. This one opens no store. What it installs is in
+/// the root by then, has the rights of the root and is checked there, so the app gets exactly what was checked.
 pub fn apply_elevated_child(update: &Prepared, parent_pid: u32) -> Result<()> {
     let root = update.root;
     shared::keep_running(parent_pid);
     recover::recover(None, root, recover::SWAP_LOCK_WAIT)?;
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf(), None))?;
     let lock = lock_swap(root, true)?;
+    replace_or_elevate(&locator, update, lock, HookRunMode::All, true)?;
+    // nobody but an elevated process can delete the directory, which holds the previous version now
     let dir = root.join(dir::dir_name(update.id));
-    let in_place = is_same_dir(update.from, &dir);
-    if in_place {
-        // an elevated download left the update here: it is used where it is, once it is checked
-        files::verify(&dir, update.files_sha)?;
+    if let Err(e) = dir::remove_dir(&dir, Some(root), true) {
+        warn!("Failed to remove {:?}: {:#}", dir, e);
     }
-    let replaced = replace_or_elevate(&locator, update, lock, HookRunMode::All, true);
-    // Nobody but an elevated process can delete the directory. An update that was not copied here stays when it was
-    // not applied: it is as ready as before.
-    if replaced.is_ok() || !in_place {
-        if let Err(e) = dir::remove_dir(&dir, Some(root), true) {
-            warn!("Failed to remove {:?}: {:#}", dir, e);
-        }
-    }
-    replaced.map(|_| ())
+    Ok(())
 }
 
 fn is_same_dir(a: &Path, b: &Path) -> bool {
@@ -148,20 +143,93 @@ fn manifest_of(dir: &Path) -> Result<Manifest> {
 fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_mode: HookRunMode, elevated: bool) -> Result<VelopackLocator> {
     let root = update.root;
     let dir = root.join(dir::dir_name(update.id));
-    let entries = if is_same_dir(update.from, &dir) {
-        files::read(&dir, update.files_sha)?
-    } else {
-        // Files that are created in the root get its access rights, which a tree that is moved there would not. What
-        // a copy that was killed left goes first.
-        dir::remove_dir(&dir, Some(root), elevated)?;
-        info!("Copying the update from {:?} to {:?}.", update.from, dir);
-        // the manifest there is not checked yet: only the dialog takes its words from it
-        with_progress(&manifest_of(update.from)?, |reporter| {
-            reporter.set_indeterminate();
-            files::copy(update.from, &dir, update.files_sha)
-        })?
+    let remove = || {
+        if let Err(e) = dir::remove_dir(&dir, Some(root), elevated) {
+            warn!("Failed to remove {:?}: {:#}", dir, e);
+        }
     };
-    let manifest = manifest_of(&dir)?;
+    let (entries, copied) = match bring_in(update, &dir, elevated) {
+        Ok(brought) => brought,
+        Err(e) => {
+            // what cannot be applied from the root is not left there
+            remove();
+            return Err(e);
+        }
+    };
+    let replaced = swap(locator, update, &dir, &entries, hook_mode, elevated);
+    if replaced.is_err() && copied {
+        // the update is still whole where it was copied from
+        remove();
+    }
+    replaced
+}
+
+/// Makes `dir`, the prepared directory of the update in the root, hold the update: checked, and with nothing in it
+/// that the user who prepared it can still change. Returns its file list, and whether it is a copy of an update
+/// that is still where it was.
+fn bring_in(update: &Prepared, dir: &Path, elevated: bool) -> Result<(Vec<Entry>, bool)> {
+    if is_same_dir(update.from, dir) {
+        if !elevated {
+            return Ok((files::read(dir, update.files_sha)?, false));
+        }
+        // This changes nothing in what an elevated process made, and it finishes what an apply left that was stopped
+        // after it moved the tree here.
+        adopt::adopt(dir)?;
+        return Ok((files::verify(dir, update.files_sha)?, false));
+    }
+    // what an apply that was killed left goes first
+    dir::remove_dir(dir, Some(update.root), elevated)?;
+    info!("Taking the update from {:?} to {:?}.", update.from, dir);
+    // the manifest there is not checked yet: only the dialog takes its words from it
+    with_progress(&manifest_of(update.from)?, |reporter| {
+        reporter.set_indeterminate();
+        move_or_copy(update, dir)
+    })
+}
+
+/// Creates `dir` and takes the update of another prepared directory into it. The tree, which is the large part, is
+/// moved when it is on the volume of the root, and copied when it is not or cannot be moved now. Until it is
+/// moved, the update is whole where it was, and from then on it is whole in `dir`.
+fn move_or_copy(update: &Prepared, dir: &Path) -> Result<(Vec<Entry>, bool)> {
+    let from = adopt::real_dir(update.from)?;
+    ensure!(
+        from.file_name().and_then(dir::id_of) == Some(update.id),
+        "{from:?} is not the prepared directory of the update {}.",
+        update.id
+    );
+    // what is created in the root gets its access rights, which a tree that is moved there has yet to be given
+    fs::create_dir(dir).with_context(|| format!("Failed to create {dir:?}"))?;
+    let entries = files::read(&from, update.files_sha)?;
+    files::write(dir, &entries)?;
+    let (tree, small): (Vec<Entry>, Vec<Entry>) = entries.iter().cloned().partition(|entry| entry.path.starts_with("current/"));
+    let open = |path: &str| adopt::open_file(&from, path);
+    files::copy(&small, dir, &open)?;
+
+    let to = adopt::real_dir(dir)?.join("current");
+    // antivirus may still hold a file that was just written or read, and with it the tree
+    let moved = misc::retry_io(|| adopt::move_dir(&from.join("current"), &to));
+    if let Err(e) = moved {
+        info!("Copying the tree, because it cannot be moved: {:#}", e);
+        files::copy(&tree, dir, &open)?;
+        return Ok((entries, true));
+    }
+    failpoint::hit("tree-moved");
+    adopt::adopt(dir)?;
+    failpoint::hit("tree-adopted");
+    Ok((files::verify(dir, update.files_sha)?, false))
+}
+
+/// Replaces the app with the update in `dir`, its prepared directory in the root, which holds what `entries` lists.
+fn swap(
+    locator: &VelopackLocator,
+    update: &Prepared,
+    dir: &Path,
+    entries: &[Entry],
+    hook_mode: HookRunMode,
+    elevated: bool,
+) -> Result<VelopackLocator> {
+    let root = update.root;
+    let manifest = manifest_of(dir)?;
     let new_locator = locator.clone_self_with_new_manifest(&manifest);
     let (old_version, new_version) = (locator.get_manifest_version(), new_locator.get_manifest_version());
     info!("Applying version {} to the installed {}.", new_version, old_version);
@@ -182,7 +250,7 @@ fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_m
         }
         let _ = shared::force_stop_package(root);
         let old_main_exe = locator.get_manifest().main_exe;
-        swap_windows::replace(root, update.id, update.base_stamp, &entries, &old_main_exe, elevated)?;
+        swap_windows::replace(root, update.id, update.base_stamp, entries, &old_main_exe, elevated)?;
 
         // the new version is installed: nothing fails the update from here on
         if !locator.get_is_portable() {
