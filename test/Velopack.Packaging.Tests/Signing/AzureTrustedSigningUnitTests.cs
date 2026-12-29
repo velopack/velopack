@@ -9,6 +9,7 @@ using Azure.CodeSigning.Models;
 using Azure.Core;
 using Azure.Identity;
 using Velopack.Core;
+using Velopack.Packaging.Signing;
 using Velopack.Packaging.Windows.Signing;
 using Velopack.Util;
 

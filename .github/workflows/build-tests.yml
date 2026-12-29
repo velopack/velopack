@@ -347,21 +347,18 @@ jobs:
         run: cargo clean
       - name: Wait for Artifacts
         uses: ./.github/actions/wait-artifact
-        if: ${{ matrix.os == 'ubuntu' || matrix.os == 'windows' }}
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           max_wait_seconds: 900
           artifacts: cross-macos,cross-ubuntu,cross-windows
           verbose: true
       - name: Download Cross Artifacts
-        if: ${{ matrix.os == 'ubuntu' || matrix.os == 'windows' }}
         uses: actions/download-artifact@v8
         with:
           path: test/artifacts
           pattern: cross-*
           merge-multiple: true
       - name: Test Cross-Compiled Apps
-        if: ${{ matrix.os == 'ubuntu' || matrix.os == 'windows' }}
         env:
           VELOPACK_CROSS_ARTIFACTS: true
         run: >-

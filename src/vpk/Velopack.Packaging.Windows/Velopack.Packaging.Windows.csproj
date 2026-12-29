@@ -22,7 +22,6 @@
     <PackageReference Include="Azure.Core" Version="1.65.1" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="AzureSign.Core" Version="8.0.0" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

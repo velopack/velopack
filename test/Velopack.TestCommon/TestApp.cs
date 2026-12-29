@@ -65,12 +65,26 @@ public static class TestApp
     }
 
     /// <summary>
+    /// True when there is an UpdateMac to pack a macOS target with. A local build off macOS only has the update binary of its host.
+    /// </summary>
+    public static bool CanPackOsxTarget()
+    {
+        try {
+            HelperFile.GetUpdatePath(RID.Parse("osx-arm64"), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            return true;
+        } catch (Exception) {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Copies a cached TestApp publish for the given RID into destDir (replacing destDir if it
     /// already exists) and writes testString to test_string.txt inside it.
     /// </summary>
-    public static void PreparePublishDir(RID targetRid, string testString, string destDir, ILogger logger, bool singleFile = false)
+    public static void PreparePublishDir(RID targetRid, string testString, string destDir, ILogger logger, bool singleFile = false,
+        bool selfContained = false)
     {
-        var cached = GetCachedPublishDir(targetRid, singleFile, logger);
+        var cached = GetCachedPublishDir(targetRid, singleFile, selfContained, logger);
         if (Directory.Exists(destDir)) {
             Directory.Delete(destDir, true);
         }
@@ -79,13 +93,13 @@ public static class TestApp
         File.WriteAllText(Path.Combine(destDir, TestStringFileName), testString);
     }
 
-    private static string GetCachedPublishDir(RID targetRid, bool singleFile, ILogger logger)
+    private static string GetCachedPublishDir(RID targetRid, bool singleFile, bool selfContained, ILogger logger)
     {
-        var key = targetRid + (singleFile ? "|singlefile" : "");
-        return PublishCache.GetOrAdd(key, _ => new Lazy<string>(() => PublishTestApp(targetRid, singleFile, logger))).Value;
+        var key = targetRid + (singleFile ? "|singlefile" : "") + (selfContained ? "|selfcontained" : "");
+        return PublishCache.GetOrAdd(key, _ => new Lazy<string>(() => PublishTestApp(targetRid, singleFile, selfContained, logger))).Value;
     }
 
-    private static string PublishTestApp(RID targetRid, bool singleFile, ILogger logger)
+    private static string PublishTestApp(RID targetRid, bool singleFile, bool selfContained, ILogger logger)
     {
         var projDir = PathHelper.GetTestRootPath("TestApp");
 
@@ -96,7 +110,7 @@ public static class TestApp
         Directory.CreateDirectory(publishDir);
 
         var args = new List<string> {
-            "publish", "--no-self-contained", "-c", "Release", "-r", targetRid.ToString(), "--tl:off",
+            "publish", selfContained ? "--self-contained" : "--no-self-contained", "-c", "Release", "-r", targetRid.ToString(), "--tl:off",
             "-o", publishDir, "--artifacts-path", artifactsDir,
         };
 
@@ -167,7 +181,7 @@ public static class TestApp
 
     public static void PackTestApp(string id, string version, string testString, string releaseDir, ILogger logger,
         string? releaseNotes = null, string? channel = null, RID? targetRid = null, string? packTitle = null, string? azureTrustedSignFile = null,
-        bool buildMsi = false)
+        bool buildMsi = false, bool selfContained = false, Action<OsxPackOptions>? configureOsx = null)
     {
         targetRid ??= RID.Parse(VelopackRuntimeInfo.SystemRid);
 
@@ -175,7 +189,7 @@ public static class TestApp
         var publishDir = Path.Combine(workDir, "publish");
 
         try {
-            PreparePublishDir(targetRid, testString, publishDir, logger);
+            PreparePublishDir(targetRid, testString, publishDir, logger, selfContained: selfContained);
 
             var console = new BasicConsole(logger, new VelopackDefaults(false));
 
@@ -207,12 +221,9 @@ public static class TestApp
                     ReleaseNotes = releaseNotes,
                     Channel = channel,
                 };
-                if (VelopackRuntimeInfo.IsOSX) {
-                    var runner = new OsxPackCommandRunner(logger, console);
-                    runner.Run(options).GetAwaiterResult();
-                } else {
-                    throw new PlatformNotSupportedException();
-                }
+                configureOsx?.Invoke(options);
+                var runner = new OsxPackCommandRunner(logger, console);
+                runner.Run(options).GetAwaiterResult();
             } else if (targetRid.BaseRID == RuntimeOs.Linux) {
                 var options = new LinuxPackOptions {
                     EntryExecutableName = "TestApp",

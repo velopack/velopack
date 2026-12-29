@@ -99,17 +99,8 @@ public class OsxBuildTools
         progress(10);
 
         // create postinstall scripts to open app after install
-        // https://stackoverflow.com/questions/35619036/open-app-after-installation-from-pkg-file-in-mac
         var postinstall = Path.Combine(tmpScripts, "postinstall");
-        File.WriteAllText(
-            postinstall,
-            $"""
-            #!/bin/sh
-            rm -rf /tmp/velopack/{appId}
-            sudo -u "$USER" rm -rf ~/Library/Caches/velopack/{appId}
-            sudo -u "$USER" env VELOPACK_FIRSTRUN=1 open "$2/{bundleName}/"
-            exit 0
-            """);
+        File.WriteAllText(postinstall, OsxPostInstallScript.Create(appId, bundleName));
         Chmod.ChmodFileAsExecutable(postinstall);
         progress(15);
 

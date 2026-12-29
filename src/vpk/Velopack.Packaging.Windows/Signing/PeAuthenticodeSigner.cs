@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Velopack.Core;
+using Velopack.Packaging.Signing;
 
 namespace Velopack.Packaging.Windows.Signing;
 

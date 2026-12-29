@@ -58,6 +58,9 @@ cargo test
 expect CI's arch-suffixed vendored binaries (`update_x64.exe` etc.) — do not fake those locally by
 copying files into `target/release`.
 
+Tests that pack a macOS target off macOS need an `UpdateMac` in `target/debug` or `vendor/` (e.g. the one in the `vendor` directory
+of a published `vpk` package) and skip without it; in CI a missing one is a failure.
+
 ## Repository Structure
 
 ```
@@ -76,7 +79,7 @@ src/
 │   ├── Velopack.Core/           # Core CLI abstractions
 │   ├── Velopack.Packaging/      # Base packaging logic
 │   ├── Velopack.Packaging.Windows/  # MSI, setup.exe (Handlebars templates)
-│   ├── Velopack.Packaging.Unix/     # AppImage, tarball
+│   ├── Velopack.Packaging.Unix/     # AppImage; macOS .app, .pkg, signing, notarization
 │   ├── Velopack.Deployment/     # Upload to GitHub, S3, Azure, etc.
 │   ├── Velopack.Flow/           # Application flow/orchestration
 │   └── Velopack.Vpk/           # CLI entry using System.CommandLine
@@ -120,13 +123,24 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 
 1. **Preprocessing**: Locates the main executable, detects CPU architecture from the binary, copies files to a staging directory. On Windows: embeds icon in Update.exe, removes ClickOnce manifests, creates execution stubs. On Linux: builds an AppDir with `AppRun` script, `.desktop` file, and icon hierarchy. On macOS: creates or validates `.app` bundle structure.
 
-2. **Code signing** (signtool `--signParams` on Windows only; `--signTemplate` and Azure Trusted Signing of Windows packages on all OSes; `codesign` on macOS): Signs all PE/Mach-O binaries. Supports `signtool.exe` (`--signParams`), custom sign templates, Azure Trusted Signing, and `codesign` with optional notarization (macOS).
+2. **Code signing** (signtool `--signParams` on Windows only; `--signTemplate` and Azure Trusted Signing of Windows packages on all OSes; macOS packages on all OSes): Signs all PE/Mach-O binaries. Supports `signtool.exe` (`--signParams`), custom sign templates, Azure Trusted Signing, and `codesign` or a managed signer with optional notarization (macOS).
    - **Azure Trusted Signing** (`--azureTrustedSignFile`, all OSes) does not use signtool: `Velopack.Packaging.Windows/Signing/` is a managed Authenticode signer (PE digest/embed + `SignedCms`, RFC3161 timestamp from `timestamp.acs.microsoft.com`) whose RSA key calls `Azure.CodeSigning.Sdk`. MSI files (Windows only) are signed via the `AzureSign.Core` package. Already-signed files are skipped: on Windows only if the signature is trusted (`CodeSign.ShouldSign`), on Linux/macOS if the PE has any certificate table. One `AzureTrustedSigner` is reused for the whole pack so the credential and certificate chain are fetched once; if the profile certificate rotates mid-pack (service reports another cert, or the signature does not verify with the cached one) the chain is refetched once and the file retried, for PE and MSI alike. Unlisted `ExcludeCredentials` are force-enabled only on Windows (Dlib parity); elsewhere SDK defaults apply, keeping SharedTokenCache/InteractiveBrowser off. After signing an MSI only signature integrity + signer certificate are checked, not trust (Private Trust profiles chain to roots Windows does not trust).
+   - **macOS packages** are made in one of two ways (`OsxManagedTools.IsUsedFor`). On macOS without `--signP12File`, Apple's tools do it
+     (`OsxBuildTools`: `codesign`, `ditto`, `pkgbuild`, `notarytool`...) with certificates from a keychain. Otherwise it is C# in
+     `Velopack.Packaging.Unix`, with certificates and the App Store Connect key from files and without any external tool:
+     `Signing/` (Mach-O and bundle signatures), `Pkg/` (.pkg), `Notary/` (Apple's REST API, stapling) and `OsxPortableZip`. Without a
+     certificate that signs the app ad-hoc, which Apple Silicon requires. Rules that were established on a Mac:
+     - Files in `Contents/MacOS` which are not Mach-O (`.dll`, `.json`) stay there and are sealed as plain files. Moving them to
+       `Resources` behind links breaks self-contained .NET apps. Only directories with a dot in their name have to move.
+     - A Team ID is only embedded for certificates issued by Apple, or the kernel kills the app.
+     - A .pkg which is read as input is untrusted: `CpioReader` and `XarReader` must never write outside their output. They keep any link, so
+       `FileUtil.ValidateSymlinks` follows each one before anything is written to the copy of the app.
+     - `UnixMetadata` decides modes and link targets for the zip, the .pkg and the signature alike, since Windows has no modes.
 
 3. **Package creation** (parallel): Builds multiple outputs simultaneously:
    - **Release package** (`.nupkg`): ZIP with `lib/app/` containing all app files + update binary + `sq.version` manifest, plus a `.nuspec` with metadata. This is the canonical package format.
-   - **Portable package**: On Windows: ZIP with `Update.exe`, `current/` dir, execution stub, and `.portable` marker. On Linux: AppImage (squashfs appended to runtime binary). On macOS: ditto ZIP of `.app` bundle.
-   - **Setup installer**: On Windows: `setup.exe` template with the `.nupkg` appended as a bundle (offset+length header + signature). Optional MSI via WiX 5 compilation from Handlebars templates. On macOS: `.pkg` via `pkgbuild`.
+   - **Portable package**: On Windows: ZIP with `Update.exe`, `current/` dir, execution stub, and `.portable` marker. On Linux: AppImage (squashfs appended to runtime binary). On macOS: ZIP of the `.app` bundle (`ditto` or `OsxPortableZip`).
+   - **Setup installer**: On Windows: `setup.exe` template with the `.nupkg` appended as a bundle (offset+length header + signature). Optional MSI via WiX 5 compilation from Handlebars templates. On macOS: `.pkg` (`pkgbuild` or `FlatPackageWriter`).
    - **Delta package** (`.delta.nupkg`): Created if a previous release exists. Compares files between old and new releases — unchanged files get zero-length `.diff` markers, changed files get zstd patches (`.zsdiff`), new files included as-is. zstd is the only supported patch format (creation and apply); zstd being unavailable fails delta creation. Legacy `.bsdiff`/msdelta patches are rejected with an "Unsupported patch format" error on apply. vpk shells out to `zstd` once per changed file (`Zstd.cs`); on Windows `zstd.exe` mangles non-ASCII argument characters (facebook/zstd#3882), so when any path is non-ASCII the files are moved into a temp dir under ASCII names and zstd runs there with relative paths.
 
 4. **Post-processing**: Writes `releases.<channel>.json` (asset feed for update clients) and legacy `RELEASES` file.
@@ -260,6 +274,15 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
   test process (cached in `Velopack.TestCommon.TestApp`; the test string is injected via a
   `test_string.txt` file at pack time, not compiled in), but that publish still writes referenced
   projects' outputs to the shared `build/{Configuration}/` dir, so concurrent processes can race.
+
+## Cross-compile tests (test/Velopack.CrossCompile.Tests)
+
+`PackCrossApp` packs apps for the other OSes on each OS, CI exchanges them as `cross-*` artifacts, and `RunCrossApp*` installs, runs and
+updates them on their own OS. On macOS, `RunCrossAppOsx` has `codesign`, `pkgutil`, `lsbom` and `mkbom` judge what the managed code
+made, and applies a full and a delta update with `UpdateMac`. An ad-hoc signature gets the full `codesign --verify --deep --strict`. A
+certificate made by the tests is not trusted, so that signature is checked with `CodeSignatureVerifier`, which shares no code with the
+signer. The runners are self-hosted: do not add certificates to a keychain or install a .pkg in tests. The macOS app is self-contained
+on purpose, because `codesign` does not notice a layout of `Contents/MacOS` that .NET cannot start from.
 
 ## CI runners
 

@@ -1,4 +1,6 @@
-﻿namespace Velopack.Packaging;
+﻿using System.Buffers.Binary;
+
+namespace Velopack.Packaging;
 
 public class BinDetect
 {
@@ -20,9 +22,31 @@ public class BinDetect
             if (reader.BaseStream.Length < 256) // Header size
                 return false;
 
-            uint magic = reader.ReadUInt32();
-            return Enum.IsDefined(typeof(MagicMachO), magic);
+            return HasMachOMagic(reader.ReadBytes(MachOMagicLength));
         }
+    }
+
+    /// <summary>How much of a file <see cref="HasMachOMagic"/> looks at.</summary>
+    public const int MachOMagicLength = 8;
+
+    /// <summary>
+    /// Whether <paramref name="header"/>, the first <see cref="MachOMagicLength"/> bytes of a file, starts with a Mach-O or FAT
+    /// magic number. Unlike <see cref="IsMachOImage"/> this does not check the file is at least a header long; the caller has
+    /// the length.
+    /// </summary>
+    public static bool HasMachOMagic(ReadOnlySpan<byte> header)
+    {
+        if (header.Length < MachOMagicLength) {
+            return false;
+        }
+
+        // A Java class starts like a FAT file. The next field is the number of architectures in a FAT file, of which there are
+        // only a few, and the version of the class format, which starts at 45.
+        if (BinaryPrimitives.ReadUInt32BigEndian(header) == (uint) MagicMachO.FAT_MAGIC) {
+            return BinaryPrimitives.ReadUInt32BigEndian(header[4..]) is > 0 and < 20;
+        }
+
+        return Enum.IsDefined(typeof(MagicMachO), BinaryPrimitives.ReadUInt32LittleEndian(header));
     }
 
     // First four bytes of valid ELF, as defined in https://github.com/torvalds/linux/blob/aae703b/include/uapi/linux/elf.h

@@ -2,11 +2,11 @@
 using Microsoft.Extensions.Logging;
 using Velopack.Core;
 using Velopack.Core.Abstractions;
+using Velopack.Packaging.Unix.Pkg;
 using Velopack.Util;
 
 namespace Velopack.Packaging.Unix.Commands;
 
-[SupportedOSPlatform("osx")]
 public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOptionsValidator>
 {
     public OsxPackCommandRunner(ILogger logger, IFancyConsole console)
@@ -19,8 +19,10 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         if (packDirectory.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase)) {
             Log.Warn("Extracting application bundle from .pkg installer. This is not recommended for production use.");
             var dir = Path.Combine(TempDir.FullName, "pkg_extract");
-            var helper = new OsxBuildTools(Log);
-            return helper.ExtractPkgToAppBundle(packDirectory, dir);
+            // pkgutil also knows the formats which vpk cannot read, so it is always used where it exists
+            return VelopackRuntimeInfo.IsOSX
+                ? new OsxBuildTools(Log).ExtractPkgToAppBundle(packDirectory, dir)
+                : FlatPackageReader.ExtractApp(packDirectory, dir, Log);
         }
         
         return packDirectory;
@@ -46,20 +48,32 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
 
         var structure = new OsxStructureBuilder(dir.FullName);
         var macosdir = structure.MacosDirectory;
-        File.Copy(HelperFile.GetUpdatePath(Options.TargetRuntime, Log), Path.Combine(macosdir, "UpdateMac"), true);
+        var updateMac = Path.Combine(macosdir, "UpdateMac");
+        File.Delete(updateMac); // if the app came with a link here, the copy must not overwrite what it points to
+        File.Copy(HelperFile.GetUpdatePath(Options.TargetRuntime, Log), updateMac);
 
-        foreach (var f in Directory.GetFiles(macosdir, "*", SearchOption.AllDirectories)) {
-            if (BinDetect.IsMachOImage(f)) {
-                Log.Debug(f + " is a mach-o binary, chmod as executable.");
-                Chmod.ChmodFileAsExecutable(f);
+        // Symlinked directories are not descended into, so a link cycle cannot recurse forever.
+        foreach (var f in FileUtil.EnumerateFilesWithoutFollowingSymlinks(new DirectoryInfo(macosdir))) {
+            if (BinDetect.IsMachOImage(f.FullName)) {
+                Log.Debug(f.FullName + " is a mach-o binary, chmod as executable.");
+                Chmod.ChmodFileAsExecutable(f.FullName);
             }
         }
 
-        // Files in the MacOS directory need to be signed, but text files are signed via xattrs, which we don't yet preserve
-        // in nupkg releases. Instead we can put it in the Resources dir and symlink to it. Symlinks don't need to be signed.
-        var resourcesdir = structure.ResourcesDirectory;
-        File.WriteAllText(Path.Combine(resourcesdir, "sq.version"), GenerateNuspecContent());
-        SymbolicLink.Create(Path.Combine(macosdir, "sq.version"), Path.Combine(resourcesdir, "sq.version"), false, true);
+        // An .app packed by vpk before already has these. Writing to a link would also write to what it points to.
+        var manifest = Path.Combine(macosdir, "sq.version");
+        var resourcesManifest = Path.Combine(structure.ResourcesDirectory, "sq.version");
+        File.Delete(manifest);
+        File.Delete(resourcesManifest);
+        if (UseAppleTools) {
+            // Files in the MacOS directory need to be signed, but codesign signs text files via xattrs, which we don't yet preserve
+            // in nupkg releases. Instead we can put it in the Resources dir and symlink to it. Symlinks don't need to be signed.
+            File.WriteAllText(resourcesManifest, GenerateNuspecContent());
+            FileUtil.CreateRelativeSymlink(manifest, resourcesManifest);
+        } else {
+            // The managed signer seals it as it is. This way an app without links can be packed without the symlink privilege on Windows.
+            File.WriteAllText(manifest, GenerateNuspecContent());
+        }
 
         progress(100);
         return Task.FromResult(dir.FullName);
@@ -75,7 +89,20 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         return new[] { Path.Combine(packDirectory, mainExeName) };
     }
 
-    protected override Task CodeSign(Action<int> progress, string packDir)
+    [SupportedOSPlatformGuard("osx")]
+    private bool UseAppleTools => !OsxManagedTools.IsUsedFor(Options);
+
+    protected override async Task CodeSign(Action<int> progress, string packDir)
+    {
+        if (!UseAppleTools) {
+            await new OsxManagedTools(Options, Log).SignAppAsync(packDir, TempDir.FullName, progress);
+        } else {
+            CodeSignWithAppleTools(progress, packDir);
+        }
+    }
+
+    [SupportedOSPlatform("osx")]
+    private void CodeSignWithAppleTools(Action<int> progress, string packDir)
     {
         var helper = new OsxBuildTools(Log);
         var keychainPath = Options.Keychain;
@@ -153,14 +180,13 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         } else {
             Log.Warn("Package will not be signed or notarized. Missing the --signAppIdentity and --notaryProfile options.");
         }
-        return Task.CompletedTask;
     }
 
-    protected override Task CreateSetupPackage(Action<int> progress, string releasePkg, string packDir, string pkgPath, Func<string, VelopackAssetType, string> createAsset)
+    protected override async Task CreateSetupPackage(Action<int> progress, string releasePkg, string packDir, string pkgPath,
+        Func<string, VelopackAssetType, string> createAsset)
     {
         // create installer package, sign and notarize
         if (!Options.NoInst) {
-            var helper = new OsxBuildTools(Log);
             Dictionary<string, string> pkgContent = new() {
                 {"welcome", Options.InstWelcome },
                 {"license", Options.InstLicense },
@@ -171,6 +197,12 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
             var packTitle = Options.PackTitle ?? Options.PackId;
             var packId = Options.PackId;
 
+            if (!UseAppleTools) {
+                await new OsxManagedTools(Options, Log).CreateInstallerPkgAsync(packDir, packTitle, packId, pkgContent, pkgPath, progress);
+                return;
+            }
+
+            var helper = new OsxBuildTools(Log);
             if (!string.IsNullOrEmpty(Options.SignInstallIdentity) && !string.IsNullOrEmpty(Options.NotaryProfile)) {
                 helper.CreateInstallerPkg(packDir, packTitle, packId, pkgContent, pkgPath, Options.SignInstallIdentity, CoreUtil.CreateProgressDelegate(progress, 0, 60));
                 progress(-1); // indeterminate
@@ -186,14 +218,17 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
             }
         }
         progress(100);
-        return Task.CompletedTask;
     }
 
     protected override Task CreatePortablePackage(Action<int> progress, string packDir, string outputPath)
     {
         progress(-1); // indeterminate
-        var helper = new OsxBuildTools(Log);
-        helper.CreateDittoZip(packDir, outputPath);
+        if (!UseAppleTools) {
+            new OsxManagedTools(Options, Log).CreateZip(packDir, outputPath);
+        } else {
+            new OsxBuildTools(Log).CreateDittoZip(packDir, outputPath);
+        }
+
         progress(100);
         return Task.CompletedTask;
     }

@@ -141,6 +141,53 @@ public class FileUtilTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void RejectsSymlinkEscapingThroughAnotherSymlink()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var tmpRoot);
+        var src = Path.Combine(tmpRoot, "src");
+        Directory.CreateDirectory(Path.Combine(src, "a", "b"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "a", "b", "up"), Path.Combine("..", ".."));
+        FileUtil.ValidateSymlinks(src);
+
+        // as text this is a/b/victim.txt
+        File.CreateSymbolicLink(Path.Combine(src, "link"), Path.Combine("a", "b", "up", "..", "victim.txt"));
+        var ex = Assert.Throws<UserInfoException>(() => FileUtil.ValidateSymlinks(src));
+        Assert.Contains("outside the source directory", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateSymlinksAcceptsSymlinksThroughOthersAndToThemselves()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        Directory.CreateDirectory(Path.Combine(src, "a", "b"));
+        File.WriteAllText(Path.Combine(src, "a", "file.txt"), "content");
+        Directory.CreateSymbolicLink(Path.Combine(src, "relative"), Path.Combine("a", "b"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "absolute"), Path.Combine(src, "a", "b"));
+        File.CreateSymbolicLink(Path.Combine(src, "link1"), Path.Combine("relative", "..", "a", "file.txt"));
+        File.CreateSymbolicLink(Path.Combine(src, "link2"), Path.Combine("absolute", ".", "missing.txt"));
+        File.CreateSymbolicLink(Path.Combine(src, "itself"), "itself");
+
+        FileUtil.ValidateSymlinks(src);
+    }
+
+    [Fact]
+    public void ValidateSymlinksIgnoresSkippedFileSymlinks()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        using var _2 = TempUtil.GetTempDirectory(out var outside);
+
+        File.WriteAllText(Path.Combine(outside, "secret.txt"), "secret");
+        Directory.CreateDirectory(Path.Combine(src, "sub"));
+        File.CreateSymbolicLink(Path.Combine(src, "sub", "skipped.txt"), Path.Combine(outside, "secret.txt"));
+
+        // The callback receives the link's path relative to the source root.
+        FileUtil.ValidateSymlinks(src, path => path == Path.Combine("sub", "skipped.txt"));
+
+        var ex = Assert.Throws<UserInfoException>(() => FileUtil.ValidateSymlinks(src, path => false));
+        Assert.Contains("outside the source directory", ex.Message);
+    }
+
+    [Fact]
     public void PreservesFileAndDirectoryTimestamps()
     {
         using var logger = output.BuildLoggerFor<FileUtilTests>();
@@ -197,5 +244,157 @@ public class FileUtilTests(ITestOutputHelper output)
 
         Assert.Equal("binary", File.ReadAllText(Path.Combine(dest, "Versions", "A", "lib.dylib")));
         Assert.Equal("binary", File.ReadAllText(Path.Combine(dest, "lib.dylib")));
+    }
+
+    [Fact]
+    public void CopiesSymlinkCycleAsLinkWithoutRecursing()
+    {
+        using var logger = output.BuildLoggerFor<FileUtilTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        using var _2 = TempUtil.GetTempDirectory(out var dest);
+
+        Directory.CreateDirectory(Path.Combine(src, "sub"));
+        File.WriteAllText(Path.Combine(src, "sub", "file.txt"), "content");
+        Directory.CreateSymbolicLink(Path.Combine(src, "sub", "loop"), "..");
+
+        FileUtil.CopyDirectoryContents(src, dest, logger);
+
+        Assert.Equal("..", new DirectoryInfo(Path.Combine(dest, "sub", "loop")).LinkTarget);
+        Assert.Equal("content", File.ReadAllText(Path.Combine(dest, "sub", "file.txt")));
+    }
+
+    [Fact]
+    public void CopyFilesRecursiveRewritesAbsoluteInternalSymlinkAsRelative()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        using var _2 = TempUtil.GetTempDirectory(out var dest);
+
+        Directory.CreateDirectory(Path.Combine(src, "real_dir"));
+        File.WriteAllText(Path.Combine(src, "real_dir", "file.txt"), "content");
+        Directory.CreateDirectory(Path.Combine(src, "links"));
+        File.CreateSymbolicLink(Path.Combine(src, "links", "file.txt"), Path.Combine(src, "real_dir", "file.txt"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "links", "dir"), Path.Combine(src, "real_dir"));
+
+        FileUtil.ValidateSymlinks(src);
+        FileUtil.CopyFilesRecursive(new DirectoryInfo(src), new DirectoryInfo(dest), preserveSymlinks: true);
+
+        // an absolute target would still point into src; the copy must only reference itself
+        Assert.Equal(Path.Combine("..", "real_dir", "file.txt"), new FileInfo(Path.Combine(dest, "links", "file.txt")).LinkTarget);
+        Assert.Equal(Path.Combine("..", "real_dir"), new DirectoryInfo(Path.Combine(dest, "links", "dir")).LinkTarget);
+        Assert.Equal("content", File.ReadAllText(Path.Combine(dest, "links", "dir", "file.txt")));
+    }
+
+    [Fact]
+    public void CopyDirectoryContentsRewritesAbsoluteInternalSymlinkAsRelative()
+    {
+        using var logger = output.BuildLoggerFor<FileUtilTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        using var _2 = TempUtil.GetTempDirectory(out var dest);
+
+        Directory.CreateDirectory(Path.Combine(src, "real_dir"));
+        File.WriteAllText(Path.Combine(src, "real_dir", "file.txt"), "content");
+        Directory.CreateDirectory(Path.Combine(src, "links"));
+        File.CreateSymbolicLink(Path.Combine(src, "links", "file.txt"), Path.Combine(src, "real_dir", "file.txt"));
+        File.CreateSymbolicLink(Path.Combine(src, "links", "dangling"), Path.Combine(src, "missing"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "links", "dir"), Path.Combine(src, "real_dir"));
+
+        FileUtil.CopyDirectoryContents(src, dest, logger);
+
+        Assert.Equal(Path.Combine("..", "real_dir", "file.txt"), new FileInfo(Path.Combine(dest, "links", "file.txt")).LinkTarget);
+        Assert.Equal(Path.Combine("..", "missing"), new FileInfo(Path.Combine(dest, "links", "dangling")).LinkTarget);
+        Assert.Equal(Path.Combine("..", "real_dir"), new DirectoryInfo(Path.Combine(dest, "links", "dir")).LinkTarget);
+        Assert.Equal("content", File.ReadAllText(Path.Combine(dest, "links", "dir", "file.txt")));
+        Assert.NotNull(new FileInfo(Path.Combine(src, "links", "file.txt")).LinkTarget); // the source is left alone
+        Assert.Equal("content", File.ReadAllText(Path.Combine(src, "real_dir", "file.txt")));
+    }
+
+    [Fact]
+    public void CopyFilesRecursiveCopiesSymlinkTargetsWhenNotPreserving()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        using var _2 = TempUtil.GetTempDirectory(out var dest);
+
+        Directory.CreateDirectory(Path.Combine(src, "real_dir"));
+        File.WriteAllText(Path.Combine(src, "real_dir", "file.txt"), "content");
+        File.CreateSymbolicLink(Path.Combine(src, "link.txt"), Path.Combine("real_dir", "file.txt"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "link_dir"), "real_dir");
+
+        FileUtil.CopyFilesRecursive(new DirectoryInfo(src), new DirectoryInfo(dest), preserveSymlinks: false);
+
+        var file = new FileInfo(Path.Combine(dest, "link.txt"));
+        Assert.Null(file.LinkTarget);
+        Assert.Equal("content", File.ReadAllText(file.FullName));
+        var dir = new DirectoryInfo(Path.Combine(dest, "link_dir"));
+        Assert.Null(dir.LinkTarget);
+        Assert.Equal("content", File.ReadAllText(Path.Combine(dir.FullName, "file.txt")));
+    }
+
+    [Fact]
+    public void CopyFilesRecursiveSkipsFilesAndReportsProgress()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        using var _2 = TempUtil.GetTempDirectory(out var dest);
+
+        File.WriteAllText(Path.Combine(src, "keep.txt"), "keep");
+        Directory.CreateDirectory(Path.Combine(src, "sub"));
+        File.WriteAllText(Path.Combine(src, "sub", "skip.pdb"), "skip");
+
+        var reported = new List<int>();
+        var offered = new List<string>();
+        FileUtil.CopyFilesRecursive(
+            new DirectoryInfo(src),
+            new DirectoryInfo(dest),
+            preserveSymlinks: true,
+            shouldSkipFile: path => {
+                offered.Add(path);
+                return path.EndsWith(".pdb", StringComparison.Ordinal);
+            },
+            progress: reported.Add);
+
+        // The callback receives each file's path relative to the source root, like ValidateSymlinks.
+        Assert.Equal(new[] { "keep.txt", Path.Combine("sub", "skip.pdb") }, offered.Order(StringComparer.Ordinal));
+
+        Assert.True(File.Exists(Path.Combine(dest, "keep.txt")));
+        Assert.True(Directory.Exists(Path.Combine(dest, "sub")));
+        Assert.False(File.Exists(Path.Combine(dest, "sub", "skip.pdb")));
+        Assert.Equal(100, reported.Last());
+        Assert.All(reported, p => Assert.InRange(p, 0, 100));
+    }
+
+    [Fact]
+    public void EnumerateFilesWithoutFollowingSymlinksSkipsLinkedDirectories()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+
+        Directory.CreateDirectory(Path.Combine(src, "real_dir"));
+        File.WriteAllText(Path.Combine(src, "real_dir", "file.txt"), "content");
+        File.CreateSymbolicLink(Path.Combine(src, "link.txt"), Path.Combine("real_dir", "file.txt"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "link_dir"), "real_dir");
+
+        var files = FileUtil.EnumerateFilesWithoutFollowingSymlinks(new DirectoryInfo(src))
+            .Select(f => Path.GetRelativePath(src, f.FullName))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(new[] { "link.txt", Path.Combine("real_dir", "file.txt") }, files);
+    }
+
+    [Fact]
+    public void CreateRelativeSymlinkStoresRelativeTargetAndOverwrites()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var root);
+
+        Directory.CreateDirectory(Path.Combine(root, "Resources"));
+        Directory.CreateDirectory(Path.Combine(root, "MacOS"));
+        File.WriteAllText(Path.Combine(root, "Resources", "sq.version"), "manifest");
+
+        // An existing file at the link path (e.g. a previous pack's link) is replaced.
+        File.WriteAllText(Path.Combine(root, "MacOS", "sq.version"), "stale");
+
+        FileUtil.CreateRelativeSymlink(Path.Combine(root, "MacOS", "sq.version"), Path.Combine(root, "Resources", "sq.version"));
+
+        var link = new FileInfo(Path.Combine(root, "MacOS", "sq.version"));
+        Assert.Equal(Path.Combine("..", "Resources", "sq.version"), link.LinkTarget);
+        Assert.Equal("manifest", File.ReadAllText(link.FullName));
     }
 }
