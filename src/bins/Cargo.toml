@@ -85,6 +85,7 @@ fast_image_resize.workspace = true
 image.workspace = true
 windows = { workspace = true, features = [
     "Win32_Graphics_Gdi",
+    "Win32_Security",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
