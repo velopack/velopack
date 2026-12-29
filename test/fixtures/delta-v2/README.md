@@ -92,4 +92,5 @@ dotnet test --project test/Velopack.Packaging.Tests -- --filter-method "*Regener
 
 `ChunkTestAppFixturesMatchGenerator` and `UnixFixturesMatchGenerator` (always run) check the runtime-independent parts:
 Section A, the entries and their order, and for Windows every entry's content and the feed's pointer and checksums.
-`src/bins/tests/delta_index.rs` decodes each package through its index with the update binary's reader.
+`src/bins/tests/delta_index.rs` decodes each package through its index with the update binary's reader, and
+`src/bins/tests/stage.rs` builds the 1.0.0 package of the OS it runs on with the `stage` command.

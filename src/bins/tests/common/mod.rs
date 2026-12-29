@@ -5,6 +5,10 @@ use std::path::PathBuf;
 #[path = "../../../lib-rust/tests/common/index_writer.rs"]
 pub mod index_writer;
 
+/// Packs test apps with a chunk index.
+#[allow(dead_code)]
+pub mod package;
+
 pub fn find_fixtures() -> PathBuf {
     let mut path = std::env::current_exe().unwrap();
     while !path.join("Velopack.slnx").exists() {

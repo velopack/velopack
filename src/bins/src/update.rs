@@ -257,7 +257,7 @@ fn main_inner() -> Result<()> {
     let result = match subcommand {
         "assemble" => assemble(location_context, subcommand_matches),
         "apply-staged" => apply_staged(location_context, subcommand_matches, &elevation_flags).map_err(|e| anyhow!("Apply-staged error: {}", e)),
-        "stage" => stage(&matches, subcommand_matches).map_err(|e| anyhow!("Stage error: {}", e)),
+        "stage" => stage(location_context, &matches, subcommand_matches).map_err(|e| anyhow!("Stage error: {}", e)),
         "apply-prepared" => apply_prepared(&matches, subcommand_matches).map_err(|e| anyhow!("Apply-prepared error: {}", e)),
         "sweep" => sweep(&matches, subcommand_matches).map_err(|e| anyhow!("Sweep error: {:#}", e)),
         #[cfg(target_os = "windows")]
@@ -397,7 +397,9 @@ fn get_store_dir(matches: &ArgMatches) -> Result<PathBuf> {
     Ok(store)
 }
 
-fn stage(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
+fn stage(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
+    // the library takes an updater that does not begin with this line for one without the command
+    println!("VPK:STAGE 1");
     let root = matches.get_one::<PathBuf>("rootDir");
     let parent_pid = sub_matches.try_get_one::<u32>("parentPid").unwrap_or(None);
     let whole = get_flag_or_false(sub_matches, "whole");
@@ -405,10 +407,17 @@ fn stage(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
     info!("    Parent Pid: {:?}", parent_pid);
     info!("    Whole: {:?}", whole);
 
-    let (Some(root), Some(_)) = (root, parent_pid) else {
+    let (Some(root), Some(parent_pid)) = (root, parent_pid) else {
         bail!("Missing required arguments. Please provide --rootDir and --parentPid.")
     };
-    commands::stage(root, &get_store_dir(matches)?, whole)
+    let store = get_store_dir(matches)?;
+    let app_id = auto_locate_app_manifest(context)?.get_manifest_id();
+    // the exit code tells the library how the run ended, so it is not left to main
+    let code = commands::stage_command(&store, root, &app_id, *parent_pid, whole);
+    if code != 0 {
+        std::process::exit(code);
+    }
+    Ok(())
 }
 
 fn apply_prepared(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
