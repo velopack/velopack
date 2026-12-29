@@ -75,7 +75,7 @@ public class DownloadRangeTests
     {
         using var _1 = TempUtil.GetTempDirectory(out var dir);
         using var server = Serve(dir);
-        server.Faults.Enqueue(Fault.Status(429, "20"), Fault.Status(503, "7200"));
+        server.Faults.Enqueue(Fault.Status(429, "20"), Fault.Status(503), Fault.Status(503, "7200"));
         var waits = new List<double>();
         var downloader = new HttpClientFileDownloader {
             RetryDelay = (wait, _) => {
@@ -84,12 +84,17 @@ public class DownloadRangeTests
             },
         };
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => DownloadAsync(downloader, server.BaseUrl + "pkg.nupkg"));
-        await Assert.ThrowsAsync<HttpRequestException>(() => DownloadAsync(downloader, server.BaseUrl + "pkg.nupkg"));
+        for (int i = 0; i < 3; i++) {
+            await Assert.ThrowsAsync<HttpRequestException>(() => DownloadAsync(downloader, server.BaseUrl + "pkg.nupkg"));
+        }
+
         Assert.Equal("3456", await DownloadAsync(downloader, server.BaseUrl + "pkg.nupkg"));
-        Assert.Equal(2, waits.Count);
+        Assert.Equal(3, waits.Count);
         Assert.InRange(waits[0], 10, 20);
-        Assert.Equal(60, waits[1]);
+        // an answer without a time does not end the wait that an earlier one asked for
+        Assert.InRange(waits[1], 10, 20);
+        // and no answer holds the requests back for more than a minute
+        Assert.InRange(waits[2], 50, 60);
     }
 
     [Fact]

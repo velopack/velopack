@@ -26,8 +26,9 @@ namespace Velopack.Sources
         private readonly List<KeyValuePair<string, IEnumerable<string>>> _clientHeaders;
         private readonly TimeSpan _stallTimeout;
         private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+        private readonly object _notBeforeLock = new();
         private volatile Uri? _redirectedUri;
-        private long _notBeforeTicks;
+        private DateTime _notBefore;
 
         /// <summary>
         /// The default headers of <paramref name="client"/> are sent per request instead, so that <c>Authorization</c> never
@@ -60,9 +61,10 @@ namespace Velopack.Sources
         /// </summary>
         public async Task<byte[]> ReadAsync(long offset, int length, CancellationToken cancelToken)
         {
-            var wait = new DateTime(Interlocked.Read(ref _notBeforeTicks), DateTimeKind.Utc) - DateTime.UtcNow;
+            TimeSpan wait;
+            lock (_notBeforeLock) wait = _notBefore - DateTime.UtcNow;
             if (wait > TimeSpan.Zero) {
-                await _delay(wait < MaxRetryAfter ? wait : MaxRetryAfter, cancelToken).ConfigureAwait(false);
+                await _delay(wait, cancelToken).ConfigureAwait(false);
             }
 
             try {
@@ -120,9 +122,15 @@ namespace Velopack.Sources
         {
             int status = (int) response.StatusCode;
             if (status is 408 or 429 or >= 500) {
+                var now = DateTime.UtcNow;
                 var retryAfter = response.Headers.RetryAfter;
-                var notBefore = retryAfter?.Date?.UtcDateTime ?? (DateTime.UtcNow + (retryAfter?.Delta ?? TimeSpan.Zero));
-                Interlocked.Exchange(ref _notBeforeTicks, notBefore.Ticks);
+                var wait = retryAfter?.Date - now ?? retryAfter?.Delta ?? TimeSpan.Zero;
+                var notBefore = now + (wait < MaxRetryAfter ? wait : MaxRetryAfter);
+                lock (_notBeforeLock) {
+                    // another request can have been told to wait longer
+                    if (notBefore > _notBefore) _notBefore = notBefore;
+                }
+
                 throw new HttpRequestException($"The server answered {status} to a request for a range of '{_url}'.");
             }
 
