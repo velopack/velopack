@@ -3,7 +3,7 @@ use crate::prepared::{dir, files};
 use crate::shared::{self, failpoint};
 use anyhow::{Context, Result};
 use std::cell::Cell;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use velopack::bundle::{BundleZip, Manifest};
 use velopack::store::{self, Record, RecordState};
@@ -44,12 +44,20 @@ pub fn stage_command(store: &Path, root: &Path, app_id: &str, parent_pid: u32, w
         Report::Need(offset, length) => println!("VPK:NEED {offset} {length}"),
         Report::NeedPackage => println!("VPK:NEED-PACKAGE"),
     };
-    let asset = serde_json::from_reader::<_, VelopackAsset>(std::io::stdin().lock()).context("The asset on the standard input cannot be read");
+    let asset = read_asset(std::io::stdin().lock()).context("The asset on the standard input cannot be read");
     match asset.and_then(|asset| stage(store, root, app_id, &asset, whole, shared::is_elevated(), &print)) {
         Ok(true) => 0,
         Ok(false) => 3,
         Err(e) => stage_failed(&e),
     }
+}
+
+/// Reads the asset that the library sends.
+fn read_asset(mut input: impl Read) -> Result<VelopackAsset> {
+    let mut json = Vec::new();
+    input.read_to_end(&mut json)?;
+    // .NET Framework writes a byte order mark first when the console of the app uses UTF-8
+    Ok(serde_json::from_slice(json.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&json))?)
 }
 
 /// Tells the library why a run of the `stage` command failed. Returns the exit code.
@@ -259,13 +267,21 @@ impl Run<'_> {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
 
     #[test]
+    fn the_asset_can_begin_with_a_byte_order_mark() {
+        for json in ["{\"FileName\":\"a.nupkg\"}", "\u{feff}{\"FileName\":\"a.nupkg\"}"] {
+            assert_eq!(read_asset(json.as_bytes()).unwrap().FileName, "a.nupkg");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn watchdog_fires_when_the_parent_exits() {
+        use std::time::{Duration, Instant};
         // a parent that lives about 2 seconds
         let mut parent = std::process::Command::new("cmd")
             .args(["/c", "ping -n 3 127.0.0.1 >nul"])
