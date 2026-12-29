@@ -68,7 +68,8 @@ public class InfraCoreSmokeTests
         Assert.Contains(fullAssets, a => a.Version?.ToString() == InstalledAppFixture.LatestVersion);
 
         var rangedFeed = VelopackAssetFeed.FromJson(File.ReadAllText(Path.Combine(fixture.RangedFeedDir, "releases.stable.json")));
-        Assert.All(rangedFeed.Assets, a => Assert.Equal(new string('0', 64), a.SHA256));
+        Assert.Equal(feed.Assets.Select(a => a.Version), rangedFeed.Assets.Select(a => a.Version));
+        Assert.Empty(feed.Assets.Select(a => a.SHA256).Intersect(rangedFeed.Assets.Select(a => a.SHA256)));
 
         var spec = fixture.CreateInstalledLayout(out var rootDir);
         try {
