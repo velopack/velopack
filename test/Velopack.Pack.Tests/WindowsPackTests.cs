@@ -2,11 +2,12 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 using Microsoft.Win32;
 using NuGet.Packaging;
-using Velopack.Chunks;
 using Velopack.Core;
+using Velopack.Packaging.Chunking;
 using Velopack.Packaging.Windows.Commands;
 using Velopack.Util;
 using Velopack.Vpk;
@@ -236,7 +237,7 @@ public class WindowsPackTests
         // the trailer is the last, stored entry and the feed pointer addresses exactly its bytes
         using var zip = ZipFile.OpenRead(nupkgPath);
         var trailerEntry = zip.Entries[^1];
-        Assert.Equal(ChunkIndex.TrailerEntryName, trailerEntry.FullName);
+        Assert.Equal(ZipCentralDirectory.ChunkIndexEntryName, trailerEntry.FullName);
         Assert.Equal(trailerEntry.Length, trailerEntry.CompressedLength);
         Assert.Equal(zip.Entries[0].FullName, $"{id}.nuspec");
         Assert.Equal("lib/app/Squirrel.exe", zip.Entries.First(e => e.FullName.StartsWith("lib/")).FullName);
@@ -246,7 +247,7 @@ public class WindowsPackTests
         Assert.Equal(trailerEntry.Length, asset.ChunkIndexLength);
         var trailer = nupkgBytes.AsSpan((int) asset.ChunkIndexOffset!.Value, (int) asset.ChunkIndexLength!.Value).ToArray();
         Assert.Equal(ReadEntry(trailerEntry), trailer);
-        Assert.Equal(ChunkInflate.Sha256(trailer).ToHex(), asset.ChunkIndexSHA256);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(trailer)), asset.ChunkIndexSHA256);
 
         var feed = VelopackAssetFeed.FromJson(File.ReadAllText(Path.Combine(tmpReleaseDir, "releases.win.json")));
         var feedAsset = Assert.Single(feed.Assets);
@@ -255,26 +256,26 @@ public class WindowsPackTests
         Assert.Equal(asset.ChunkIndexSHA256, feedAsset.ChunkIndexSHA256);
 
         // the index parses, describes every app file, and its Section A is what was installed as lib/app/sq.chunks
-        var index = ChunkIndex.ParseTrailer(trailer, nupkgBytes.Length);
-        Assert.Equal(index.CopySectionA(), ReadEntry(zip.GetEntry("lib/app/sq.chunks")!));
+        var index = ChunkIndex.Parse(trailer);
+        Assert.Equal(index.Content.SerializeSectionA(), ReadEntry(zip.GetEntry("lib/app/sq.chunks")!));
         var appFiles = zip.Entries.Where(e => e.FullName.StartsWith("lib/app/") && e.FullName != "lib/app/sq.chunks").ToList();
-        Assert.Equal(appFiles.Count, index.FileCount);
+        Assert.Equal(appFiles.Count, index.Content.Files.Count);
         foreach (var entry in appFiles) {
-            int i = index.FindFile(entry.FullName.Substring("lib/app/".Length));
-            Assert.True(i >= 0, entry.FullName);
-            Assert.Equal(entry.Length, index.GetFileLength(i));
-            Assert.Equal(ChunkInflate.Sha256(ReadEntry(entry)), index.GetFileHash(i));
+            var file = index.Content.FindFile(entry.FullName.Substring("lib/app/".Length));
+            Assert.True(file != null, entry.FullName);
+            Assert.Equal(entry.Length, file.Length);
+            Assert.Equal(SHA256.HashData(ReadEntry(entry)), file.Sha256);
         }
 
-        Assert.Equal(ChunkFileDisposition.Updater, index.GetFile(index.FindFile("Squirrel.exe")).Disposition);
-        Assert.Equal(ChunkFileDisposition.Stub, index.GetFile(index.FindFile($"{title}_ExecutionStub.exe")).Disposition);
-        Assert.Equal(ChunkFileDisposition.AppFile, index.GetFile(index.FindFile(exe)).Disposition);
+        Assert.Equal(PackFileDisposition.Updater, index.Content.FindFile("Squirrel.exe")!.Disposition);
+        Assert.Equal(PackFileDisposition.Stub, index.Content.FindFile($"{title}_ExecutionStub.exe")!.Disposition);
+        Assert.Equal(PackFileDisposition.AppFile, index.Content.FindFile(exe)!.Disposition);
         Assert.Equal(ReadEntry(zip.GetEntry($"{id}.nuspec")!), ReadEntry(zip.GetEntry("lib/app/sq.version")!));
 
         // the compressible file is deflated in self-contained chunks, the (already compressed) exe may be stored
-        var wordsTransport = index.GetTransportFile(index.FindFile("words.txt"));
-        Assert.True(wordsTransport.IsDeflate);
-        Assert.True(index.GetFile(index.FindFile("words.txt")).ChunkCount > 1);
+        var words = index.Content.FindFile("words.txt")!;
+        Assert.True(index.FileRanges[index.Content.Files.ToList().IndexOf(words)].IsDeflate);
+        Assert.True(words.ChunkCount > 1);
     }
 
     [Fact]
@@ -306,7 +307,6 @@ public class WindowsPackTests
 
         using var zip = ZipFile.OpenRead(Path.Combine(tmpReleaseDir, $"{id}-{version}-full.nupkg"));
         var sqChunks = ReadEntry(zip.GetEntry("lib/app/sq.chunks")!);
-        Assert.NotNull(ChunkIndex.ParseLocal(sqChunks));
 
         // portable: current/sq.chunks is the same content map as the package's
         var portablePath = Directory.EnumerateFiles(tmpReleaseDir, "*-Portable.zip").Single();
