@@ -117,7 +117,8 @@ internal sealed class InstalledTestApp : IDisposable
     /// </summary>
     public void Publish(string[] versions, bool realChecksums = false)
     {
-        foreach (var package in Directory.GetFiles(FeedDir, "*.nupkg")) File.Delete(package);
+        // The packages of another channel stay. Without one its feed would go too, where file names ignore case.
+        foreach (var package in Directory.GetFiles(_releaseDir, "*.nupkg")) File.Delete(Path.Combine(FeedDir, Path.GetFileName(package)));
         foreach (var package in versions.Select(version => Directory.GetFiles(_releaseDir, $"{Id}-{version}-*full.nupkg").Single())) {
             File.Copy(package, Path.Combine(FeedDir, Path.GetFileName(package)));
         }
