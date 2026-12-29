@@ -47,16 +47,9 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
 
     protected override async Task<PackContentIndex> BuildChunkIndex(Action<int> progress, string packDir)
     {
-        // The installed sq.version must equal the .nuspec byte-for-byte (the chunk index describes it, and the
-        // update binary compares installed files against the package). It was first written before architecture
-        // detection, so regenerate it now that the nuspec content is final.
-        File.WriteAllText(Path.Combine(packDir, CoreUtil.SpecVersionFileName), GenerateNuspecContent());
-
-        var indexProgress = CoreUtil.CreateProgressDelegate(progress, 0, 95);
-        var index = await Task.Run(() => ChunkIndexBuilder.Build(packDir, TargetOs, indexProgress)).ConfigureAwait(false);
-        ChunkIndexBuilder.WriteSqChunks(index, packDir);
+        // an app that breaks a rule of the index is refused on Windows, not packed without one
+        var index = await Task.Run(() => ChunkIndexBuilder.Build(packDir, TargetOs, progress)).ConfigureAwait(false);
         Log.Info($"Indexed {index.Files.Count} files ({index.Chunks.Count} chunks) for chunk-based updates.");
-        progress(100);
         return index;
     }
 

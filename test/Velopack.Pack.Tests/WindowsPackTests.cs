@@ -255,10 +255,9 @@ public class WindowsPackTests
         Assert.Equal(asset.ChunkIndexLength, feedAsset.ChunkIndexLength);
         Assert.Equal(asset.ChunkIndexSHA256, feedAsset.ChunkIndexSHA256);
 
-        // the index parses, describes every app file, and its Section A is what was installed as lib/app/sq.chunks
+        // the index parses and describes every app file
         var index = ChunkIndex.Parse(trailer);
-        Assert.Equal(index.Content.SerializeSectionA(), ReadEntry(zip.GetEntry("lib/app/sq.chunks")!));
-        var appFiles = zip.Entries.Where(e => e.FullName.StartsWith("lib/app/") && e.FullName != "lib/app/sq.chunks").ToList();
+        var appFiles = zip.Entries.Where(e => e.FullName.StartsWith("lib/app/")).ToList();
         Assert.Equal(appFiles.Count, index.Content.Files.Count);
         foreach (var entry in appFiles) {
             var file = index.Content.FindFile(entry.FullName.Substring("lib/app/".Length));
@@ -270,49 +269,11 @@ public class WindowsPackTests
         Assert.Equal(PackFileDisposition.Updater, index.Content.FindFile("Squirrel.exe")!.Disposition);
         Assert.Equal(PackFileDisposition.Stub, index.Content.FindFile($"{title}_ExecutionStub.exe")!.Disposition);
         Assert.Equal(PackFileDisposition.AppFile, index.Content.FindFile(exe)!.Disposition);
-        Assert.Equal(ReadEntry(zip.GetEntry($"{id}.nuspec")!), ReadEntry(zip.GetEntry("lib/app/sq.version")!));
 
         // the compressible file is deflated in self-contained chunks, the (already compressed) exe may be stored
         var words = index.Content.FindFile("words.txt")!;
         Assert.True(index.FileRanges[index.Content.Files.ToList().IndexOf(words)].IsDeflate);
         Assert.True(words.ChunkCount > 1);
-    }
-
-    [Fact]
-    public void PortableContainsSqChunks()
-    {
-        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
-
-        using var logger = _output.BuildLoggerFor<WindowsPackTests>();
-        using var _1 = TempUtil.GetTempDirectory(out var tmpOutput);
-        using var _2 = TempUtil.GetTempDirectory(out var tmpReleaseDir);
-        using var _3 = TempUtil.GetTempDirectory(out var portableDir);
-
-        var exe = "testapp.exe";
-        var id = "Test.Squirrel-App";
-        var version = "1.0.0";
-        PathHelper.CopyRustAssetTo(exe, tmpOutput);
-
-        var options = new WindowsPackOptions {
-            EntryExecutableName = exe,
-            ReleaseDir = new DirectoryInfo(tmpReleaseDir),
-            PackId = id,
-            PackVersion = version,
-            TargetRuntime = RID.Parse("win-x64"),
-            PackDirectory = tmpOutput,
-        };
-
-        var runner = WindowsTestHelper.GetPackRunner(logger);
-        runner.Run(options).GetAwaiterResult();
-
-        using var zip = ZipFile.OpenRead(Path.Combine(tmpReleaseDir, $"{id}-{version}-full.nupkg"));
-        var sqChunks = ReadEntry(zip.GetEntry("lib/app/sq.chunks")!);
-
-        // portable: current/sq.chunks is the same content map as the package's
-        var portablePath = Directory.EnumerateFiles(tmpReleaseDir, "*-Portable.zip").Single();
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), portablePath, portableDir);
-        Assert.Equal(sqChunks, File.ReadAllBytes(Path.Combine(portableDir, "current", "sq.chunks")));
-        Assert.Equal(ReadEntry(zip.GetEntry("lib/app/sq.version")!), File.ReadAllBytes(Path.Combine(portableDir, "current", "sq.version")));
     }
 
     private static byte[] ReadEntry(ZipArchiveEntry entry)

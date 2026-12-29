@@ -56,7 +56,6 @@ public class ChunkedZipWriterTests
         Assert.Equal("MyApp", pkg.Id);
         Assert.Equal(File.ReadAllBytes(Path.Combine(packed.PackDir, "Squirrel.exe")), pkg.UpdateExeBytes);
         Assert.DoesNotContain(pkg.Files, f => f.Path.Contains("chunks.idx"));
-        Assert.Contains(pkg.Files, f => f.Path.EndsWith("sq.chunks"));
 
         // EasyZip (the legacy extraction path of lib-csharp) extracts the whole tree
         using var _2 = TempUtil.GetTempDirectory(out var extractDir);
@@ -89,8 +88,6 @@ public class ChunkedZipWriterTests
 
         Assert.True(parts.ContainsKey("/" + ZipCentralDirectory.ChunkIndexEntryName));
         Assert.Equal("application/octet", parts["/" + ZipCentralDirectory.ChunkIndexEntryName].ContentType);
-        Assert.True(parts.ContainsKey("/lib/app/sq.chunks"));
-        Assert.Equal("application/octet", parts["/lib/app/sq.chunks"].ContentType);
         var manifest = package.GetRelationshipsByType("http://schemas.microsoft.com/packaging/2010/07/manifest").Single();
         Assert.Equal("/MyApp.nuspec", manifest.TargetUri.OriginalString);
     }
@@ -117,8 +114,6 @@ public class ChunkedZipWriterTests
         // NuGet's package-file filter excludes the package/ metadata directory
         Assert.Contains(ZipCentralDirectory.ChunkIndexEntryName, files);
         Assert.False(PackageHelper.IsPackageFile(ZipCentralDirectory.ChunkIndexEntryName, PackageSaveMode.Files));
-        Assert.True(PackageHelper.IsPackageFile("lib/app/sq.chunks", PackageSaveMode.Files));
-        Assert.Contains("lib/app/sq.chunks", reader.GetFiles("lib"));
         Assert.DoesNotContain(ZipCentralDirectory.ChunkIndexEntryName, reader.GetFiles("lib"));
     }
 
@@ -566,7 +561,7 @@ public class ChunkedZipWriterTests
         }
 
         var index = packed.ParsedTrailer;
-        Assert.Equal(central.Count - 4 - 1, index.Content.Files.Count); // minus nuspec, content types, rels, trailer
+        Assert.Equal(central.Count - 4, index.Content.Files.Count); // minus nuspec, content types, rels, trailer
         var asset = VelopackAsset.FromNupkgNoChecksum(packed.NupkgPath);
         Assert.Equal(packed.Pointer.Offset, asset.ChunkIndexOffset);
     }
@@ -631,9 +626,6 @@ public class ChunkedZipWriterTests
         Assert.Equal(new FileInfo(packed.NupkgPath).Length, asset.Size);
         Assert.Equal(VelopackAssetType.Full, asset.Type);
 
-        // the trailer's Section A is byte-identical to lib/app/sq.chunks
-        using var zip = ZipFile.OpenRead(packed.NupkgPath);
-        Assert.Equal(ReadEntry(zip, "lib/app/sq.chunks"), Slice(packed.Trailer, 0, packed.Index.SectionALength));
         var feedJson = ReleaseEntryHelper.GetAssetFeedJson(new VelopackAssetFeed { Assets = [asset] });
         Assert.Contains("\"ChunkIndexOffset\"", feedJson);
         Assert.Contains("\"ChunkIndexLength\"", feedJson);

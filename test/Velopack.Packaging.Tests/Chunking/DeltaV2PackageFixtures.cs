@@ -128,7 +128,6 @@ public class DeltaV2PackageFixtures
         Assert.Equal(expected.Index.SerializeSectionA(), index.Content.SerializeSectionA());
         using var expectedZip = ZipFile.OpenRead(expected.NupkgPath);
         Assert.Equal(expectedZip.Entries.Select(e => e.FullName), zip.Entries.Select(e => e.FullName));
-        Assert.Null(zip.GetEntry("lib/app/sq.chunks"));
         Assert.Equal(ZipCentralDirectory.ChunkIndexEntryName, zip.Entries[^1].FullName);
     }
 
@@ -165,7 +164,8 @@ public class DeltaV2PackageFixtures
 
             using var zip = ZipFile.OpenRead(nupkg);
             Assert.Equal(Encoding.UTF8.GetBytes(nuspec), ReadEntry(zip, Id + ".nuspec"));
-            Assert.Equal(index.SerializeSectionA(), ReadEntry(zip, "lib/app/sq.chunks"));
+            var appEntries = zip.Entries.Select(e => e.FullName).Where(name => name.StartsWith("lib/app/"));
+            Assert.Equal(index.Files.Select(file => "lib/app/" + file.Path).Order(), appEntries.Order());
             foreach (var file in index.Files) {
                 Assert.Equal(File.ReadAllBytes(Path.Combine(packDir, file.Path)), ReadEntry(zip, "lib/app/" + file.Path));
             }

@@ -82,9 +82,8 @@ public static class ChunkedZipWriter
 
     /// <summary>
     /// Writes <paramref name="outputPath"/> from <paramref name="stagingDir"/>. Every file under
-    /// <paramref name="appDirPrefix"/> must have a record in <paramref name="index"/> (except <c>sq.chunks</c>, which must be
-    /// byte-identical to the index's Section A), and every record must have its file. The trailer bytes are also written
-    /// to <paramref name="trailerOutputPath"/> when given.
+    /// <paramref name="appDirPrefix"/> must have a record in <paramref name="index"/>, and every record must have its file.
+    /// The trailer bytes are also written to <paramref name="trailerOutputPath"/> when given.
     /// </summary>
     public static ChunkIndexPointer Write(string stagingDir, PackContentIndex index, string outputPath, string? trailerOutputPath = null,
         Action<int>? progress = null, string appDirPrefix = DefaultAppDirPrefix)
@@ -119,12 +118,7 @@ public static class ChunkedZipWriter
                 } else if (entry.IsDirectory) {
                     WriteBufferedEntry(output, entry, Array.Empty<byte>());
                 } else {
-                    byte[] plain = File.ReadAllBytes(entry.FullPath!);
-                    if (entry.Name == appDirPrefix + ChunkIndexBuilder.SqChunksFileName && !plain.AsSpan().SequenceEqual(sectionA)) {
-                        throw new InvalidOperationException($"'{entry.Name}' in the staging directory does not match the content index.");
-                    }
-
-                    WriteBufferedEntry(output, entry, plain);
+                    WriteBufferedEntry(output, entry, File.ReadAllBytes(entry.FullPath!));
                 }
 
                 progress((int) ((double) processedBytes / Math.Max(1, totalBytes) * 100));
@@ -214,7 +208,7 @@ public static class ChunkedZipWriter
             if (name.StartsWith(appDirPrefix, StringComparison.Ordinal)) {
                 string appPath = name.Substring(appDirPrefix.Length);
                 record = index.FindFile(appPath);
-                if (record == null && appPath != ChunkIndexBuilder.SqChunksFileName) {
+                if (record == null) {
                     throw new InvalidOperationException($"'{name}' is not described by the content index.");
                 }
 

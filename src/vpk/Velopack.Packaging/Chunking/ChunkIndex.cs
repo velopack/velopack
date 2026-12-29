@@ -20,7 +20,6 @@ public readonly record struct ChunkRange(long Offset, int Length);
 /// </summary>
 public sealed class ChunkIndex
 {
-    public const string LocalFileName = "sq.chunks";
     public const string UpdaterPath = "Squirrel.exe";
     public const string StubSuffix = "_ExecutionStub.exe";
 
@@ -149,10 +148,6 @@ public sealed class ChunkIndex
     public static string? ValidatePath(string path, RuntimeOs os)
     {
         if (Encoding.UTF8.GetByteCount(path) > MaxPathLength) return "path too long";
-        if (os == RuntimeOs.Windows && path.Equals(LocalFileName, StringComparison.OrdinalIgnoreCase)) {
-            return $"'{LocalFileName}' may not be a record";
-        }
-
         foreach (var segment in path.Split('/')) {
             if (segment is "" or "." or "..") return "empty, '.' or '..' path segment";
             string? error = ValidateSegment(segment, os);

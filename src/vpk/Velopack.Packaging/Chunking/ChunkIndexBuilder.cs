@@ -14,7 +14,6 @@ namespace Velopack.Packaging.Chunking;
 /// </summary>
 public static class ChunkIndexBuilder
 {
-    public const string SqChunksFileName = ChunkIndex.LocalFileName;
     public const string UpdaterFileName = ChunkIndex.UpdaterPath;
     public const string StubSuffix = ChunkIndex.StubSuffix;
 
@@ -67,12 +66,6 @@ public static class ChunkIndexBuilder
 
         progress(100);
         return index;
-    }
-
-    /// <summary>Writes the index's Section A to <c>packDir/sq.chunks</c>.</summary>
-    public static void WriteSqChunks(PackContentIndex index, string packDir)
-    {
-        File.WriteAllBytes(Path.Combine(packDir, SqChunksFileName), index.SerializeSectionA());
     }
 
     /// <summary>
@@ -164,7 +157,6 @@ public static class ChunkIndexBuilder
             } else if (entry is DirectoryInfo subDir) {
                 Enumerate(subDir, rootPath, os, sources);
             } else {
-                if (os == RuntimeOs.Windows && relative == SqChunksFileName) continue; // the index never describes itself
                 sources.Add(new SourceFile(relative, entry, null));
             }
         }

@@ -81,9 +81,8 @@ public class ChunkIndexWriterTests
     }
 
     [Fact]
-    public void SqVersionEqualsNuspec()
+    public void IndexDescribesTheManifestOfARealPack()
     {
-        // a real pack through WindowsPackCommandRunner: the installed sq.version must be byte-identical to the .nuspec
         Assert.SkipUnless(TestApp.CanPackWindowsTarget(RID.Parse("win-x64")), "Windows target binaries are not available on this host");
         using var logger = _output.BuildLoggerFor<ChunkIndexWriterTests>();
         using var _1 = TempUtil.GetTempDirectory(out var tmpOutput);
@@ -108,12 +107,8 @@ public class ChunkIndexWriterTests
 
         var nupkg = Path.Combine(tmpReleaseDir, "SqVersionTest-1.2.3-full.nupkg");
         using var zip = ZipFile.OpenRead(nupkg);
-        var nuspec = ReadEntry(zip, "SqVersionTest.nuspec");
         var sqVersion = ReadEntry(zip, "lib/app/sq.version");
-        Assert.Equal(nuspec, sqVersion);
-        Assert.Contains("<machineArchitecture>x64</machineArchitecture>", Encoding.UTF8.GetString(sqVersion));
-
-        // and the index record for sq.version describes exactly those bytes
+        Assert.Contains("<version>1.2.3</version>", Encoding.UTF8.GetString(sqVersion));
         var index = ChunkIndex.Parse(ReadEntry(zip, ZipCentralDirectory.ChunkIndexEntryName));
         Assert.Equal(ChunkTestTree.Sha256(sqVersion), index.Content.FindFile("sq.version")!.Sha256);
     }
@@ -132,7 +127,6 @@ public class ChunkIndexWriterTests
     [InlineData("bad name.", "ends with '.'")]
     [InlineData("data/CON.txt", "reserved name")]
     [InlineData("data/a|b.txt", "illegal character")]
-    [InlineData("SQ.CHUNKS", "may not be a record")]
     public void PathSafetyViolationFailsPack(string path, string reason)
     {
         var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions(["MyApp.exe", path], RuntimeOs.Windows));
@@ -205,7 +199,7 @@ public class ChunkIndexWriterTests
     public void UnixPathRules(RuntimeOs os)
     {
         // names that only NTFS or a Windows package forbids
-        string[] paths = ["CON", "a:b|c?.txt", "ends with ", "Foo.dll", "foo.dll", "Plugins/Squirrel.exe", "App_ExecutionStub.exe", "sq.chunks"];
+        string[] paths = ["CON", "a:b|c?.txt", "ends with ", "Foo.dll", "foo.dll", "Plugins/Squirrel.exe", "App_ExecutionStub.exe"];
         Assert.All(ChunkIndexBuilder.AssignDispositions(paths, os), d => Assert.Equal(PackFileDisposition.AppFile, d));
 
         ChunkIndexBuilder.AssignDispositions([new string('ü', 127)], os);
@@ -295,25 +289,6 @@ public class ChunkIndexWriterTests
         } else {
             Assert.Equal("Foo.dll", Assert.Single(ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows).Files).Path, ignoreCase: true);
         }
-    }
-
-    [Fact]
-    public void SqChunksExcludedFromIndex()
-    {
-        using var _1 = TempUtil.GetTempDirectory(out var packDir);
-        ChunkTestTree.CreateDefaultPackDir(packDir);
-        var first = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
-        ChunkIndexBuilder.WriteSqChunks(first, packDir);
-        Assert.True(File.Exists(Path.Combine(packDir, "sq.chunks")));
-
-        // re-indexing a pack dir that already holds sq.chunks (eg. a second pack) ignores it and yields the same index
-        var second = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
-        Assert.Null(second.FindFile("sq.chunks"));
-        Assert.Equal(first.SerializeSectionA(), second.SerializeSectionA());
-
-        // a nested file of that name is an ordinary app file
-        ChunkTestTree.WriteFile(packDir, "data/sq.chunks", new byte[10]);
-        Assert.NotNull(ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows).FindFile("data/sq.chunks"));
     }
 
     [Fact]

@@ -188,11 +188,10 @@ internal static class ChunkTestTree
         public ChunkIndex ParsedTrailer => ChunkIndex.Parse(Trailer);
     }
 
-    /// <summary>Indexes <paramref name="packDir"/>, writes sq.chunks, stages it and writes the package.</summary>
+    /// <summary>Indexes <paramref name="packDir"/>, stages it and writes the package.</summary>
     public static Packed Pack(string workDir, string packDir, string nuspec, string id, Dictionary<string, byte[]> extraRootFiles = null)
     {
         var index = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
-        ChunkIndexBuilder.WriteSqChunks(index, packDir);
         var stagingDir = Path.Combine(workDir, "staging-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         CreateStagingDir(stagingDir, packDir, nuspec, id, extraRootFiles);
         var nupkgPath = Path.Combine(workDir, $"{id}-{Guid.NewGuid():N}-full.nupkg");
@@ -216,7 +215,6 @@ internal static class ChunkTestTree
     {
         var packDir = Path.Combine(stagingDir, "lib", "app");
         var index = ChunkIndexBuilder.Build(packDir, os);
-        if (os == RuntimeOs.Windows) ChunkIndexBuilder.WriteSqChunks(index, packDir);
         var nuspecPath = Path.Combine(stagingDir, id + ".nuspec");
         File.WriteAllText(nuspecPath, nuspec);
         AddContentTypesAndRel(nuspecPath, ["idx"]);

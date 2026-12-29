@@ -138,8 +138,8 @@ internal sealed class InstalledApp : IDisposable
         using var zip = new ZipArchive(new MemoryStream(Package));
         foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith("lib/app/"))) {
             var path = entry.FullName.Substring("lib/app/".Length);
-            // the updater and the stub are beside the tree, and the index does not list the copy of itself
-            if (path is "Squirrel.exe" or "sq.chunks" || path.EndsWith("_ExecutionStub.exe") || path.EndsWith(".__symlink")) continue;
+            // the updater and the stub are beside the tree
+            if (path is "Squirrel.exe" || path.EndsWith("_ExecutionStub.exe") || path.EndsWith(".__symlink")) continue;
             Assert.Equal(ReadPackageFile(path), File.ReadAllBytes(VelopackRuntimeInfo.IsLinux ? tree : Path.Combine(tree, path)));
         }
 
