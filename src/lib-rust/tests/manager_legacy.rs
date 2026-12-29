@@ -313,6 +313,33 @@ fn an_update_that_is_not_downloaded_cannot_be_applied() {
     assert!(error.to_string().contains("2.0.0 is not downloaded"), "{error}");
 }
 
+fn start_app(config: &VelopackLocatorConfig) {
+    velopack::VelopackApp::build()
+        .set_locator(config.clone())
+        .set_args(Vec::new())
+        .set_auto_apply_on_startup(false)
+        .run();
+}
+
+/// The app is started once more while it downloads, which it does under its lock.
+#[test]
+fn the_start_of_the_app_leaves_the_package_of_a_running_download() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = installed(tmp.path(), None);
+    let packages = package_folder(&config);
+    fs::create_dir_all(&packages).unwrap();
+    let partial = packages.join("Test.Squirrel-App-2.0.0-full.partial");
+    fs::write(&partial, "half a package").unwrap();
+
+    let lock = velopack::store::try_lock_app(&config.PackagesDir, APP).unwrap();
+    start_app(&config);
+    assert!(partial.exists());
+
+    drop(lock);
+    start_app(&config);
+    assert!(!packages.exists());
+}
+
 /// The start of the app: a package that the installed version does not need is deleted with its folder, a newer one
 /// stays for the app to apply, and the update binary is asked to clean up.
 #[cfg(unix)]
@@ -325,11 +352,7 @@ fn the_start_of_the_app_removes_a_package_that_is_not_newer_and_starts_the_sweep
         fs::create_dir_all(&packages).unwrap();
         fs::write(packages.join(format!("{APP}-{version}-full.nupkg")), package(version)).unwrap();
 
-        velopack::VelopackApp::build()
-            .set_locator(config.clone())
-            .set_args(Vec::new())
-            .set_auto_apply_on_startup(false)
-            .run();
+        start_app(&config);
         assert_eq!(packages.exists(), is_kept, "{version}");
         let expected = [
             "sweep",

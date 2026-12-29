@@ -4,7 +4,7 @@
 use super::Progress;
 use crate::locator::{self, VelopackLocator};
 use crate::sources::UpdateSource;
-use crate::{misc, Error, VelopackAsset};
+use crate::{misc, store, Error, VelopackAsset};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -124,10 +124,18 @@ pub fn find_package(locator: &VelopackLocator, asset: &VelopackAsset, elevated: 
     Some((folder.join(name), folder, updater.unwrap_or_else(|| locator.get_update_path())))
 }
 
-/// Deletes the folders that hold no package for a newer version than the installed one.
+/// Deletes the folders that hold no package for a newer version than the installed one, unless the lock of the app
+/// is held: a download that is running has only a part of its package yet.
 pub fn clean(locator: &VelopackLocator, elevated: bool) {
+    let folders: Vec<PathBuf> = folders(locator, elevated).into_iter().filter(|folder| folder.exists()).collect();
+    if folders.is_empty() {
+        return;
+    }
+    let Ok(_lock) = store::try_lock_app(&locator.get_packages_dir(), &locator.get_manifest_id()) else {
+        return;
+    };
     let installed = locator.get_manifest_version();
-    for folder in folders(locator, elevated).into_iter().filter(|folder| folder.exists()) {
+    for folder in folders {
         if !locator::find_latest_full_package(&folder).is_some_and(|(_, manifest)| manifest.version > installed) {
             info!("Removing '{}', which holds no newer version.", folder.display());
             let _ = fs::remove_dir_all(&folder);
