@@ -234,6 +234,248 @@ pub fn find_pending(store: &Path, root: &Path) -> Option<(String, Record)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::time::Duration;
+
+    const GOLDEN_ID: &str = "0123456789abcdef0123456789abcdef";
+
+    fn fixture_store() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/store-v1")
+    }
+
+    /// A complete app in the layout of this OS. Returns its resolved root.
+    fn install(folder: &Path, name: &str) -> PathBuf {
+        let root = resolve_root(folder).join(name);
+        let manifest = manifest_path(&app_path(&root));
+        fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+        fs::write(manifest, "manifest").unwrap();
+        root
+    }
+
+    fn record(root: &Path, state: RecordState) -> Record {
+        Record {
+            Format: RECORD_FORMAT,
+            AppId: "StoreTestApp".to_owned(),
+            Root: root.to_string_lossy().into_owned(),
+            State: state,
+            BaseStamp: base_stamp(root),
+            FilesSHA256: String::new(),
+            Asset: VelopackAsset::default(),
+        }
+    }
+
+    #[test]
+    fn golden_record_is_read_and_written_byte_for_byte() {
+        let golden = record_path(&fixture_store(), GOLDEN_ID);
+        let record = Record::read(&golden).unwrap().unwrap();
+        assert_eq!(record.Format, 1);
+        assert_eq!(record.AppId, "StoreTestApp");
+        assert_eq!(record.Root, r"C:\Users\velopack\AppData\Local\StoreTestApp");
+        assert_eq!(record.State, RecordState::Ready);
+        assert_eq!(record.BaseStamp, "412:1766966400");
+        assert_eq!(record.FilesSHA256, "9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08");
+        assert_eq!(record.Asset.PackageId, "StoreTestApp");
+        assert_eq!(record.Asset.Version, "1.2.3");
+        assert_eq!(record.Asset.Type, "Full");
+        assert_eq!(record.Asset.FileName, "StoreTestApp-1.2.3-full.nupkg");
+        assert_eq!(record.Asset.SHA1, "A94A8FE5CCB19BA61C4C0873D391E987982FBBD3");
+        assert_eq!(record.Asset.SHA256, "2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824");
+        assert_eq!(record.Asset.Size, 1048576);
+        assert_eq!(record.Asset.NotesMarkdown, "A \"quoted\" note");
+        assert_eq!(record.Asset.NotesHtml, "<p>A &quot;quoted&quot; note</p>");
+        assert_eq!(record.Asset.ChunkIndexOffset, 1040000);
+        assert_eq!(record.Asset.ChunkIndexLength, 8000);
+        assert_eq!(
+            record.Asset.ChunkIndexSHA256,
+            "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+        );
+
+        let tmp = tempfile::tempdir().unwrap();
+        let written = record_path(tmp.path(), GOLDEN_ID);
+        record.write(&written).unwrap();
+        // a Windows checkout may have converted the line ends of the fixture
+        assert_eq!(
+            fs::read_to_string(written).unwrap(),
+            fs::read_to_string(golden).unwrap().replace("\r\n", "\n")
+        );
+        assert_eq!(fs::read_dir(tmp.path().join("updates")).unwrap().count(), 1, "no temporary file is left");
+    }
+
+    #[test]
+    fn a_record_of_another_format_is_not_read() {
+        let later = record_path(&fixture_store(), "fedcba9876543210fedcba9876543210");
+        assert!(Record::read(&later).unwrap().is_none());
+        let ids: Vec<String> = read_records(&fixture_store()).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(ids, [GOLDEN_ID]);
+    }
+
+    #[test]
+    fn records_that_are_not_valid_are_ignored() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = install(tmp.path(), "App");
+        let store = tmp.path().join("store");
+        let valid = record(&root, RecordState::Ready);
+        valid.write(&record_path(&store, GOLDEN_ID)).unwrap();
+
+        // an app id that would lead out of the folder of the app
+        for (id, app_id) in [("1", ".."), ("2", "a/b"), ("3", "")] {
+            let path = record_path(&store, &id.repeat(32));
+            let invalid = Record {
+                AppId: app_id.to_owned(),
+                ..valid.clone()
+            };
+            fs::write(&path, serde_json::to_vec(&invalid).unwrap()).unwrap();
+            assert!(Record::read(&path).is_err(), "{app_id}");
+        }
+        fs::write(record_path(&store, &"4".repeat(32)), "not json").unwrap();
+        fs::write(record_path(&store, &"5".repeat(32)), r#"{"Format":1,"State":"Unknown"}"#).unwrap();
+        // names that are not an id
+        for name in [
+            "0123456789ABCDEF0123456789ABCDEF.json",
+            "0123.json",
+            "0123456789abcdef0123456789abcdef.json.tmp",
+        ] {
+            fs::write(store.join("updates").join(name), serde_json::to_vec(&valid).unwrap()).unwrap();
+        }
+
+        let ids: Vec<String> = read_records(&store).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(ids, [GOLDEN_ID]);
+    }
+
+    #[test]
+    fn ids_are_32_lowercase_hex_characters() {
+        assert!(is_id(&new_id()));
+        assert_ne!(new_id(), new_id());
+        assert!(is_id(GOLDEN_ID));
+        for text in [
+            "",
+            "0123456789abcdef0123456789abcde",
+            "0123456789abcdef0123456789abcdef0",
+            "0123456789ABCDEF0123456789ABCDEF",
+            "0123456789abcdef0123456789abcdeg",
+        ] {
+            assert!(!is_id(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn base_stamp_is_the_size_and_the_whole_seconds_of_the_manifest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = install(tmp.path(), "App");
+        let manifest = manifest_path(&app_path(&root));
+        fs::write(&manifest, "12345").unwrap();
+        let file = fs::File::options().write(true).open(&manifest).unwrap();
+        file.set_modified(UNIX_EPOCH + Duration::from_millis(1_766_966_400_999)).unwrap();
+        drop(file);
+        assert_eq!(base_stamp(&root), "5:1766966400");
+
+        fs::remove_file(&manifest).unwrap();
+        assert_eq!(base_stamp(&root), "", "an app without its manifest is not complete");
+    }
+
+    /// vpk puts the manifest of a bundle into `Resources` and a link to it into `MacOS`.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn base_stamp_follows_the_manifest_link_of_a_bundle() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = install(tmp.path(), "App.app");
+        let link = manifest_path(&app_path(&root));
+        let target = root.join("Contents/Resources/sq.version");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(&target, "1234567").unwrap();
+        let file = fs::File::options().write(true).open(&target).unwrap();
+        file.set_modified(UNIX_EPOCH + Duration::from_secs(1_766_966_400)).unwrap();
+        drop(file);
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink("../Resources/sq.version", &link).unwrap();
+        assert_eq!(base_stamp(&root), "7:1766966400");
+    }
+
+    #[test]
+    fn pending_is_a_ready_record_of_this_root_for_the_installed_app() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = install(tmp.path(), "App");
+        let other_root = install(tmp.path(), "Other");
+        let store = tmp.path().join("store");
+        assert!(find_pending(&store, &root).is_none());
+
+        record(&root, RecordState::Downloading)
+            .write(&record_path(&store, &"1".repeat(32)))
+            .unwrap();
+        record(&root, RecordState::Garbage).write(&record_path(&store, &"2".repeat(32))).unwrap();
+        record(&other_root, RecordState::Ready)
+            .write(&record_path(&store, &"3".repeat(32)))
+            .unwrap();
+        let stale = Record {
+            BaseStamp: "1:1".to_owned(),
+            ..record(&root, RecordState::Ready)
+        };
+        stale.write(&record_path(&store, &"4".repeat(32))).unwrap();
+        assert!(find_pending(&store, &root).is_none());
+
+        record(&root, RecordState::Ready).write(&record_path(&store, &"5".repeat(32))).unwrap();
+        assert_eq!(find_pending(&store, &root).unwrap().0, "5".repeat(32));
+        assert_eq!(find_pending(&store, &other_root).unwrap().0, "3".repeat(32));
+
+        // the app changed after the update was prepared
+        fs::write(manifest_path(&app_path(&root)), "another version").unwrap();
+        assert!(find_pending(&store, &root).is_none());
+    }
+
+    #[test]
+    fn roots_compare_as_the_file_system_does() {
+        let root = Path::new("/Applications/My App.app");
+        assert!(same_root("/Applications/My App.app", root));
+        assert!(!same_root("/Applications/My App.app2", root));
+        assert_eq!(same_root("/applications/my app.APP", root), !cfg!(target_os = "linux"));
+    }
+
+    #[test]
+    fn resolved_root_has_no_trailing_separator() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = install(tmp.path(), "App");
+        let with_separator = format!("{}{}", root.display(), std::path::MAIN_SEPARATOR);
+        assert_eq!(resolve_root(Path::new(&with_separator)).as_os_str(), root.as_os_str());
+        let missing = root.with_file_name("Missing");
+        assert_eq!(resolve_root(&missing), missing);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolved_root_is_the_target_of_a_link() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = install(tmp.path(), "App");
+        let link = tmp.path().join("link");
+        std::os::unix::fs::symlink(&root, &link).unwrap();
+        assert_eq!(resolve_root(&link), root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_store_of_another_user_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        check_owner(tmp.path()).unwrap();
+        check_owner(&tmp.path().join("missing")).unwrap();
+        let foreign = if unsafe { libc::geteuid() } == 0 {
+            std::os::unix::fs::chown(tmp.path(), Some(12345), None).unwrap();
+            tmp.path()
+        } else {
+            Path::new("/")
+        };
+        let error = check_owner(foreign).unwrap_err().to_string();
+        assert!(error.contains("belongs to another user"), "{error}");
+    }
+
+    #[test]
+    fn the_lock_of_an_app_is_exclusive() {
+        let tmp = tempfile::tempdir().unwrap();
+        let held = try_lock_app(tmp.path(), "App").unwrap();
+        assert!(try_lock_app(tmp.path(), "App").is_err());
+        assert!(try_lock_app(tmp.path(), "OtherApp").is_ok());
+        drop(held);
+        assert!(try_lock_app(tmp.path(), "App").is_ok());
+        assert_eq!(app_lock_path(tmp.path(), "App"), tmp.path().join("apps").join("App").join("lock"));
+    }
 
     #[cfg(windows)]
     #[test]
