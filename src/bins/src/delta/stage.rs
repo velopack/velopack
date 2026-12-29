@@ -295,6 +295,7 @@ fn free_space(path: &Path) -> Option<u64> {
 /// Sorts the needed ranges of the package and joins those that are close to each other into one request.
 fn merge(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
     ranges.sort_unstable();
+    ranges.dedup();
     let mut merged: Vec<(u64, u64)> = Vec::new();
     for (offset, length) in ranges {
         if let Some((start, joined)) = merged.last_mut() {
@@ -466,7 +467,10 @@ mod tests {
         // a request stays within its limit, but one range can be larger
         assert_eq!(merge(vec![(0, 1000 * KB), (1000 * KB, 24 * KB)]), [(0, 1024 * KB)]);
         assert_eq!(merge(vec![(0, 1000 * KB), (1000 * KB, 25 * KB)]), [(0, 1000 * KB), (1000 * KB, 25 * KB)]);
-        assert_eq!(merge(vec![(0, 3000 * KB), (3000 * KB, KB)]), [(0, 3000 * KB), (3000 * KB, KB)]);
+        assert_eq!(
+            merge(vec![(0, 3000 * KB), (3000 * KB, KB), (0, 3000 * KB)]),
+            [(0, 3000 * KB), (3000 * KB, KB)]
+        );
         assert!(merge(Vec::new()).is_empty());
     }
 }
