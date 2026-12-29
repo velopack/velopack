@@ -202,8 +202,8 @@ update is pending** (a download put the target's newer updater there on purpose;
 ### Store, records and prepared directories
 
 The replacement for the packages directory, built beside the engine described above. The store, the records, the guarded delete,
-recovery, `sweep`, `stage` and the steps of `apply-prepared` that every OS shares exist; the swap itself does not yet on any OS, and no
-library uses any of it yet.
+recovery, `sweep`, `stage` and `apply-prepared` exist; the swap of `apply-prepared` does not yet on Windows, and no library uses any
+of it yet. On macOS and Linux the `apply` command already goes through it.
 
 - **Store** (`src/lib-rust/src/store.rs`): Windows `%LocalAppData%\velopack`, macOS `~/Library/Application Support/velopack`, Linux
   `${XDG_STATE_HOME:-~/.local/state}/velopack`, or `--storeDir`. It holds `updates/<id>.json` (records), `areas/` (prepared directories
@@ -276,20 +276,35 @@ library uses any of it yet.
   verifies it against `files.txt`. A missing directory, any mismatch, a directory in `areas` when the process is elevated, and a
   `BaseStamp` that is not the installed app's make the record `Garbage`. Then comes the swap of the OS,
   `apply_prepared_impl(locator, id, dir, record, hook_mode) -> Result<VelopackLocator>` in `apply_prepared_{windows,macos,linux}.rs`
-  (its contract is the module comment of `apply_prepared.rs`; **all three only fail for now**), after which the record is `Garbage`.
+  (its contract is the module comment of `apply_prepared.rs`; **the Windows one only fails for now**), after which the record is
+  `Garbage`.
   The lock is released, the app is started again by `apply::restart_after` (the one exit rule, shared with `apply`: whatever failed,
   and with `VELOPACK_RESTART`, so a failing update cannot loop), and only then a `Garbage` update is deleted (`dir::remove`).
-  `--elevatedChild` is not handled yet. The `apply` command works as before; on macOS/Linux it reaches `apply_{osx,linux}_impl.rs`
-  through `apply_package_impl` of `apply_prepared_{macos,linux}.rs`, which hold those files as child modules (`#[path]`).
-- **Tests**: `src/bins/tests/sweep.rs`, `src/bins/tests/stage.rs` and `src/bins/tests/apply_prepared.rs`. `elevated` is an argument of
+  `--elevatedChild` is not handled yet.
+  - **macOS**: the bundle and `current` are exchanged in one step (`renamex_np`, `RENAME_SWAP`). Only on a volume that cannot do
+    that (`ENOTSUP`, `EINVAL`) there are two renames through `old/` (`rename_twice`), which the recovery repairs after a kill.
+  - **Linux**: `current` gets the mode of the installed AppImage plus `u+x` and is renamed over the resolved root, so a link to the
+    AppImage stays a link.
+  - **More rights** (`shared/elevate_unix.rs`): when the app may not be replaced (`EACCES`, `EPERM`) or the update is on the disk of
+    the store (`EXDEV`), the user is asked and one constant script runs as root, through `osascript` or `pkexec`. Paths and names are
+    only ever its arguments, never part of its text: keep it that way. On Linux the new image is its standard input, as a file and not
+    a pipe, so a killed updater cannot cut it short. The scripts work in `.velopack-<id>` beside the app, and first delete what root
+    left under such a name two days ago or earlier (not a directory with an `old/`). A script killed hard between its last two moves
+    leaves the previous bundle in `.velopack-<id>/old`, owned by root: only a person can put that back.
+- **`apply [--package F]`** on macOS and Linux (`commands/apply_package.rs`): `stage_bundle` builds the tree from the package where it
+  is, in a prepared directory of the default store (never in `--packageDir`), and the swap above takes it. Its record stays
+  `Downloading` until it becomes `Garbage`, so nobody else applies it. The package is deleted only when it is `Invalid`; a disk error
+  is not that. On Windows the command works as before (`apply_windows_impl.rs`).
+- **Tests**: `src/bins/tests/{sweep,stage,apply_prepared,apply_unix}.rs`. `elevated` is an argument of
   the `prepared` functions, of `commands::stage` and of `commands::apply_prepared`, and the current time one of the sweep, so tests
   need neither privileges nor old files. `stage.rs` plays the library (it downloads what a run asks for) against packages that
   `tests/common/package.rs` makes as vpk does, in the layout of the OS that the tests run on. `tests/common/update.rs`
   (`prepare_update`) gives an installed app with a staged, ready update. Every case of `apply_prepared.rs` ends before the swap, so
-  it holds whatever an OS does there.
+  it holds whatever an OS does there; the swaps of macOS and Linux are in `apply_unix.rs`, which runs the text of both scripts with
+  `sh` and hostile names on both. The real prompts (`pkexec`, `osascript` with administrator privileges) have no test.
   Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code 99; `record-written`,
-  `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`, and `swapped`: after the swap of
-  `apply-prepared`, before its record is `Garbage`), and `VELOPACK_TEST_STORE` replaces the default
+  `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`, `between-renames`, and `swapped`: after the
+  swap of `apply-prepared`, before its record is `Garbage`), and `VELOPACK_TEST_STORE` replaces the default
   store. A test that runs the binary passes `--rootDir`: where tests run elevated or as root, a sweep handles only the records of
   its own root. On Linux the binary finds the manifest of the app beside itself, so tests run it from a `usr/bin` folder
   (`common::install_updater`), and a test that calls `commands::apply_prepared` builds the locator by hand (`Update::locator`).
