@@ -202,7 +202,8 @@ update is pending** (a download put the target's newer updater there on purpose;
 ### Store, records and prepared directories
 
 The replacement for the packages directory, built beside the engine described above. The store, the records, the guarded delete,
-recovery, `sweep` and `stage` exist; `apply-prepared` is a stub in `update.rs`, and no library uses any of it yet.
+recovery, `sweep`, `stage` and the steps of `apply-prepared` that every OS shares exist; the swap itself does not yet on any OS, and no
+library uses any of it yet.
 
 - **Store** (`src/lib-rust/src/store.rs`): Windows `%LocalAppData%\velopack`, macOS `~/Library/Application Support/velopack`, Linux
   `${XDG_STATE_HOME:-~/.local/state}/velopack`, or `--storeDir`. It holds `updates/<id>.json` (records), `areas/` (prepared directories
@@ -268,14 +269,30 @@ recovery, `sweep` and `stage` exist; `apply-prepared` is a stub in `update.rs`, 
     the root are discarded. A run that finds the update `Ready` does these two as well, so a kill before them changes nothing.
   - **Tree**: Windows `current/`, `updater/Update.exe`, `stubs/<name>.exe`; macOS `current/` is the bundle; Linux `current` is the
     AppImage file, so an index with more than one file is unusable there. Files get mode 0755 on Linux and macOS.
-- **Tests**: `src/bins/tests/sweep.rs` and `src/bins/tests/stage.rs`. `elevated` is an argument of the `prepared` functions and of
-  `commands::stage`, and the current time one of the sweep, so tests need neither privileges nor old files. `stage.rs` plays the
-  library (it downloads what a run asks for) against packages that `tests/common/package.rs` makes as vpk does, in the layout of the
-  OS that the tests run on.
+- **`apply-prepared --id I --rootDir R --storeDir S [--waitPid N] [--norestart] [-- args]`** (`commands/apply_prepared.rs`).
+  `update.rs` sets the working directory to the home of the app (on macOS/Linux the binary's own folder is inside the app), recovers
+  and only then locates the app. `commands::apply_prepared` waits for `--waitPid` on a thread and meanwhile takes the app lock (up to a
+  minute), reads the record (it must be `Ready` for this root, else it is left as it is), locates the directory (`areas` first) and
+  verifies it against `files.txt`. A missing directory, any mismatch, a directory in `areas` when the process is elevated, and a
+  `BaseStamp` that is not the installed app's make the record `Garbage`. Then comes the swap of the OS,
+  `apply_prepared_impl(locator, id, dir, record, hook_mode) -> Result<VelopackLocator>` in `apply_prepared_{windows,macos,linux}.rs`
+  (its contract is the module comment of `apply_prepared.rs`; **all three only fail for now**), after which the record is `Garbage`.
+  The lock is released, the app is started again by `apply::restart_after` (the one exit rule, shared with `apply`: whatever failed,
+  and with `VELOPACK_RESTART`, so a failing update cannot loop), and only then a `Garbage` update is deleted (`dir::remove`).
+  `--elevatedChild` is not handled yet. The `apply` command works as before; on macOS/Linux it reaches `apply_{osx,linux}_impl.rs`
+  through `apply_package_impl` of `apply_prepared_{macos,linux}.rs`, which hold those files as child modules (`#[path]`).
+- **Tests**: `src/bins/tests/sweep.rs`, `src/bins/tests/stage.rs` and `src/bins/tests/apply_prepared.rs`. `elevated` is an argument of
+  the `prepared` functions, of `commands::stage` and of `commands::apply_prepared`, and the current time one of the sweep, so tests
+  need neither privileges nor old files. `stage.rs` plays the library (it downloads what a run asks for) against packages that
+  `tests/common/package.rs` makes as vpk does, in the layout of the OS that the tests run on. `tests/common/update.rs`
+  (`prepare_update`) gives an installed app with a staged, ready update. Every case of `apply_prepared.rs` ends before the swap, so
+  it holds whatever an OS does there.
   Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code 99; `record-written`,
-  `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`), and `VELOPACK_TEST_STORE` replaces the default
+  `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`, and `swapped`: after the swap of
+  `apply-prepared`, before its record is `Garbage`), and `VELOPACK_TEST_STORE` replaces the default
   store. A test that runs the binary passes `--rootDir`: where tests run elevated or as root, a sweep handles only the records of
-  its own root. On Linux the binary finds the manifest of the app beside itself, so `stage.rs` runs it from a `usr/bin` folder.
+  its own root. On Linux the binary finds the manifest of the app beside itself, so tests run it from a `usr/bin` folder
+  (`common::install_updater`), and a test that calls `commands::apply_prepared` builds the locator by hand (`Update::locator`).
 
 ### Update Flow
 
