@@ -200,6 +200,7 @@ public partial class UpdateManagerTests
         await Assert.ThrowsAsync<ChecksumFailedException>(() => app.DownloadAsync(um));
         Assert.Equal(3, source.WholeDownloads);
         Assert.Null(um.UpdatePendingRestart);
+        Assert.Empty(Directory.GetFiles(app.PreparedDir!, "package.nupkg*"));
     }
 
     private sealed class CheckingUpdateManager(IUpdateSource source, IVelopackLocator locator) : UpdateManager(source, null, locator)

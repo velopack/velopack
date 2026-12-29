@@ -130,19 +130,24 @@ namespace Velopack.Staging
         private async Task DownloadPackageAsync(VelopackAsset asset, string path, Action<int> progress, CancellationToken cancelToken)
         {
             var partial = path + ".partial";
-            for (int attempt = 0;; attempt++) {
-                try {
-                    File.Delete(partial);
-                    await _source.DownloadReleaseEntry(_log, asset, partial, progress, cancelToken).ConfigureAwait(false);
-                    await VerifyPackage(partial).ConfigureAwait(false);
-                    break;
-                } catch (Exception ex) when (attempt < PackageRetryWaits.Length && !cancelToken.IsCancellationRequested) {
-                    _log.Warn(ex, "The download of the package failed, trying again.");
-                    await Delay(PackageRetryWaits[attempt], cancelToken).ConfigureAwait(false);
+            try {
+                for (int attempt = 0;; attempt++) {
+                    try {
+                        File.Delete(partial);
+                        await _source.DownloadReleaseEntry(_log, asset, partial, progress, cancelToken).ConfigureAwait(false);
+                        await VerifyPackage(partial).ConfigureAwait(false);
+                        break;
+                    } catch (Exception ex) when (attempt < PackageRetryWaits.Length && !cancelToken.IsCancellationRequested) {
+                        _log.Warn(ex, "The download of the package failed, trying again.");
+                        await Delay(PackageRetryWaits[attempt], cancelToken).ConfigureAwait(false);
+                    }
                 }
-            }
 
-            IoUtil.MoveFile(partial, path, overwrite: true);
+                IoUtil.MoveFile(partial, path, overwrite: true);
+            } finally {
+                // a download that failed starts again from nothing
+                File.Delete(partial);
+            }
         }
     }
 }
