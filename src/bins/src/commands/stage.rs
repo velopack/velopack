@@ -47,17 +47,20 @@ pub fn stage_command(store: &Path, root: &Path, app_id: &str, parent_pid: u32, w
     match asset.and_then(|asset| stage(store, root, app_id, &asset, whole, shared::is_elevated(), &print)) {
         Ok(true) => 0,
         Ok(false) => 3,
-        Err(e) => {
-            error!("Failed to stage the update: {:#}", e);
-            println!("VPK:ERROR {}", format!("{e:#}").replace(['\r', '\n'], " "));
-            if e.is::<Invalid>() {
-                2
-            } else if e.chain().any(|cause| cause.is::<std::io::Error>()) {
-                4
-            } else {
-                1
-            }
-        }
+        Err(e) => stage_failed(&e),
+    }
+}
+
+/// Tells the library why a run of the `stage` command failed. Returns the exit code.
+pub fn stage_failed(e: &anyhow::Error) -> i32 {
+    error!("Failed to stage the update: {:#}", e);
+    println!("VPK:ERROR {}", format!("{e:#}").replace(['\r', '\n'], " "));
+    if e.is::<Invalid>() {
+        2
+    } else if e.chain().any(|cause| cause.is::<std::io::Error>()) {
+        4
+    } else {
+        1
     }
 }
 

@@ -407,13 +407,16 @@ fn stage(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatche
     info!("    Parent Pid: {:?}", parent_pid);
     info!("    Whole: {:?}", whole);
 
-    let (Some(root), Some(parent_pid)) = (root, parent_pid) else {
-        bail!("Missing required arguments. Please provide --rootDir and --parentPid.")
+    let run = || -> Result<i32> {
+        let (Some(root), Some(parent_pid)) = (root, parent_pid) else {
+            bail!("Missing required arguments. Please provide --rootDir and --parentPid.")
+        };
+        let store = get_store_dir(matches)?;
+        let app_id = auto_locate_app_manifest(context)?.get_manifest_id();
+        Ok(commands::stage_command(&store, root, &app_id, *parent_pid, whole))
     };
-    let store = get_store_dir(matches)?;
-    let app_id = auto_locate_app_manifest(context)?.get_manifest_id();
     // the exit code tells the library how the run ended, so it is not left to main
-    let code = commands::stage_command(&store, root, &app_id, *parent_pid, whole);
+    let code = run().unwrap_or_else(|e| commands::stage_failed(&e));
     if code != 0 {
         std::process::exit(code);
     }

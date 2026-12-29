@@ -1016,6 +1016,7 @@ fn the_command_tells_what_went_wrong_by_its_exit_code() {
     // the first line is there whatever is wrong, so the library knows that the updater has the command
     let run = run_command(stage_command(&app, &[]), "");
     assert_eq!(run.code, 1, "no parent: {run:?}");
+    assert!(run.error.contains("--parentPid"), "{run:?}");
     let run = run_command(stage_command(&app, &["--parentPid", &parent]), "not an asset");
     assert_eq!(run.code, 1, "{run:?}");
     assert!(run.error.contains("The asset on the standard input cannot be read"), "{run:?}");
@@ -1032,6 +1033,21 @@ fn the_command_tells_what_went_wrong_by_its_exit_code() {
     let run = stage_binary(&app, &package.asset, true, "");
     assert_eq!(run.code, 4, "{run:?}");
     assert!(!run.error.is_empty() && !run.error.contains('\n'), "{run:?}");
+
+    #[cfg(unix)]
+    {
+        // as root, a store that was given to somebody else; otherwise a folder of root
+        let mut app = installed(&old);
+        if shared::is_elevated() {
+            fs::create_dir_all(&app.store).unwrap();
+            std::os::unix::fs::chown(&app.store, Some(12345), None).unwrap();
+        } else {
+            app.store = PathBuf::from("/");
+        }
+        let run = stage_binary(&app, &package.asset, true, "");
+        assert_eq!(run.code, 1, "{run:?}");
+        assert!(run.error.contains("belongs to another user"), "{run:?}");
+    }
 }
 
 /// The library holds the lock of the app for the command. When the library is gone, somebody else may hold it.
