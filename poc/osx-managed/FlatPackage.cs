@@ -1,3 +1,4 @@
+#nullable enable
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -11,12 +12,14 @@ public static class FlatPackage
 {
     private record Node(int Parent, string Name, string Path, int Mode, uint Mtime, byte Kind, uint Size, uint Sum, string? Link);
 
-    public static void Build(string app, string title, string? postinstall, string output, Identity id)
+    public static void Build(string app, string title, string? postinstall, string output, Identity id,
+        IEnumerable<KeyValuePair<string, string>>? pages = null)
     {
         var info = Bundle.ReadPlist(Path.Combine(app, "Contents", "Info.plist"));
         var bundle = Path.GetFileName(app.TrimEnd('/'));
         string x(string s) => Bundle.Xml(s);
-        string pid = x(info["CFBundleIdentifier"]), version = x(info["CFBundleShortVersionString"]), build = x(info["CFBundleVersion"]);
+        string pid = x(info["CFBundleIdentifier"]), version = x(info.GetValueOrDefault("CFBundleShortVersionString", "0"));
+        var build = x(info.GetValueOrDefault("CFBundleVersion", version));
         var archs = string.Join(",", MachO.Slices(File.ReadAllBytes(Path.Combine(app, "Contents", "MacOS", info["CFBundleExecutable"])))
             .Select(s => s.Cpu == 0x0100000c ? "arm64" : "x86_64"));
         using var tmp = new TempFile();
@@ -45,8 +48,9 @@ public static class FlatPackage
                     nodes.Add(new(parent, name, path, 0x8000 | mode, mtime, 1, (uint) f.Length, sum, null));
                 }
             }
-            cpio.Entry(".", 0x4000 | 0x1ed, 0, 0, Stream.Null);
-            nodes.Add(new(0, ".", ".", 0x4000 | 0x1ed, 0, 2, 0, 0, null));
+            var rootTime = (uint) new DateTimeOffset(Directory.GetLastWriteTimeUtc(app)).ToUnixTimeSeconds();
+            cpio.Entry(".", 0x4000 | 0x1ed, rootTime, 0, Stream.Null);
+            nodes.Add(new(0, ".", ".", 0x4000 | 0x1ed, rootTime, 2, 0, 0, null));
             Add(new DirectoryInfo(app), 0, bundle, "./" + bundle);
             cpio.Entry("TRAILER!!!", 0, 0, 0, Stream.Null);
         }
@@ -54,12 +58,14 @@ public static class FlatPackage
         var kb = (nodes.Where(n => n.Kind == 1).Sum(n => (long) n.Size) + 1023) / 1024;
         var members = new List<(string, Func<Stream>)>();
         void Text(string name, string s) => members.Add((name, () => new MemoryStream(Encoding.UTF8.GetBytes(s))));
+        var resources = (pages ?? []).Where(p => !String.IsNullOrEmpty(p.Value)).Select(p => (Tag: p.Key, Name: p.Key + Path.GetExtension(p.Value), File: p.Value)).ToList();
         Text("Distribution",
             $"""
             <?xml version="1.0" encoding="utf-8"?>
             <installer-gui-script minSpecVersion="2">
                 <title>{x(title)}</title>
                 <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="true"/>
+                {string.Concat(resources.Select(r => $"<{r.Tag} file=\"{x(r.Name)}\"/>"))}
                 <pkg-ref id="{pid}"><bundle-version><bundle CFBundleShortVersionString="{version}" CFBundleVersion="{build}" id="{pid}" path="{x(bundle)}"/></bundle-version></pkg-ref>
                 <options customize="never" require-scripts="false" hostArchitectures="{archs}"/>
                 <choices-outline><line choice="default"><line choice="{pid}"/></line></choices-outline>
@@ -68,6 +74,7 @@ public static class FlatPackage
                 <pkg-ref id="{pid}" version="{version}" onConclusion="none" installKBytes="{kb}">#1.pkg</pkg-ref>
             </installer-gui-script>
             """);
+        foreach (var r in resources) members.Add(("Resources/" + r.Name, () => File.OpenRead(r.File)));
         members.Add(("1.pkg/Bom", () => new MemoryStream(Bom(nodes))));
         members.Add(("1.pkg/Payload", () => File.OpenRead(tmp.Path)));
         if (postinstall != null) {
@@ -142,8 +149,8 @@ public static class FlatPackage
         static byte[] Pack(params object[] values)
         {
             var ms = new MemoryStream();
+            Span<byte> b = stackalloc byte[4];
             foreach (var v in values) {
-                Span<byte> b = stackalloc byte[4];
                 switch (v) {
                 case byte y: ms.WriteByte(y); break;
                 case ushort u: BinaryPrimitives.WriteUInt16BigEndian(b, u); ms.Write(b[..2]); break;
@@ -199,6 +206,7 @@ public static class FlatPackage
     {
         const int cmsSpace = 18000;
         var rsa = id.Certificate?.GetRSAPrivateKey();
+        if (id.Certificate != null && rsa == null) throw new NotSupportedException("a package can only be signed with an RSA key");
         var rsaSize = (rsa?.KeySize ?? 0) / 8;
         long offset = 20 + (rsa == null ? 0 : rsaSize + cmsSpace);
         var toc = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xar><toc>");

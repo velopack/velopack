@@ -23,7 +23,7 @@ pub struct PkgArgs {
     #[arg(long)]
     app: PathBuf,
     /// Shown by Installer; defaults to the bundle's name
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     title: Option<String>,
     /// Package identifier; defaults to CFBundleIdentifier
     #[arg(long)]
@@ -73,6 +73,26 @@ pub fn mode_of(path: &Path, meta: &fs::Metadata) -> Result<u32> {
         0o644
     };
     Ok(kind | perm)
+}
+
+/// The app itself when it is given as a link: walking a link would package the link, and then files "in" it.
+pub fn resolve_link(app: &Path) -> Result<PathBuf> {
+    let meta = fs::symlink_metadata(app).with_context(|| format!("opening {}", app.display()))?;
+    Ok(if meta.is_symlink() {
+        app.canonicalize()?
+    } else {
+        app.to_path_buf()
+    })
+}
+
+pub fn link_target(path: &Path) -> Result<String> {
+    let target = fs::read_link(path)?;
+    let target = target.to_str().context("link target is not UTF-8")?;
+    Ok(if cfg!(windows) {
+        target.replace('\\', "/")
+    } else {
+        target.to_string()
+    })
 }
 
 struct Cpio<W: Write> {
@@ -158,17 +178,16 @@ fn write_payload(app: &Path, bundle: &str, out: &Path) -> Result<Tree> {
             cpio.entry(&full, mode, mtime, 0, std::io::empty())?;
             Kind::Dir
         } else if meta.is_symlink() {
-            let target = fs::read_link(e.path())?.to_str().context("link target is not UTF-8")?.replace('\\', "/");
+            let target = link_target(e.path())?;
             cpio.entry(&full, mode, mtime, target.len() as u64, target.as_bytes())?;
             Kind::Link { target }
         } else {
+            // A bigger one needs the BOM's Size64 tree, whose content is not known well enough.
+            let size = u32::try_from(meta.len()).with_context(|| format!("{full} is larger than 4 GiB"))?;
             let mut sum = Cksum::new();
             let mut src = Tee(File::open(e.path())?, &mut sum);
             cpio.entry(&full, mode, mtime, meta.len(), &mut src)?;
-            Kind::File {
-                size: meta.len() as u32,
-                cksum: sum.finish(),
-            }
+            Kind::File { size, cksum: sum.finish() }
         };
         tree.files += 1;
         tree.bytes += if meta.is_file() {
@@ -188,6 +207,7 @@ fn write_payload(app: &Path, bundle: &str, out: &Path) -> Result<Tree> {
         parents.push(id);
     }
     cpio.finish()?.finish()?.flush()?;
+    ensure!(tree.entries.len() <= bom::MAX_PATHS, "the app has more than {} files", bom::MAX_PATHS);
     Ok(tree)
 }
 
@@ -230,7 +250,7 @@ pub fn run(a: PkgArgs) -> Result<()> {
 
     let tmp = tempfile::tempdir()?;
     let at = |n: &str| tmp.path().join(n);
-    let tree = write_payload(&a.app, &bundle, &at("Payload"))?;
+    let tree = write_payload(&resolve_link(&a.app)?, &bundle, &at("Payload"))?;
     fs::write(at("Bom"), bom::write(&tree.entries))?;
     let kbytes = tree.bytes.div_ceil(1024);
 
@@ -359,7 +379,7 @@ fn unpbzx(mut r: impl Read, mut w: impl Write) -> Result<()> {
         let len = u64::from_be_bytes(b);
         let mut data = BufReader::new((&mut r).take(len));
         if len == chunk {
-            std::io::copy(&mut data, &mut w)?;
+            ensure!(std::io::copy(&mut data, &mut w)? == len, "truncated pbzx chunk");
         } else {
             lzma_rs::xz_decompress(&mut data, &mut w).map_err(|e| anyhow::anyhow!("pbzx: {e:?}"))?;
         }
@@ -367,17 +387,25 @@ fn unpbzx(mut r: impl Read, mut w: impl Write) -> Result<()> {
     Ok(w.flush()?)
 }
 
+/// Where to write a member. Neither `..` nor a link that was extracted earlier may lead out of `root`.
 fn safe_join(root: &Path, name: &str) -> Result<PathBuf> {
     let mut out = root.to_path_buf();
     for c in Path::new(name).components() {
         match c {
             Component::CurDir => {}
-            Component::Normal(n) => out.push(n),
+            Component::Normal(n) => {
+                out.push(n);
+                let is_link = fs::symlink_metadata(&out).is_ok_and(|m| m.is_symlink());
+                ensure!(!is_link, "package writes through a link: {name}");
+            }
             _ => bail!("package contains an unsafe path: {name}"),
         }
     }
     Ok(out)
 }
+
+/// Four times what macOS allows, and enough to keep a hostile package from filling the memory.
+const MAX_LINK: u64 = 4096;
 
 fn extract_cpio(mut r: impl Read, root: &Path) -> Result<()> {
     // Links are created last, so no entry can be written through one.
@@ -389,7 +417,7 @@ fn extract_cpio(mut r: impl Read, root: &Path) -> Result<()> {
         let oct = |a: usize, n: usize| -> Result<u64> { Ok(u64::from_str_radix(std::str::from_utf8(&h[a..a + n])?, 8)?) };
         let (mode, name_len, size) = (oct(18, 6)?, oct(59, 6)?, oct(65, 11)?);
         let mut name = vec![0; name_len as usize];
-        r.read_exact(&mut name)?;
+        r.read_exact(&mut name).context("truncated cpio archive")?;
         name.pop();
         let name = String::from_utf8(name)?;
         if name == "TRAILER!!!" {
@@ -398,11 +426,15 @@ fn extract_cpio(mut r: impl Read, root: &Path) -> Result<()> {
         let path = safe_join(root, &name)?;
         let mut data = (&mut r).take(size);
         match mode & 0o170000 {
-            0o040000 => fs::create_dir_all(&path)?,
+            0o040000 => {
+                fs::create_dir_all(&path)?;
+                std::io::copy(&mut data, &mut std::io::sink())?;
+            }
             0o120000 => {
+                ensure!(size <= MAX_LINK, "link target too long: {name}");
                 let mut target = String::new();
-                data.read_to_string(&mut target)?;
-                links.push((path, target));
+                ensure!(data.read_to_string(&mut target)? as u64 == size, "truncated cpio entry {name}");
+                links.push((name, target));
             }
             0o100000 => {
                 fs::create_dir_all(path.parent().context("bad path")?)?;
@@ -414,7 +446,12 @@ fn extract_cpio(mut r: impl Read, root: &Path) -> Result<()> {
             _ => bail!("unsupported file type in package: {name}"),
         }
     }
-    for (path, target) in links {
+    // Reading to the end makes the decompressor verify its checksum.
+    std::io::copy(&mut r, &mut std::io::sink()).context("corrupt payload")?;
+    for (name, target) in links {
+        // Checked again, now that the links before it exist.
+        let path = safe_join(root, &name)?;
+        fs::create_dir_all(path.parent().context("bad path")?)?;
         #[cfg(unix)]
         std::os::unix::fs::symlink(target, path)?;
         #[cfg(windows)]
@@ -425,19 +462,28 @@ fn extract_cpio(mut r: impl Read, root: &Path) -> Result<()> {
 
 pub fn expand(a: ExpandArgs) -> Result<()> {
     fs::create_dir(&a.out).with_context(|| format!("creating {}", a.out.display()))?;
-    let archive = xar::Archive::open(&a.pkg)?;
+    let result = extract(&a);
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&a.out);
+    }
+    result
+}
+
+fn extract(a: &ExpandArgs) -> Result<()> {
+    let archive = xar::Archive::open(&a.pkg).with_context(|| format!("opening {}", a.pkg.display()))?;
     for m in &archive.members {
         let path = safe_join(&a.out, &m.name)?;
         fs::create_dir_all(path.parent().unwrap())?;
         let mut data = BufReader::new(archive.read(m)?);
         let leaf = m.name.rsplit('/').next().unwrap();
         if leaf != "Payload" && leaf != "Scripts" {
-            std::io::copy(&mut data, &mut File::create(&path)?)?;
+            let copied = std::io::copy(&mut data, &mut File::create(&path)?)?;
+            ensure!(copied == m.size, "{} has the wrong size", m.name);
             continue;
         }
         fs::create_dir(&path)?;
         let mut magic = [0u8; 4];
-        data.read_exact(&mut magic)?;
+        data.read_exact(&mut magic).with_context(|| format!("{} is empty", m.name))?;
         if &magic == b"pbzx" {
             let mut plain = tempfile::tempfile()?;
             unpbzx(data, BufWriter::new(&mut plain))?;
@@ -448,4 +494,151 @@ pub fn expand(a: ExpandArgs) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    const DIR: u32 = 0o40755;
+    const FILE: u32 = 0o100644;
+    const LINK: u32 = 0o120755;
+
+    fn payload(entries: &[(&str, u32, u64, &[u8])]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (name, mode, size, data) in entries {
+            write!(
+                out,
+                "070707{:012o}{mode:06o}{:024o}{:011o}{:06o}{size:011o}{name}\0",
+                0,
+                0,
+                0,
+                name.len() + 1
+            )
+            .unwrap();
+            out.extend(*data);
+        }
+        let end = Cpio { out, ino: 0 }.finish().unwrap();
+        let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+        gz.write_all(&end).unwrap();
+        gz.finish().unwrap()
+    }
+
+    /// Expands a package with these members in a directory next to an empty one called "victim", which has to stay empty.
+    fn try_expand(t: &Path, members: &[(&str, &[u8])]) -> Result<()> {
+        fs::create_dir_all(t.join("victim")).unwrap();
+        let mut items = Vec::new();
+        for (i, (_, data)) in members.iter().enumerate() {
+            fs::write(t.join(i.to_string()), data).unwrap();
+        }
+        let sources: Vec<_> = (0..members.len()).map(|i| t.join(i.to_string())).collect();
+        for ((name, _), source) in members.iter().zip(&sources) {
+            items.push(xar::Item {
+                name: name.to_string(),
+                source,
+            });
+        }
+        xar::write(&t.join("x.pkg"), &items).unwrap();
+        let result = expand(ExpandArgs {
+            pkg: t.join("x.pkg"),
+            out: t.join("out"),
+        });
+        assert_eq!(fs::read_dir(t.join("victim")).unwrap().count(), 0);
+        assert_eq!(result.is_ok(), t.join("out").exists());
+        result
+    }
+
+    #[test]
+    fn hostile_payloads_are_errors() {
+        let mut bad_crc = payload(&[("f", FILE, 1, b"x")]);
+        let at = bad_crc.len() - 6;
+        bad_crc[at] ^= 0xff;
+        let good = payload(&[("f", FILE, 1, b"x")]);
+        let t = tempfile::tempdir().unwrap();
+        let victim = t.path().join("victim");
+        let victim = victim.to_str().unwrap().as_bytes();
+        let link = ("a", LINK, victim.len() as u64, victim);
+        for (why, data) in [
+            ("parent", payload(&[("../victim/f", FILE, 1, b"x")])),
+            ("link in a link", payload(&[link, ("a/f", LINK, 1, b"x")])),
+            ("size", payload(&[("f", FILE, 0o77777777777, b"x")])),
+            ("link size", payload(&[("f", LINK, 1 << 32, b"x")])),
+            ("device", payload(&[("f", 0o20644, 0, b"")])),
+            ("checksum", bad_crc),
+            ("truncated", good[..good.len() - 12].to_vec()),
+            ("empty", vec![]),
+        ] {
+            assert!(try_expand(t.path(), &[("1.pkg/Payload", &data)]).is_err(), "{why}");
+        }
+        let data = payload(&[link]);
+        assert!(try_expand(t.path(), &[("1.pkg/Payload", &data), ("1.pkg/Payload/a/f", b"x")]).is_err());
+        // but a directory entry may have data
+        let data = payload(&[("d", DIR, 4, b"junk"), ("d/f", FILE, 1, b"x")]);
+        try_expand(t.path(), &[("1.pkg/Payload", &data)]).unwrap();
+        assert!(t.path().join("out/1.pkg/Payload/d/f").exists());
+    }
+
+    #[test]
+    fn an_app_survives_packaging() {
+        let t = tempfile::tempdir().unwrap();
+        let name = "We ird <Ünï> & \"x\" $y.app";
+        let app = t.path().join("real.app");
+        fs::create_dir_all(app.join("Contents/MacOS/empty")).unwrap();
+        fs::write(
+            app.join("Contents/MacOS/App"),
+            [0xcf, 0xfa, 0xed, 0xfe, 12, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0],
+        )
+        .unwrap();
+        fs::write(app.join("Contents/MacOS/nothing \n\\ 日本"), "").unwrap();
+        symlink("no\\where", app.join("Contents/dangling")).unwrap();
+        let info: plist::Dictionary = [("CFBundleExecutable", "App"), ("CFBundleIdentifier", "a&b")]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), plist::Value::from(v)))
+            .collect();
+        plist::to_file_xml(app.join("Contents/Info.plist"), &info).unwrap();
+        // The app may be given as a link, whose name is then the one to install.
+        symlink("real.app", t.path().join(name)).unwrap();
+        run(PkgArgs {
+            app: t.path().join(name),
+            title: Some("-5 <\x01> & more".into()),
+            id: None,
+            postinstall: None,
+            welcome: None,
+            license: None,
+            readme: None,
+            conclusion: None,
+            out: t.path().join("a.pkg"),
+            identity: IdentityArgs {
+                p12_file: None,
+                p12_password_file: None,
+                timestamp_url: "none".into(),
+            },
+        })
+        .unwrap();
+        let out = t.path().join("out");
+        expand(ExpandArgs {
+            pkg: t.path().join("a.pkg"),
+            out: out.clone(),
+        })
+        .unwrap();
+        let list = |root: &Path| -> Vec<_> {
+            let entries = walkdir::WalkDir::new(root).min_depth(1).sort_by_file_name();
+            let entries = entries.into_iter().map(|e| {
+                let (path, kind) = (e.as_ref().unwrap().path().to_path_buf(), e.unwrap().file_type());
+                let data = kind.is_file().then(|| fs::read(&path).unwrap());
+                (path.strip_prefix(root).unwrap().to_path_buf(), data, fs::read_link(&path).ok())
+            });
+            entries.collect()
+        };
+        assert_eq!(list(&app), list(&out.join("1.pkg/Payload").join(name)));
+        for f in ["Distribution", "1.pkg/PackageInfo"] {
+            roxmltree::Document::parse(&fs::read_to_string(out.join(f)).unwrap()).unwrap();
+        }
+        let paths = apple_bom::ParsedBom::parse(&fs::read(out.join("1.pkg/Bom")).unwrap())
+            .unwrap()
+            .paths()
+            .unwrap();
+        assert_eq!(paths.len(), list(&app).len() + 2);
+    }
 }

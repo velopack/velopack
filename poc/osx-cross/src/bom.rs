@@ -4,6 +4,8 @@
 use std::io::Read;
 
 const PATHS_PER_BLOCK: usize = 256;
+/// What fits in a tree with one level of 4096-byte index blocks above the leaves. More would need another level.
+pub const MAX_PATHS: usize = 510 * PATHS_PER_BLOCK;
 
 pub enum Kind {
     Dir,
@@ -186,7 +188,7 @@ pub fn write(entries: &[Entry]) -> Vec<u8> {
             ));
             children.push((id, leaf.last().unwrap().1));
         }
-        assert!(children.len() <= 510, "more than 130560 paths would need a third B-tree level");
+        assert!(entries.len() <= MAX_PATHS);
         blocks.add(paths_block(false, 0, 0, &children, 4096))
     };
     let paths = blocks.tree(root, 4096, count);

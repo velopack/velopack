@@ -57,6 +57,28 @@ check "installed app equals the portable app" diff -r "$app" "/Applications/$nam
 check "codesign --verify --deep --strict (installed)" codesign --verify --deep --strict "/Applications/$name"
 check "installed app runs" "/Applications/$name/Contents/MacOS/Hello"
 check "installed owner and modes" bash -c 'ls -lan "$1" "$1/Contents/MacOS/Hello"' _ "/Applications/$name"
+# A real update: the installed 1.0.1 is replaced by 1.0.0 -> 1.0.1 built from the delta, applied by UpdateMac as in the field
+old=$(ls "$in"/releases/*1.0.0*-full.nupkg); delta=$(ls "$in"/releases/*1.0.1*-delta.nupkg); mkdir -p work/update/packages
+unzip -q "$old" -d work/update/old
+for step in "1.0.0:$old" "1.0.1:work/update/new.nupkg"; do
+  v=${step%%:*}; from=${step#*:}
+  if [ "$v" = 1.0.1 ]; then check "UpdateMac rebuilds 1.0.1 from the delta" "/Applications/$name/Contents/MacOS/UpdateMac" patch --old "$old" --delta "$delta" --output "$PWD/work/update/new.nupkg"; fi
+  cp "$from" "work/update/packages/com.velopack.hello-$v-osx-full.nupkg"
+  sudo chown -R "$USER" "/Applications/$name"
+  check "UpdateMac applies $v" "/Applications/$name/Contents/MacOS/UpdateMac" --verbose --silent --log "$PWD/work/update/$v.log" apply --norestart --package "$PWD/work/update/packages/com.velopack.hello-$v-osx-full.nupkg"
+  check "after the update to $v: right version runs" bash -c '"$1" | tee /dev/stderr | grep -qF "$2.0"' _ "/Applications/$name/Contents/MacOS/Hello" $v
+  check "after the update to $v: codesign --verify --deep --strict" codesign --verify --deep --strict --verbose=2 "/Applications/$name"
+done
+check "tampering with a sealed .dll is noticed" bash -c 'cp -R "$1" work/t.app; echo x >> work/t.app/Contents/MacOS/Hello.dll; ! codesign --verify --deep --strict work/t.app' _ "$app"
+
+# For comparison, the layout of PR #1065: everything that is not Mach-O moved to Resources and linked, then signed by Apple's codesign
+for fix in "" "with links back to the libraries"; do
+  rm -rf work/pr.app; cp -R "$app" work/pr.app; m=work/pr.app/Contents/MacOS r=work/pr.app/Contents/Resources/MacOS; mkdir -p $r
+  for f in $m/*.dll $m/*.json; do mv "$f" $r/; ln -s "../Resources/MacOS/$(basename "$f")" "$f"; done
+  [ -n "$fix" ] && for f in $m/*.dylib; do ln -s "../../MacOS/$(basename "$f")" "$r/$(basename "$f")"; done
+  echo "::group::PR layout $fix (information only)"; codesign -s - -f --deep --options runtime --entitlements vendor/Velopack.entitlements work/pr.app
+  codesign --verify --deep --strict work/pr.app; echo "INFO  PR layout $fix: verify exit $?"; $m/Hello 2>&1 | head -5; echo "INFO  PR layout $fix: run exit ${PIPESTATUS[0]}"; echo "::endgroup::"
+done
 echo "::group::spctl (expected to reject: not notarized)"; spctl --assess -vvv "$app"; spctl --assess -vvv -t install "$pkg"; echo "::endgroup::"
 echo; [ $failed = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"
 exit $failed

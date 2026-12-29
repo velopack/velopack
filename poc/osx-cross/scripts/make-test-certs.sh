@@ -10,6 +10,7 @@ leaf() { # file, name, extended key usage
   printf 'basicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,%s\n' "$3" > "$1.ext"
   openssl x509 -req -in "$1.csr" -CA ca.pem -CAkey ca.key -CAcreateserial -days 7 -extfile "$1.ext" -out "$1.pem" 2>/dev/null
   openssl pkcs12 -export -legacy -inkey "$1.key" -in "$1.pem" -out "$1.p12" -passout file:password.txt
+  openssl pkcs12 -export -legacy -inkey "$1.key" -in "$1.pem" -certfile ca.pem -out "$1-chain.p12" -passout file:password.txt
 }
 leaf app "Developer ID Application" codeSigning
 leaf installer "Developer ID Installer" 1.2.840.113635.100.4.13

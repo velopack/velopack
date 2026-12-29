@@ -8,7 +8,8 @@ static Identity LoadIdentity(string[] a)
     if (a.Length == 0) return new Identity(null, [], null);
     var chain = new X509Certificate2Collection();
     chain.ImportFromPemFile(a[2]);
-    return new Identity(X509CertificateLoader.LoadPkcs12FromFile(a[0], File.ReadAllText(a[1]).TrimEnd(), OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet),
+    return new Identity(X509CertificateLoader.LoadPkcs12FromFile(a[0], File.ReadAllText(a[1]).TrimEnd(), 
+            OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet),
         chain, a[3] == "none" ? null : a[3]);
 }
 

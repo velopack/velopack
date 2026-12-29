@@ -1,3 +1,4 @@
+#nullable enable
 using System.Buffers.Binary;
 using System.Formats.Asn1;
 using System.Net.Http.Headers;
@@ -12,9 +13,20 @@ namespace OsxManaged;
 /// <summary>What a signature is made with. No certificate means ad-hoc.</summary>
 public record Identity(X509Certificate2? Certificate, X509Certificate2Collection Chain, string? TimestampUrl)
 {
-    // macOS kills code that has a team id but no certificate from Apple, so codesign leaves it out as well
-    public string? TeamId => Certificate?.Issuer.Contains("O=Apple Inc.") != true ? null : Certificate.SubjectName.EnumerateRelativeDistinguishedNames()
-        .FirstOrDefault(r => r.GetSingleElementType().Value == "2.5.4.11")?.GetSingleElementValue();
+    /// <summary>As codesign does, only for certificates Apple issued, which have one of its marker extensions.</summary>
+    public string? TeamId => Certificate?.Extensions.Any(e => e.Oid!.Value!.StartsWith("1.2.840.113635.100.6.1.", StringComparison.Ordinal)) != true
+        ? null
+        : Certificate.SubjectName.EnumerateRelativeDistinguishedNames()
+            .FirstOrDefault(r => !r.HasMultipleElements && r.GetSingleElementType().Value == "2.5.4.11")?.GetSingleElementValue();
+
+    /// <summary>Opens a p12 with the certificate, its key and optionally the rest of the chain.</summary>
+    public static Identity FromP12(string path, string password, string? timestampUrl)
+    {
+        var flags = OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet;
+        var all = X509CertificateLoader.LoadPkcs12CollectionFromFile(path, password, flags);
+        var leaf = all.FirstOrDefault(c => c.HasPrivateKey) ?? throw new InvalidDataException($"{path} has no private key");
+        return new Identity(leaf, [.. all.Where(c => c != leaf)], timestampUrl);
+    }
 
     /// <summary>A detached CMS signature over a code directory, or over the checksum of a xar.</summary>
     public byte[] Sign(byte[] content, params CryptographicAttributeObject[] attributes)
@@ -90,16 +102,17 @@ public static class MachO
             file = ms.ToArray();
         }
 
-        // A new file, not a rewrite: the kernel caches signatures per inode.
+        // A new file, not a rewrite: the kernel caches signatures per inode. The original may be read-only.
         var tmp = path + ".signing";
-        File.Copy(path, tmp);
         File.WriteAllBytes(tmp, file);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, File.GetUnixFileMode(path));
         File.Move(tmp, path, true);
         return hashes;
     }
 
     private static byte[] SignSlice(byte[] m, string identifier, Identity id, string? entitlements, byte[]? info, byte[]? resources, List<string> hashes)
     {
+        if (m.Length < 32 || BinaryPrimitives.ReadUInt32BigEndian(m) != 0xcffaedfe) throw new NotSupportedException("only 64-bit code can be signed");
         uint U32(int at) => BinaryPrimitives.ReadUInt32LittleEndian(m.AsSpan(at));
         ulong U64(int at) => BinaryPrimitives.ReadUInt64LittleEndian(m.AsSpan(at));
         int ncmds = (int) U32(16), end = 32 + (int) U32(20), signature = -1, linkedit = -1, firstSection = int.MaxValue;
@@ -115,14 +128,19 @@ public static class MachO
                 if (name == "__LINKEDIT") linkedit = at;
                 if (name == "__TEXT") (textOffset, textSize) = (U64(at + 40), U64(at + 48));
                 for (int s = 0; s < U32(at + 64); s++) {
-                    var offset = (int) U32(at + 72 + s * 80 + 48);
+                    var section = at + 72 + s * 80;
+                    var offset = (int) U32(section + 48);
                     if (offset > 0) firstSection = Math.Min(firstSection, offset);
+                    // the Info.plist of a tool that is a single file
+                    if (name == "__TEXT" && Encoding.ASCII.GetString(m, section, 16).TrimEnd('\0') == "__info_plist")
+                        info ??= m.AsSpan(offset, (int) U64(section + 40)).ToArray();
                 }
                 break;
             }
         }
 
         if (linkedit < 0) throw new InvalidDataException("Mach-O without __LINKEDIT");
+        if (signature >= 0 && (long) U32(signature + 8) + U32(signature + 12) + 16 < m.Length) throw new InvalidDataException("data after the signature");
         var codeLimit = signature >= 0 ? (int) U32(signature + 8) : (m.Length + 15) & ~15;
         if (signature < 0) {
             if (end + 16 > firstSection) throw new InvalidDataException("no room for a signature load command");
@@ -187,7 +205,9 @@ public static class MachO
         var blobs = new List<(uint Slot, byte[] Data)> { (0, cd), (2, requirements) };
         if (xml != null) blobs.Add((5, xml));
         if (der != null) blobs.Add((7, der));
-        if (id.Certificate != null) {
+        if (id.Certificate == null) {
+            blobs.Add((0x10000, Blob(0xfade0b01, []))); // as codesign does
+        } else {
             var plist = $"""
                 <?xml version="1.0" encoding="UTF-8"?>
                 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

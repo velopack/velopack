@@ -17,11 +17,11 @@ cp "$here/../target/release/osx-cross" "$helpers/"
 printf 'Welcome to <b>Hello & co</b>' > "$out/welcome.html"
 for version in 1.0.0 1.0.1; do
   "$here/make-test-app.sh" "$out/publish-$version" osx-arm64 $version
-  dotnet "$repo/build/Debug/net10.0/vpk.dll" [osx] pack --packId com.velopack.hello --packVersion $version \
+  dotnet "$repo/build/Debug/net10.0/vpk.dll" [osx] pack --packId com.velopack.hello --bundleId com.velopack.hello --packVersion $version \
     --packDir "$out/publish-$version" --mainExe Hello --packTitle "Hello App's Ünï" --outputDir "$out/releases" \
     --runtime osx-arm64 --instWelcome "$out/welcome.html" \
-    --signP12File "$out/certs/app.p12" --signInstallP12File "$out/certs/installer.p12" \
-    --signP12PasswordFile "$out/certs/password.txt" --signTimestampUrl none "${@:2}"
+    --signP12File "$out/certs/app-chain.p12" --signInstallP12File "$out/certs/installer-chain.p12" \
+    --signP12PasswordFile "$out/certs/password.txt" --signTimestampUrl "${TIMESTAMP_URL:-none}" "${@:2}"
 done
 # A pre-made bundle with the kinds of nested code that make signing hard: a versioned framework, a helper app, a plug-in
 # directory with loose libraries (as Xamarin's MonoBundle), and directories with dots in their names.
@@ -36,8 +36,8 @@ ln -s A "$v/Current"; ln -s Versions/Current/Test "$v/../Test"; ln -s Versions/C
 cp "$helpers/update" "$c/Frameworks/Helper.app/Contents/MacOS/Helper"; plist com.velopack.helper Helper APPL > "$c/Frameworks/Helper.app/Contents/Info.plist"
 cp "$pub/libSystem.Native.dylib" "$pub/Hello.dll" "$c/MonoBundle/"; echo text > "$c/MacOS/data.v1/sub/a b.txt"
 dotnet "$repo/build/Debug/net10.0/vpk.dll" [osx] pack --packId com.velopack.nested --packVersion 1.0.0 --packDir "$(dirname "$c")" \
-  --mainExe Hello --packTitle Nested --outputDir "$out/nested" --runtime osx-arm64 --signP12File "$out/certs/app.p12" \
-  --signP12PasswordFile "$out/certs/password.txt" --signTimestampUrl none
+  --mainExe Hello --packTitle Nested --outputDir "$out/nested" --runtime osx-arm64 --signP12File "$out/certs/app-chain.p12" \
+  --signP12PasswordFile "$out/certs/password.txt" --signTimestampUrl "${TIMESTAMP_URL:-none}"
 # without a certificate: ad-hoc
 dotnet "$repo/build/Debug/net10.0/vpk.dll" [osx] pack --packId com.velopack.adhoc --packVersion 1.0.0 --packDir "$pub" --mainExe Hello \
   --outputDir "$out/adhoc" --runtime osx-arm64 --noInst

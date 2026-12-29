@@ -1,3 +1,4 @@
+#nullable enable
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,7 +10,7 @@ namespace OsxManaged;
 public class Bundle(Identity id, string entitlements, string updateEntitlements)
 {
     private static readonly Regex NestedDir = new("^(Frameworks|SharedFrameworks|PlugIns|Plug-ins|XPCServices|Helpers|MacOS|Library/(Automator|Spotlight|LoginItems))/");
-    private static readonly string[] Extensions = [".app", ".framework", ".appex", ".xpc", ".bundle", ".plugin"];
+    private static readonly string[] Extensions = [".app", ".framework", ".appex", ".xpc", ".bundle", ".plugin", ".kext", ".systemextension"];
 
     private static bool IsBundle(string dir) => Extensions.Contains(Path.GetExtension(dir).ToLowerInvariant());
 
@@ -38,21 +39,40 @@ public class Bundle(Identity id, string entitlements, string updateEntitlements)
         </dict>
         """;
 
-    public static Dictionary<string, string> ReadPlist(string path) =>
-        XDocument.Load(path).Root!.Element("dict")!.Elements().Chunk(2).ToDictionary(p => p[0].Value, p => p[1].Value);
+    public static Dictionary<string, string> ReadPlist(string path)
+    {
+        if (File.ReadAllBytes(path).AsSpan().StartsWith("bplist"u8)) throw new NotSupportedException($"{path} is a binary property list");
+        return XDocument.Load(path).Root!.Element("dict")!.Elements().Chunk(2).ToDictionary(p => p[0].Value, p => p[1].Value);
+    }
 
-    public List<string> Sign(string path, bool isHelper = false)
+    private record Layout(string Root, string InfoPath, Dictionary<string, string> Info, string Main);
+
+    /// <summary>Null if there is nothing to sign, e.g. a .bundle which only has resources.</summary>
+    private static Layout? Find(string path)
+    {
+        var versions = Path.Combine(path, "Versions");
+        var isFramework = Directory.Exists(versions);
+        var root = isFramework ? new DirectoryInfo(Path.Combine(versions, "Current")).ResolveLinkTarget(true)?.FullName : Path.Combine(path, "Contents");
+        if (root == null) return null;
+        var infoPath = new[] { "Info.plist", "Resources/Info.plist" }.Select(p => Path.Combine(root, p)).FirstOrDefault(File.Exists);
+        if (infoPath == null) return null;
+        var info = ReadPlist(infoPath);
+        return info.TryGetValue("CFBundleExecutable", out var exe) ? new(root, infoPath, info, Path.Combine(root, isFramework ? "" : "MacOS", exe)) : null;
+    }
+
+    public List<string> Sign(string path)
     {
         path = Path.GetFullPath(path);
-        var versions = Path.Combine(path, "Versions");
-        var root = Directory.Exists(versions) ? Path.Combine(versions, new DirectoryInfo(Path.Combine(versions, "Current")).LinkTarget!) : Path.Combine(path, "Contents");
-        var infoPath = new[] { "Info.plist", "Resources/Info.plist" }.Select(p => Path.Combine(root, p)).First(File.Exists);
-        var info = ReadPlist(infoPath);
-        var main = Path.Combine(root, Directory.Exists(versions) ? "" : "MacOS", info["CFBundleExecutable"]);
-        if (!isHelper && Environment.GetEnvironmentVariable("RELOCATE") != null) Relocate(Path.Combine(root, "MacOS"), Path.Combine(root, "Resources", "MacOS"));
+        return Sign(Find(path) ?? throw new InvalidDataException($"{path} is not a bundle with an executable"));
+    }
+
+    private List<string> Sign(Layout bundle)
+    {
+        var (root, infoPath, info, main) = bundle;
+        if (Directory.Exists(Path.Combine(root, "MacOS"))) Relocate(Path.Combine(root, "MacOS"), Path.Combine(root, "Resources", "MacOS"));
 
         StringBuilder files = new(), files2 = new();
-        Seal(root, "");
+        Seal(root, "", false);
         var seal = Encoding.UTF8.GetBytes(
             $"""
             <?xml version="1.0" encoding="UTF-8"?>
@@ -65,38 +85,48 @@ public class Bundle(Identity id, string entitlements, string updateEntitlements)
             """);
         Directory.CreateDirectory(Path.Combine(root, "_CodeSignature"));
         File.WriteAllBytes(Path.Combine(root, "_CodeSignature", "CodeResources"), seal);
-        var isApp = !Directory.Exists(versions);
-        return MachO.Sign(main, info["CFBundleIdentifier"], id, isApp ? entitlements : null, File.ReadAllBytes(infoPath), seal);
+        return MachO.Sign(main, info["CFBundleIdentifier"], id, MachO.IsExecutable(File.ReadAllBytes(main)) ? entitlements : null,
+            File.ReadAllBytes(infoPath), seal);
 
-        void Seal(string dir, string prefix)
+        void Seal(string dir, string prefix, bool isSigned)
         {
             foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos().OrderBy(e => e.Name, StringComparer.Ordinal)) {
                 var rel = prefix + e.Name;
-                var nested = (NestedDir.IsMatch(rel) || prefix == "") && !rel.StartsWith("Resources/", StringComparison.Ordinal);
+                var isSymbols = Regex.IsMatch(rel, @"\.dSYM($|/)");
+                var nested = (NestedDir.IsMatch(rel) || prefix == "") && !isSymbols;
+                var isLocalized = Regex.IsMatch(rel, @"^Resources/.*\.lproj/") && !rel.StartsWith("Resources/Base.lproj/", StringComparison.Ordinal);
+                var optional = isLocalized ? "<key>optional</key><true/>" : "";
                 if (e.LinkTarget is { } link) {
-                    Entry(rel, $"<key>symlink</key><string>{Xml(link.Replace('\\', '/'))}</string>");
+                    Entry(rel, $"<key>symlink</key><string>{Xml(link.Replace('\\', '/'))}</string>{optional}");
                 } else if (e is DirectoryInfo) {
                     if (rel == "_CodeSignature") continue;
-                    if (IsBundle(rel)) {
-                        var hashes = Sign(e.FullName, true);
-                        if (nested) { Code(rel, hashes); continue; }
+                    var isCode = false;
+                    if (!isSigned && !isSymbols && IsBundle(rel)) {
+                        if (Find(e.FullName) is { } inner) {
+                            var hashes = Sign(inner);
+                            isCode = true;
+                            if (nested) { Code(rel, hashes); continue; }
+                        } else if (nested) {
+                            throw new NotSupportedException($"{e.FullName} is where code belongs, but is not a bundle with an executable and an Info.plist");
+                        }
                     }
-                    Seal(e.FullName, rel + "/");
-                } else if (e.FullName != main && rel is not ("Info.plist" or "PkgInfo") && e.Name != ".DS_Store") {
-                    if (MachO.Is(e.FullName) && !InSignedBundle(rel)) {
+                    Seal(e.FullName, rel + "/", isSigned || isCode);
+                } else if (e.FullName != main && rel is not ("Info.plist" or "PkgInfo") && !(isLocalized && e.Name == "locversion.plist")) {
+                    if (!isSigned && !isSymbols && MachO.Is(e.FullName)) {
                         var own = !MachO.IsExecutable(File.ReadAllBytes(e.FullName)) ? null : e.Name == "UpdateMac" ? updateEntitlements : entitlements;
                         var hashes = MachO.Sign(e.FullName, Path.GetFileNameWithoutExtension(e.Name), id, own);
                         if (nested) { Code(rel, hashes); continue; }
                     }
                     var data = File.ReadAllBytes(e.FullName);
-                    if (rel.StartsWith("Resources/", StringComparison.Ordinal))
-                        files.Append($"<key>{Xml(rel)}</key><data>{Convert.ToBase64String(SHA1.HashData(data))}</data>\n");
-                    Entry(rel, $"<key>hash2</key><data>{Convert.ToBase64String(SHA256.HashData(data))}</data>");
+                    if (rel.StartsWith("Resources/", StringComparison.Ordinal) || rel == "version.plist") {
+                        var hash = $"<data>{Convert.ToBase64String(SHA1.HashData(data))}</data>";
+                        files.Append($"<key>{Xml(rel)}</key>{(isLocalized ? $"<dict><key>hash</key>{hash}{optional}</dict>" : hash)}\n");
+                    }
+                    if (e.Name != ".DS_Store") Entry(rel, $"<key>hash2</key><data>{Convert.ToBase64String(SHA256.HashData(data))}</data>{optional}");
                 }
             }
         }
 
-        bool InSignedBundle(string rel) => rel.Split('/').SkipLast(1).Any(IsBundle);
         void Entry(string rel, string xml) => files2.Append($"<key>{Xml(rel)}</key><dict>{xml}</dict>\n");
         void Code(string rel, List<string> hashes) => Entry(rel,
             $"<key>cdhash</key><data>{Convert.ToBase64String(Convert.FromHexString(hashes[0]))}</data>" +
@@ -105,27 +135,23 @@ public class Bundle(Identity id, string entitlements, string updateEntitlements)
 
     public static string Xml(string s) => new XText(s).ToString().Replace("\"", "&quot;");
 
-    /// <summary>Moves what is not code out of Contents/MacOS and links to it, see relocate() in poc/osx-cross/src/sign.rs.</summary>
+    /// <summary>
+    /// Moves directories with a dot in their name from Contents/MacOS to Contents/Resources/MacOS and links to them, because
+    /// codesign takes those for bundles. Everything else stays: a file that is not code is sealed by its hash where it is.
+    /// Apple's codesign writes a signature to the file's extended attributes instead, which zips and nupkgs lose, but accepts
+    /// this. Moving single files is not an option: .NET resolves the link to App.dll and looks for the runtime next to its target.
+    /// </summary>
     private static void Relocate(string dir, string dest, int depth = 0)
     {
-        bool HasCode(DirectoryInfo d) => d.EnumerateFileSystemInfos().Any(e =>
-            e.LinkTarget == null && (e is DirectoryInfo s ? IsBundle(s.Name) || HasCode(s) : MachO.Is(e.FullName)));
-
-        foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos().ToList()) {
+        foreach (var e in new DirectoryInfo(dir).EnumerateDirectories().ToList()) {
             if (e.LinkTarget != null) continue;
             string from = e.FullName, to = Path.Combine(dest, e.Name), up = string.Concat(Enumerable.Repeat("../", depth + 1));
             var tail = string.Join('/', to.Split(Path.DirectorySeparatorChar, '/').TakeLast(depth + 1));
-            if (e is DirectoryInfo d) {
-                if (IsBundle(e.Name)) continue;
-                if (HasCode(d)) { Relocate(from, to, depth + 1); continue; }
-                Directory.CreateDirectory(dest);
-                Directory.Move(from, to);
-                Directory.CreateSymbolicLink(from, $"{up}Resources/MacOS/{tail}");
-            } else if (!MachO.Is(from)) {
-                Directory.CreateDirectory(dest);
-                File.Move(from, to);
-                File.CreateSymbolicLink(from, $"{up}Resources/MacOS/{tail}");
-            }
+            if (IsBundle(e.Name)) continue;
+            if (!e.Name.Contains('.')) { Relocate(from, to, depth + 1); continue; }
+            Directory.CreateDirectory(dest);
+            Directory.Move(from, to);
+            Directory.CreateSymbolicLink(from, $"{up}Resources/MacOS/{tail}");
         }
     }
 }

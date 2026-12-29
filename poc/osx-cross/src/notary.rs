@@ -56,6 +56,10 @@ impl NotarizeArgs {
     fn get(&self, path: &str) -> Result<Value> {
         let mut r = ureq::get(format!("{}{path}", self.api_url))
             .header("Authorization", format!("Bearer {}", self.token()?))
+            // Without it, one connection that hangs would outlive --timeout-minutes.
+            .config()
+            .timeout_global(Some(Duration::from_secs(60)))
+            .build()
             .call()?;
         Ok(r.body_mut().read_json()?)
     }

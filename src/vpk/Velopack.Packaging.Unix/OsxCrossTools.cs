@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using OsxManaged;
 using Velopack.Packaging.Unix.Commands;
 using Velopack.Util;
 
@@ -6,7 +7,8 @@ namespace Velopack.Packaging.Unix;
 
 /// <summary>
 /// Stands in for <see cref="OsxBuildTools"/> where Apple's tools do not exist, or cannot be used because the certificates
-/// are files. Everything is done by the bundled 'osx-cross' executable (poc/osx-cross).
+/// are files. Signing and the .pkg are managed code (poc/osx-managed); the bundled 'osx-cross' executable (poc/osx-cross) still
+/// does the zip, notarization, stapling and reading a .pkg.
 /// </summary>
 public class OsxCrossTools(ILogger log, OsxPackOptions options)
 {
@@ -17,11 +19,11 @@ public class OsxCrossTools(ILogger log, OsxPackOptions options)
 
     private void Run(params string[] args) => log.LogDebug(Exe.InvokeAndThrowIfNonZero(HelperFile.OsxCrossPath, args, null));
 
-    private string[] Identity(string p12File)
+    private Identity LoadIdentity(string p12File)
     {
-        if (p12File == null) return [];
-        string[] timestamp = options.SignTimestampUrl == null ? [] : ["--timestamp-url", options.SignTimestampUrl];
-        return ["--p12-file", p12File, "--p12-password-file", options.SignP12PasswordFile, .. timestamp];
+        if (p12File == null) return new Identity(null, [], null);
+        var timestampUrl = options.SignTimestampUrl switch { null => "http://timestamp.apple.com/ts01", "none" => null, var url => url };
+        return Identity.FromP12(p12File, File.ReadAllText(options.SignP12PasswordFile).TrimEnd('\r', '\n'), timestampUrl);
     }
 
     private void Notarize(string upload, string staple)
@@ -39,9 +41,8 @@ public class OsxCrossTools(ILogger log, OsxPackOptions options)
         }
 
         var entitlements = options.SignEntitlements ?? HelperFile.VelopackEntitlements;
-        string[] shallow = options.SignDisableDeep ? ["--shallow"] : [];
-        Run(["sign", appPath, "--entitlements", entitlements, "--update-entitlements", HelperFile.VelopackEntitlements,
-            .. shallow, .. Identity(options.SignP12File)]);
+        if (options.SignDisableDeep) throw new NotSupportedException("--signDisableDeep is not part of this proof of concept.");
+        new Bundle(LoadIdentity(options.SignP12File), File.ReadAllText(entitlements), File.ReadAllText(HelperFile.VelopackEntitlements)).Sign(appPath);
         progress(50);
 
         if (options.SignP12File != null && options.NotaryKeyFile != null) {
@@ -62,9 +63,7 @@ public class OsxCrossTools(ILogger log, OsxPackOptions options)
         var postinstall = Path.Combine(tmp, "postinstall");
         File.WriteAllText(postinstall, OsxBuildTools.GetPostInstallScript(appId, Path.GetFileName(appPath)));
 
-        var pageArgs = pages.Where(p => !String.IsNullOrEmpty(p.Value)).SelectMany(p => new[] { "--" + p.Key, p.Value });
-        Run(["pkg", "--app", appPath, "--title", title, "--postinstall", postinstall, "--out", outputPkg,
-            .. pageArgs, .. Identity(options.SignInstallP12File)]);
+        FlatPackage.Build(appPath, title, postinstall, outputPkg, LoadIdentity(options.SignInstallP12File), pages);
 
         if (options.SignInstallP12File != null && options.NotaryKeyFile != null) {
             Notarize(outputPkg, outputPkg);
