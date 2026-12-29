@@ -52,7 +52,7 @@ public class LocalObjectStoreClient(DirectoryInfo targetPath, ILogger logger)
 {
     protected override Task<RemoteObjectInfo> GetRemoteObjectInfoAsync(string key)
     {
-        var target = Path.Combine(targetPath.FullName, key);
+        var target = Resolve(key);
         if (!File.Exists(target)) {
             return Task.FromResult<RemoteObjectInfo>(null);
         }
@@ -63,34 +63,43 @@ public class LocalObjectStoreClient(DirectoryInfo targetPath, ILogger logger)
 
     protected override Task UploadObjectCoreAsync(string key, FileInfo file, bool overwriteRemote, bool noCache)
     {
-        var target = Path.Combine(targetPath.FullName, key);
+        var target = Resolve(key);
         File.Copy(file.FullName, target, overwriteRemote);
         return Task.CompletedTask;
     }
 
     protected override Task<byte[]> GetObjectBytesCoreAsync(string key)
     {
-        var target = Path.Combine(targetPath.FullName, key);
+        var target = Resolve(key);
         return File.ReadAllBytesAsync(target);
     }
 
     protected override Task DownloadToFileCoreAsync(string key, string filePath)
     {
-        var target = Path.Combine(targetPath.FullName, key);
+        var target = Resolve(key);
         File.Copy(target, filePath, true);
         return Task.CompletedTask;
     }
 
     protected override Task DeleteObjectCoreAsync(string key)
     {
-        var target = Path.Combine(targetPath.FullName, key);
-        IoUtil.DeleteFileOrDirectoryHard(target);
+        var target = Resolve(key);
+        if (File.Exists(target)) File.Delete(target);
         return Task.CompletedTask;
     }
 
     protected override bool IsNotFoundException(Exception ex)
     {
         return ex is FileNotFoundException or DirectoryNotFoundException;
+    }
+
+    /// <summary> The file of an object. A key can come from a feed, which must not name anything outside of the target directory. </summary>
+    private string Resolve(string key)
+    {
+        var target = Path.Combine(targetPath.FullName, key);
+        return PathUtil.IsFileInDirectory(target, targetPath.FullName)
+            ? target
+            : throw new UserInfoException($"The file '{key}' is not in the directory '{targetPath.FullName}'.");
     }
 }
 

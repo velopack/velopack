@@ -235,6 +235,21 @@ public class DownloadRangeTests
         var missing = new VelopackAsset { FileName = "missing.nupkg" };
         await Assert.ThrowsAsync<NotSupportedException>(() => source.DownloadReleaseEntryRange(null!, missing, 0, 3));
 
+        // a package can be in a sub-folder, but not outside of the folder
+        Directory.CreateDirectory(Path.Combine(dir, "feed", "sub"));
+        File.Copy(Path.Combine(dir, "pkg.nupkg"), Path.Combine(dir, "feed", "sub", "pkg.nupkg"));
+        var feed = new SimpleFileSource(new DirectoryInfo(Path.Combine(dir, "feed")));
+        var target = Path.Combine(dir, "target");
+        await feed.DownloadReleaseEntry(null!, new VelopackAsset { FileName = "sub/pkg.nupkg" }, target, _ => { }, default);
+        Assert.Equal(Content, File.ReadAllText(target));
+        File.Delete(target);
+        foreach (var name in new[] { "../pkg.nupkg", "sub/../../pkg.nupkg", Path.Combine(dir, "pkg.nupkg") }) {
+            var outside = new VelopackAsset { FileName = name };
+            await Assert.ThrowsAsync<NotSupportedException>(() => feed.DownloadReleaseEntryRange(null!, outside, 0, 3));
+            await Assert.ThrowsAsync<NotSupportedException>(async () => await feed.DownloadReleaseEntry(null!, outside, target, _ => { }, default));
+            Assert.False(File.Exists(target));
+        }
+
         // a folder that is not there can be a share that comes back, so that is tried again
         var gone = new SimpleFileSource(new DirectoryInfo(Path.Combine(dir, "gone")));
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => gone.DownloadReleaseEntryRange(null!, asset, 0, 3));

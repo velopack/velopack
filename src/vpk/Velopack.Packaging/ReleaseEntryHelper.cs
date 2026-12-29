@@ -22,16 +22,22 @@ public class ReleaseEntryHelper
     public static async Task<ReleaseEntryHelper> CreateAsync(string outputDir, string channel, ILogger logger, RuntimeOs os)
     {
         channel ??= DefaultName.GetDefaultChannel(os);
-        var releases = await GetReleasesFromDirAsync(outputDir).ConfigureAwait(false);
+        var releases = await GetReleasesFromDirAsync(outputDir, logger).ConfigureAwait(false);
         return new ReleaseEntryHelper(channel, logger, releases);
     }
 
-    private static async Task<Dictionary<string, List<VelopackAsset>>> GetReleasesFromDirAsync(string dir)
+    private static async Task<Dictionary<string, List<VelopackAsset>>> GetReleasesFromDirAsync(string dir, ILogger logger)
     {
         var rel = new Dictionary<string, List<VelopackAsset>>(StringComparer.OrdinalIgnoreCase);
         foreach (var releaseFile in Directory.EnumerateFiles(dir, "*.nupkg")) {
             var zip = new ZipPackage(releaseFile);
             var ch = zip.Channel ?? DefaultName.GetDefaultChannel(VelopackRuntimeInfo.SystemOs);
+            if (!NugetUtil.IsValidNuGetId(ch)) {
+                // the files of a channel are named after it
+                logger.Warn($"Skipping '{releaseFile}', because its channel '{ch}' is not a valid name.");
+                continue;
+            }
+
             if (!rel.ContainsKey(ch))
                 rel[ch] = new List<VelopackAsset>();
             rel[ch].Add(await VelopackAsset.FromZipPackageGenerateChecksumAsync(zip).ConfigureAwait(false));
@@ -83,7 +89,7 @@ public class ReleaseEntryHelper
 
     public static async Task UpdateReleaseFilesAsync(string outputDir, ILogger log)
     {
-        var releases = await GetReleasesFromDirAsync(outputDir).ConfigureAwait(false);
+        var releases = await GetReleasesFromDirAsync(outputDir, log).ConfigureAwait(false);
         foreach (var releaseFile in Directory.EnumerateFiles(outputDir, "RELEASES*")) {
             File.Delete(releaseFile);
         }

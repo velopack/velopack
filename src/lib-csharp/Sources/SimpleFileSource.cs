@@ -74,7 +74,7 @@ namespace Velopack.Sources
         /// <inheritdoc />
         public virtual Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken)
         {
-            var releasePath = Path.Combine(BaseDirectory.FullName, releaseEntry.FileName);
+            var releasePath = GetReleasePath(releaseEntry);
             if (!File.Exists(releasePath))
                 throw new Exception($"The file '{releasePath}' does not exist. The packages directory is invalid.");
 
@@ -87,7 +87,7 @@ namespace Velopack.Sources
         public virtual async Task<byte[]> DownloadReleaseEntryRange(IVelopackLogger logger, VelopackAsset releaseEntry, long offset, int length,
             CancellationToken cancelToken = default)
         {
-            var releasePath = Path.Combine(BaseDirectory.FullName, releaseEntry.FileName);
+            var releasePath = GetReleasePath(releaseEntry);
             using var fs = OpenRelease(releasePath);
             if (offset < 0 || offset + length > fs.Length) {
                 throw new NotSupportedException($"The file '{releasePath}' does not have {length} bytes at {offset}.");
@@ -102,6 +102,15 @@ namespace Velopack.Sources
             }
 
             return bytes;
+        }
+
+        /// <summary> The feed can name a package in a sub-folder, but none outside of the directory. </summary>
+        private string GetReleasePath(VelopackAsset releaseEntry)
+        {
+            var releasePath = Path.Combine(BaseDirectory.FullName, releaseEntry.FileName);
+            return PathUtil.IsFileInDirectory(releasePath, BaseDirectory.FullName)
+                ? releasePath
+                : throw new NotSupportedException($"The package '{releaseEntry.FileName}' is not in the directory '{BaseDirectory.FullName}'.");
         }
 
         private static FileStream OpenRelease(string releasePath)

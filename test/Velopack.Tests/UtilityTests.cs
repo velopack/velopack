@@ -55,6 +55,10 @@ public class UtilityTests
     [InlineData("https://cdn.example.com/releases/App-1.20.0-full.nupkg", "App-1.20.0-full.nupkg")]
     [InlineData("../../App-1.20.0-full.nupkg", "App-1.20.0-full.nupkg")]
     [InlineData("/etc/App-1.20.0-full.nupkg", "App-1.20.0-full.nupkg")]
+    [InlineData("", "_")]
+    [InlineData(".", "_")]
+    [InlineData("a/..", "_")]
+    [InlineData("releases/", "_")]
     public void SafeFilenameKeepsOnlyTheLastSegment(string input, string expected)
     {
         // the rust library's misc::get_safe_filename must agree with this, both store assets by this name

@@ -79,7 +79,7 @@ namespace Velopack.Util
                 safeFileName = safeName.ToString();
             }
 
-            return safeFileName;
+            return safeFileName is "" or "." or ".." ? "_" : safeFileName;
         }
 
         private static readonly string[] peExtensions = new[] { ".exe", ".dll", ".node" };

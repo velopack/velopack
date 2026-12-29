@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Microsoft.Extensions.Logging.Abstractions;
 using Velopack.Util;
 
@@ -34,6 +35,25 @@ public class ReleaseEntryHelperTests
         var delta = Assert.Single(merged, a => a.Type == VelopackAssetType.Delta);
         Assert.Equal("MyApp-2.0.0-delta.nupkg", delta.FileName);
         Assert.Contains(merged, a => a.FileName == "MyApp-3.0.0-full.nupkg");
+    }
+
+    [Fact]
+    public async Task PackageWhoseChannelIsNotANameIsSkipped()
+    {
+        using var _ = TempUtil.GetTempDirectory(out var dir);
+        var releaseDir = Directory.CreateDirectory(Path.Combine(dir, "releases")).FullName;
+        foreach (var (name, channel) in new[] { ("good", "stable"), ("bad", "/../../outside") }) {
+            using var zip = ZipFile.Open(Path.Combine(releaseDir, $"{name}.nupkg"), ZipArchiveMode.Create);
+            using var writer = new StreamWriter(zip.CreateEntry("MyApp.nuspec").Open());
+            writer.Write($"<package><metadata><id>MyApp</id><version>1.0.0</version><channel>{channel}</channel></metadata></package>");
+        }
+
+        await ReleaseEntryHelper.UpdateReleaseFilesAsync(releaseDir, NullLogger.Instance);
+
+        Assert.Equal([releaseDir], Directory.GetFileSystemEntries(dir));
+        Assert.Equal(
+            ["RELEASES-stable", "bad.nupkg", "good.nupkg", "releases.stable.json"],
+            Directory.GetFiles(releaseDir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
     [Fact]

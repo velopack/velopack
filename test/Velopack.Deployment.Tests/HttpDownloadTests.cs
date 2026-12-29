@@ -63,6 +63,28 @@ public class HttpDownloadTests
     }
 
     [Fact]
+    public async Task PackageIsSavedInTheReleaseDirWhateverItsNameInTheFeed()
+    {
+        using var log = CreateLogger();
+        var pack = ReleaseFixtures.GetCachedPack(AppId, Channel, log, "1.0.0");
+        try {
+            var name = $"{AppId}-1.0.0-{Channel}-full.nupkg";
+            var feed = Path.Combine(pack.ReleaseDir, $"releases.{Channel}.json");
+            File.WriteAllText(feed, File.ReadAllText(feed).Replace($"\"{name}\"", $"\"../{name}\""));
+            using var server = new StaticFileServer(pack.ReleaseDir, log);
+            using var _1 = TempUtil.GetTempDirectory(out var dir);
+            var downloadDir = Path.Combine(dir, "releases");
+
+            await RunDownloadAsync(log, server.BaseUrl, downloadDir);
+
+            Assert.Equal([downloadDir], Directory.GetFileSystemEntries(dir));
+            Assert.Equal([Path.Combine(downloadDir, name)], Directory.GetFiles(downloadDir));
+        } finally {
+            try { Directory.Delete(pack.ReleaseDir, true); } catch { /* best-effort */ }
+        }
+    }
+
+    [Fact]
     public async Task CustomHeadersAreSent()
     {
         using var log = CreateLogger();

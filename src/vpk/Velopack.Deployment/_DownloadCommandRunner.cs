@@ -27,8 +27,9 @@ public abstract class DownloadCommandRunner<TOpt, TValidator>(ILogger logger) : 
         }
 
         options.ReleaseDir.Create();
-        var path = Path.Combine(options.ReleaseDir.FullName, latest.FileName);
-        var incomplete = Path.Combine(options.ReleaseDir.FullName, latest.FileName + ".incomplete");
+        // the feed can name a package in a sub-folder or at a URL, but the release directory is flat
+        var path = Path.Combine(options.ReleaseDir.FullName, PathUtil.GetSafeFilename(latest.FileName));
+        var incomplete = path + ".incomplete";
 
         if (File.Exists(path)) {
             Log.Warn($"File '{path}' already exists on disk. Verifying checksum...");
