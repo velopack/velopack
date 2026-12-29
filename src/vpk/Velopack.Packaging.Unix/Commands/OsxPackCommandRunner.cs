@@ -2,11 +2,11 @@
 using Microsoft.Extensions.Logging;
 using Velopack.Core;
 using Velopack.Core.Abstractions;
+using Velopack.Packaging.Unix.Pkg;
 using Velopack.Util;
 
 namespace Velopack.Packaging.Unix.Commands;
 
-[SupportedOSPlatform("osx")]
 public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOptionsValidator>
 {
     public OsxPackCommandRunner(ILogger logger, IFancyConsole console)
@@ -19,8 +19,10 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         if (packDirectory.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase)) {
             Log.Warn("Extracting application bundle from .pkg installer. This is not recommended for production use.");
             var dir = Path.Combine(TempDir.FullName, "pkg_extract");
-            var helper = new OsxBuildTools(Log);
-            return helper.ExtractPkgToAppBundle(packDirectory, dir);
+            // pkgutil also knows the formats which vpk cannot read, so it is always used where it exists
+            return VelopackRuntimeInfo.IsOSX
+                ? new OsxBuildTools(Log).ExtractPkgToAppBundle(packDirectory, dir)
+                : FlatPackageReader.ExtractApp(packDirectory, dir, Log);
         }
         
         return packDirectory;
@@ -77,7 +79,20 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         return new[] { Path.Combine(packDirectory, mainExeName) };
     }
 
-    protected override Task CodeSign(Action<int> progress, string packDir)
+    [SupportedOSPlatformGuard("osx")]
+    private bool UseAppleTools => !OsxManagedTools.IsUsedFor(Options);
+
+    protected override async Task CodeSign(Action<int> progress, string packDir)
+    {
+        if (!UseAppleTools) {
+            await new OsxManagedTools(Options, Log).SignAppAsync(packDir, TempDir.FullName, progress);
+        } else {
+            CodeSignWithAppleTools(progress, packDir);
+        }
+    }
+
+    [SupportedOSPlatform("osx")]
+    private void CodeSignWithAppleTools(Action<int> progress, string packDir)
     {
         var helper = new OsxBuildTools(Log);
         var keychainPath = Options.Keychain;
@@ -155,14 +170,13 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         } else {
             Log.Warn("Package will not be signed or notarized. Missing the --signAppIdentity and --notaryProfile options.");
         }
-        return Task.CompletedTask;
     }
 
-    protected override Task CreateSetupPackage(Action<int> progress, string releasePkg, string packDir, string pkgPath, Func<string, VelopackAssetType, string> createAsset)
+    protected override async Task CreateSetupPackage(Action<int> progress, string releasePkg, string packDir, string pkgPath,
+        Func<string, VelopackAssetType, string> createAsset)
     {
         // create installer package, sign and notarize
         if (!Options.NoInst) {
-            var helper = new OsxBuildTools(Log);
             Dictionary<string, string> pkgContent = new() {
                 {"welcome", Options.InstWelcome },
                 {"license", Options.InstLicense },
@@ -173,6 +187,12 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
             var packTitle = Options.PackTitle ?? Options.PackId;
             var packId = Options.PackId;
 
+            if (!UseAppleTools) {
+                await new OsxManagedTools(Options, Log).CreateInstallerPkgAsync(packDir, packTitle, packId, pkgContent, pkgPath, progress);
+                return;
+            }
+
+            var helper = new OsxBuildTools(Log);
             if (!string.IsNullOrEmpty(Options.SignInstallIdentity) && !string.IsNullOrEmpty(Options.NotaryProfile)) {
                 helper.CreateInstallerPkg(packDir, packTitle, packId, pkgContent, pkgPath, Options.SignInstallIdentity, CoreUtil.CreateProgressDelegate(progress, 0, 60));
                 progress(-1); // indeterminate
@@ -188,14 +208,17 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
             }
         }
         progress(100);
-        return Task.CompletedTask;
     }
 
     protected override Task CreatePortablePackage(Action<int> progress, string packDir, string outputPath)
     {
         progress(-1); // indeterminate
-        var helper = new OsxBuildTools(Log);
-        helper.CreateDittoZip(packDir, outputPath);
+        if (!UseAppleTools) {
+            new OsxManagedTools(Options, Log).CreateZip(packDir, outputPath);
+        } else {
+            new OsxBuildTools(Log).CreateDittoZip(packDir, outputPath);
+        }
+
         progress(100);
         return Task.CompletedTask;
     }

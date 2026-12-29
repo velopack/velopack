@@ -5,6 +5,9 @@ namespace Velopack.Packaging.Unix.Commands;
 
 public class OsxPackOptions : OsxBundleOptions, IPackOptions
 {
+    /// <summary>The value of <see cref="SignTimestampUrl"/> which leaves out the timestamp.</summary>
+    public const string NoTimestamp = "none";
+
     public RID TargetRuntime { get; set; }
 
     public string ReleaseNotes { get; set; }
@@ -34,6 +37,20 @@ public class OsxPackOptions : OsxBundleOptions, IPackOptions
     public string NotaryProfile { get; set; }
 
     public string Keychain { get; set; }
+
+    public string SignP12File { get; set; }
+
+    public string SignInstallP12File { get; set; }
+
+    public string SignP12PasswordFile { get; set; }
+
+    public string SignTimestampUrl { get; set; }
+
+    public string NotaryKeyFile { get; set; }
+
+    public string NotaryKeyId { get; set; }
+
+    public string NotaryIssuer { get; set; }
 
     public string Channel { get; set; }
 
