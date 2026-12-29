@@ -1,8 +1,9 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
-using Velopack.Chunks;
 using Velopack.NuGet;
 using Velopack.Packaging.Chunking;
+using Velopack.Util;
 
 namespace Velopack.Packaging.Tests.Chunking;
 
@@ -18,8 +19,7 @@ internal static class ChunkTestTree
     };
 
     /// <summary>
-    /// The SplitMix64 stream of <paramref name="seed"/> as little-endian u64s, truncated to <paramref name="size"/> (the
-    /// spec's data generator).
+    /// The SplitMix64 stream of <paramref name="seed"/> as little-endian u64s, truncated to <paramref name="size"/>.
     /// </summary>
     public static byte[] RandomBytes(ulong seed, int size)
     {
@@ -52,9 +52,20 @@ internal static class ChunkTestTree
 
     public static byte[] Sha256(byte[] data) => SHA256.HashData(data);
 
-    public static string Hex(byte[] data) => Convert.ToHexString(data);
+    /// <summary>The plaintext of one chunk, given the package bytes its range covers.</summary>
+    public static byte[] DecodeChunk(byte[] data, bool deflated)
+    {
+        if (!deflated) return data;
+        using var inflater = new DeflateStream(new MemoryStream([.. data, 0x01, 0x00, 0x00, 0xFF, 0xFF]), CompressionMode.Decompress);
+        var plain = new MemoryStream();
+        inflater.CopyTo(plain);
+        return plain.ToArray();
+    }
 
-    public static string Nuspec(string id, string version, string channel = "win", string mainExe = "MyApp.exe")
+    /// <summary>The record index of a path, or -1.</summary>
+    public static int IndexOf(this ChunkIndex index, string path) => index.Content.Files.ToList().FindIndex(f => f.Path == path);
+
+    public static string Nuspec(string id, string version, string os = "win", string mainExe = "MyApp.exe")
     {
         return $"""
             <?xml version="1.0" encoding="utf-8"?>
@@ -65,10 +76,10 @@ internal static class ChunkTestTree
             <description>{id}</description>
             <authors>{id}</authors>
             <version>{version}</version>
-            <channel>{channel}</channel>
+            <channel>{os}</channel>
             <mainExe>{mainExe}</mainExe>
-            <os>win</os>
-            <rid>win-x64</rid>
+            <os>{os}</os>
+            <rid>{os}-x64</rid>
             <machineArchitecture>x64</machineArchitecture>
             </metadata>
             </package>
@@ -174,13 +185,13 @@ internal static class ChunkTestTree
         public PackContentIndex Index;
         public ChunkIndexPointer Pointer;
         public byte[] Trailer => File.ReadAllBytes(TrailerPath);
-        public ChunkIndex ParsedTrailer => ChunkIndex.ParseTrailer(Trailer, new FileInfo(NupkgPath).Length);
+        public ChunkIndex ParsedTrailer => ChunkIndex.Parse(Trailer);
     }
 
     /// <summary>Indexes <paramref name="packDir"/>, writes sq.chunks, stages it and writes the package.</summary>
     public static Packed Pack(string workDir, string packDir, string nuspec, string id, Dictionary<string, byte[]> extraRootFiles = null)
     {
-        var index = ChunkIndexBuilder.Build(packDir);
+        var index = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
         ChunkIndexBuilder.WriteSqChunks(index, packDir);
         var stagingDir = Path.Combine(workDir, "staging-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         CreateStagingDir(stagingDir, packDir, nuspec, id, extraRootFiles);
@@ -199,13 +210,13 @@ internal static class ChunkTestTree
 
     /// <summary>
     /// Like <see cref="Pack"/>, but the pack directory already is <c>stagingDir/lib/app</c> (no copy), for trees with
-    /// very many files.
+    /// very many files or with symlinks.
     /// </summary>
-    public static Packed PackInPlace(string workDir, string stagingDir, string nuspec, string id)
+    public static Packed PackInPlace(string workDir, string stagingDir, string nuspec, string id, RuntimeOs os = RuntimeOs.Windows)
     {
         var packDir = Path.Combine(stagingDir, "lib", "app");
-        var index = ChunkIndexBuilder.Build(packDir);
-        ChunkIndexBuilder.WriteSqChunks(index, packDir);
+        var index = ChunkIndexBuilder.Build(packDir, os);
+        if (os == RuntimeOs.Windows) ChunkIndexBuilder.WriteSqChunks(index, packDir);
         var nuspecPath = Path.Combine(stagingDir, id + ".nuspec");
         File.WriteAllText(nuspecPath, nuspec);
         AddContentTypesAndRel(nuspecPath, ["idx"]);

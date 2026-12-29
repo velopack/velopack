@@ -2,8 +2,8 @@
 namespace Velopack.Packaging.Chunking;
 
 /// <summary>
-/// FastCDC-gear-v1 content-defined chunking (delta-v2 spec §3). Runs only at pack time; the boundaries it produces are
-/// recorded in the content index, so clients never need to run it. The chunker restarts for every file and the result
+/// FastCDC-gear-v1 content-defined chunking. The update binary has the same algorithm (<c>src/bins/src/delta/cdc.rs</c>)
+/// and cuts the installed files with the parameters recorded in the index. The chunker restarts for every file and the result
 /// never depends on how the input is fed (<see cref="ChunkStream"/> slides a buffer of at least <see cref="MaxSize"/>
 /// bytes over the input and yields exactly the boundaries <see cref="Chunk(byte[])"/> yields for the whole file).
 /// </summary>
@@ -13,10 +13,10 @@ public static class FastCdc
     public const int AvgSize = 65536;
     public const int MaxSize = 262144;
 
-    /// <summary>Strict mask (top 18 bits), used until <see cref="AvgSize"/> bytes.</summary>
+    /// <summary>Strict mask (top <c>log2(AvgSize) + 2</c> bits), used until <see cref="AvgSize"/> bytes.</summary>
     public const ulong MaskS = 0xFFFFC00000000000;
 
-    /// <summary>Relaxed mask (top 14 bits), used from <see cref="AvgSize"/> until <see cref="MaxSize"/> bytes.</summary>
+    /// <summary>Relaxed mask (top <c>log2(AvgSize) - 2</c> bits), used from <see cref="AvgSize"/> until <see cref="MaxSize"/> bytes.</summary>
     public const ulong MaskL = 0xFFFC000000000000;
 
     /// <summary>Receives one chunk: the bytes <c>buffer[offset .. offset + length)</c>, valid only during the call.</summary>

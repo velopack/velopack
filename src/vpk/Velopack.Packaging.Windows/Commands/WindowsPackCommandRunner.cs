@@ -53,7 +53,7 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
         File.WriteAllText(Path.Combine(packDir, CoreUtil.SpecVersionFileName), GenerateNuspecContent());
 
         var indexProgress = CoreUtil.CreateProgressDelegate(progress, 0, 95);
-        var index = await Task.Run(() => ChunkIndexBuilder.Build(packDir, indexProgress)).ConfigureAwait(false);
+        var index = await Task.Run(() => ChunkIndexBuilder.Build(packDir, TargetOs, indexProgress)).ConfigureAwait(false);
         ChunkIndexBuilder.WriteSqChunks(index, packDir);
         Log.Info($"Indexed {index.Files.Count} files ({index.Chunks.Count} chunks) for chunk-based updates.");
         progress(100);

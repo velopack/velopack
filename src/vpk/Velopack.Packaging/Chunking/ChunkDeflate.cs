@@ -4,7 +4,7 @@ using System.IO.Compression;
 namespace Velopack.Packaging.Chunking;
 
 /// <summary>
-/// The per-chunk deflate procedure of the chunk-aligned zip writer (delta-v2 spec §4.1). Every chunk is compressed by a
+/// The per-chunk deflate procedure of the chunk-aligned zip writer. Every chunk is compressed by a
 /// fresh <see cref="DeflateStream"/> (so it is self-contained: no dictionary carries over) and ended with a sync flush,
 /// which byte-aligns the output and terminates it with the empty stored block marker <c>00 00 FF FF</c>. The
 /// concatenation of all chunks followed by <see cref="FinalBlock"/> is one standard raw deflate stream, while each

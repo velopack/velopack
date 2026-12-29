@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Text;
-using Velopack.Chunks;
 using Velopack.Core;
+using Velopack.Packaging.Abstractions;
 using Velopack.Packaging.Chunking;
 using Velopack.TestCommon;
 using Velopack.Util;
@@ -18,47 +18,36 @@ public class ChunkIndexWriterTests
     }
 
     [Fact]
-    public void IndexRoundTripsThroughLibCsharpReader()
+    public void IndexRoundTrips()
     {
-        using var _1 = TempUtil.GetTempDirectory(out var packDir);
-        ChunkTestTree.CreateDefaultPackDir(packDir);
-        var index = ChunkIndexBuilder.Build(packDir);
-        ChunkIndexBuilder.WriteSqChunks(index, packDir);
-
-        var sectionA = File.ReadAllBytes(Path.Combine(packDir, "sq.chunks"));
-        Assert.Equal(index.SerializeSectionA(), sectionA);
-        Assert.Equal(index.SectionALength, sectionA.Length);
-
-        var parsed = ChunkIndex.ParseLocal(sectionA);
-        Assert.Equal(index.Files.Count, parsed.FileCount);
-        Assert.Equal(index.Chunks.Count, parsed.ChunkCount);
-        Assert.Equal(ChunkIndex.CdcAlgoFastCdcGearV1, parsed.CdcAlgo);
-        Assert.Equal((uint) FastCdc.MinSize, parsed.CdcMin);
-        Assert.Equal((uint) FastCdc.AvgSize, parsed.CdcAvg);
-        Assert.Equal((uint) FastCdc.MaxSize, parsed.CdcMax);
+        using var _1 = TempUtil.GetTempDirectory(out var workDir);
+        var packed = ChunkTestTree.PackDefault(workDir);
+        var index = packed.Index;
+        var parsed = packed.ParsedTrailer;
+        Assert.Equal(packed.Trailer, parsed.Serialize());
+        Assert.Equal(packed.Trailer.Length, index.ChunkIndexLength);
+        Assert.Equal(index.Files.Count, parsed.Content.Files.Count);
+        Assert.Equal(index.Chunks.Count, parsed.Content.Chunks.Count);
 
         for (int i = 0; i < index.Files.Count; i++) {
             var expected = index.Files[i];
-            var actual = parsed.GetFile(i);
+            var actual = parsed.Content.Files[i];
             Assert.Equal(expected.Path, actual.Path);
-            Assert.Equal((byte) expected.Disposition, (byte) actual.Disposition);
-            Assert.Equal(ChunkFileKind.File, actual.Kind);
+            Assert.Equal(expected.Disposition, actual.Disposition);
             Assert.Equal(expected.Length, actual.Length);
             Assert.Equal(expected.FirstChunk, actual.FirstChunk);
             Assert.Equal(expected.ChunkCount, actual.ChunkCount);
-            Assert.Equal(0, actual.Mode);
             Assert.Null(actual.SymlinkTarget);
-            Assert.Equal(Hash256.FromBytes(expected.Sha256), actual.Sha256);
-            Assert.Equal(i, parsed.FindFile(expected.Path));
+            Assert.Equal(expected.Sha256, actual.Sha256);
 
             // the hashes describe the real file contents
-            var bytes = File.ReadAllBytes(Path.Combine(packDir, expected.Path));
+            var bytes = File.ReadAllBytes(Path.Combine(packed.PackDir, expected.Path));
             Assert.Equal(ChunkTestTree.Sha256(bytes), expected.Sha256);
-            long offset = 0;
+            int offset = 0;
             for (int c = 0; c < expected.ChunkCount; c++) {
-                var chunk = parsed.GetChunk(expected.FirstChunk + c);
+                var chunk = parsed.Content.Chunks[expected.FirstChunk + c];
                 Assert.Equal(index.Chunks[expected.FirstChunk + c].Length, chunk.Length);
-                Assert.Equal(ChunkInflate.Sha256(bytes, (int) offset, chunk.Length), chunk.Sha256);
+                Assert.Equal(ChunkTestTree.Sha256(bytes.AsSpan(offset, chunk.Length).ToArray()), chunk.Sha256);
                 offset += chunk.Length;
             }
 
@@ -71,7 +60,7 @@ public class ChunkIndexWriterTests
     {
         using var _1 = TempUtil.GetTempDirectory(out var packDir);
         ChunkTestTree.CreateDefaultPackDir(packDir);
-        var index = ChunkIndexBuilder.Build(packDir);
+        var index = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
 
         Assert.Equal(PackFileDisposition.Updater, index.FindFile("Squirrel.exe")!.Disposition);
         Assert.Equal(PackFileDisposition.Stub, index.FindFile("MyApp_ExecutionStub.exe")!.Disposition);
@@ -125,13 +114,8 @@ public class ChunkIndexWriterTests
         Assert.Contains("<machineArchitecture>x64</machineArchitecture>", Encoding.UTF8.GetString(sqVersion));
 
         // and the index record for sq.version describes exactly those bytes
-        var trailerEntry = zip.GetEntry(ChunkIndex.TrailerEntryName)!;
-        using var ts = trailerEntry.Open();
-        var trailer = new byte[trailerEntry.Length];
-        ts.ReadExactly(trailer);
-        var index = ChunkIndex.ParseTrailer(trailer, new FileInfo(nupkg).Length);
-        var record = index.GetFile(index.FindFile("sq.version"));
-        Assert.Equal(ChunkInflate.Sha256(sqVersion), record.Sha256);
+        var index = ChunkIndex.Parse(ReadEntry(zip, ZipCentralDirectory.ChunkIndexEntryName));
+        Assert.Equal(ChunkTestTree.Sha256(sqVersion), index.Content.FindFile("sq.version")!.Sha256);
     }
 
     private static byte[] ReadEntry(ZipArchive zip, string name)
@@ -151,7 +135,7 @@ public class ChunkIndexWriterTests
     [InlineData("SQ.CHUNKS", "may not be a record")]
     public void PathSafetyViolationFailsPack(string path, string reason)
     {
-        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions(["MyApp.exe", path]));
+        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions(["MyApp.exe", path], RuntimeOs.Windows));
         Assert.Contains(path, ex.Message);
         Assert.Contains(reason, ex.Message);
 
@@ -168,7 +152,7 @@ public class ChunkIndexWriterTests
         var onDisk = Directory.EnumerateFiles(packDir, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(packDir, f).Replace('\\', '/'));
         if (!onDisk.Contains(path, StringComparer.Ordinal)) return;
-        var ex2 = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir));
+        var ex2 = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows));
         Assert.Contains(reason, ex2.Message);
     }
 
@@ -178,13 +162,13 @@ public class ChunkIndexWriterTests
         using var _1 = TempUtil.GetTempDirectory(out var packDir);
         ChunkTestTree.CreateDefaultPackDir(packDir);
         ChunkTestTree.WriteFile(packDir, "Plugins/Squirrel.exe", new byte[10]);
-        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir));
+        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows));
         Assert.Contains("Plugins/Squirrel.exe", ex.Message);
 
         // the suffix match is what old extractors use, so a top-level decoy is rejected too
-        Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions(["NotSquirrel.exe"]));
+        Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions(["NotSquirrel.exe"], RuntimeOs.Windows));
         // ...but only case-sensitively (the extractor's ends_with is case-sensitive)
-        Assert.Equal([PackFileDisposition.AppFile], ChunkIndexBuilder.AssignDispositions(["Plugins/squirrel.exe"]));
+        Assert.Equal([PackFileDisposition.AppFile], ChunkIndexBuilder.AssignDispositions(["Plugins/squirrel.exe"], RuntimeOs.Windows));
     }
 
     [Fact]
@@ -193,10 +177,10 @@ public class ChunkIndexWriterTests
         using var _1 = TempUtil.GetTempDirectory(out var packDir);
         ChunkTestTree.CreateDefaultPackDir(packDir);
         ChunkTestTree.WriteFile(packDir, "tools/Other_ExecutionStub.exe", new byte[10]);
-        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir));
+        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows));
         Assert.Contains("tools/Other_ExecutionStub.exe", ex.Message);
 
-        Assert.Equal([PackFileDisposition.AppFile], ChunkIndexBuilder.AssignDispositions(["tools/Other_executionstub.exe"]));
+        Assert.Equal([PackFileDisposition.AppFile], ChunkIndexBuilder.AssignDispositions(["tools/Other_executionstub.exe"], RuntimeOs.Windows));
     }
 
     [Fact]
@@ -211,18 +195,95 @@ public class ChunkIndexWriterTests
             Assert.Skip("Creating symbolic links requires Developer Mode or elevation: " + ex.Message);
         }
 
-        var ex2 = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir));
+        var ex2 = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows));
         Assert.Contains("data/link.dll", ex2.Message);
+    }
+
+    [Theory]
+    [InlineData(RuntimeOs.OSX)]
+    [InlineData(RuntimeOs.Linux)]
+    public void UnixPathRules(RuntimeOs os)
+    {
+        // names that only NTFS or a Windows package forbids
+        string[] paths = ["CON", "a:b|c?.txt", "ends with ", "Foo.dll", "foo.dll", "Plugins/Squirrel.exe", "App_ExecutionStub.exe", "sq.chunks"];
+        Assert.All(ChunkIndexBuilder.AssignDispositions(paths, os), d => Assert.Equal(PackFileDisposition.AppFile, d));
+
+        ChunkIndexBuilder.AssignDispositions([new string('ü', 127)], os);
+        foreach (var path in new[] { "a//b", "../a", "a/./b", new string('ü', 128), string.Join('/', Enumerable.Repeat("abc", 257)) }) {
+            Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions([path], os));
+        }
+    }
+
+    [Theory]
+    [InlineData("Contents/MacOS/sq.version", "../Resources/sq.version", true)]
+    [InlineData("Foo.framework/Versions/Current", "A/", true)]
+    [InlineData("a/b", "./../c", true)]
+    [InlineData("a/b", "/etc/passwd", false)]
+    [InlineData("a/b", "../../c", false)]
+    [InlineData("a/b", "c//d", false)]
+    public void SymlinkTargetRules(string link, string target, bool valid)
+    {
+        Assert.Equal(valid, ChunkIndex.ValidateSymlinkTarget(link, target) == null);
+    }
+
+    [Fact]
+    public void SymlinksAreIndexedAndStoredLikeEasyZip()
+    {
+        Assert.SkipWhen(VelopackRuntimeInfo.IsWindows, "Symlinks are only packed on macOS and Linux");
+        using var _1 = TempUtil.GetTempDirectory(out var workDir);
+        var stagingDir = Path.Combine(workDir, "staging");
+        var nuspec = DeltaV2PackageFixtures.CreateOsxBundle(Path.Combine(stagingDir, "lib", "app"));
+        File.WriteAllText(Path.Combine(stagingDir, "lib", "app", "back\\slash"), "x");
+        var packed = ChunkTestTree.PackInPlace(workDir, stagingDir, nuspec, "MyApp", RuntimeOs.OSX);
+
+        var content = packed.ParsedTrailer.Content;
+        Assert.Equal("../Resources/sq.version", content.FindFile("Contents/MacOS/sq.version")!.SymlinkTarget);
+        Assert.Equal("A/", content.FindFile("Contents/Frameworks/Foo.framework/Versions/Current")!.SymlinkTarget);
+        Assert.Equal("Versions/Current/Foo", content.FindFile("Contents/Frameworks/Foo.framework/Foo")!.SymlinkTarget);
+        Assert.NotNull(content.FindFile("back\\slash"));
+        Assert.All(content.Files, f => Assert.Equal(PackFileDisposition.AppFile, f.Disposition));
+
+        var easyZipPath = Path.Combine(workDir, "easy.zip");
+        EasyZip.CreateZipFromDirectoryAsync(NullLogger.Instance.ToVelopackLogger(), easyZipPath, stagingDir).GetAwaiterResult();
+        using var easyZip = ZipFile.OpenRead(easyZipPath);
+        using var zip = ZipFile.OpenRead(packed.NupkgPath);
+        var names = zip.Entries.Select(e => e.FullName).Where(n => n != ZipCentralDirectory.ChunkIndexEntryName);
+        Assert.Equal(easyZip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal), names.Order(StringComparer.Ordinal));
+        Assert.Contains("lib/app/Contents/MacOS/sq.version.__symlink", names);
+        foreach (var entry in easyZip.Entries) Assert.Equal(ReadEntry(easyZip, entry.FullName), ReadEntry(zip, entry.FullName));
+    }
+
+    private sealed class OsxIndexer(ILogger logger) : PackageBuilder<IPackOptions, PackOptionsValidator<IPackOptions>>(RuntimeOs.OSX, logger, null)
+    {
+        public Task<PackContentIndex> Index(string packDir) => BuildChunkIndex(_ => { }, packDir);
+        protected override string[] GetMainExeSearchPaths(string packDirectory, string mainExeName) => throw new NotSupportedException();
+        protected override Task<string> PreprocessPackDir(Action<int> progress, string packDir) => throw new NotSupportedException();
+        protected override Task CreatePortablePackage(Action<int> progress, string packDir, string outputPath) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task UnixAppThatBreaksARuleIsPackedWithoutIndex()
+    {
+        Assert.SkipWhen(VelopackRuntimeInfo.IsWindows, "Symlinks are only packed on macOS and Linux");
+        using var logger = _output.BuildLoggerFor<ChunkIndexWriterTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var packDir);
+        var indexer = new OsxIndexer(logger);
+        ChunkTestTree.WriteFile(packDir, "file", new byte[10]);
+        Assert.NotNull(await indexer.Index(packDir));
+
+        // inside the package on disk, so it can be packed, but not when read as text
+        File.CreateSymbolicLink(Path.Combine(packDir, "link"), $"../{Path.GetFileName(packDir)}/file");
+        Assert.Null(await indexer.Index(packDir));
     }
 
     [Fact]
     public void CaseInsensitiveDuplicateFailsPack()
     {
-        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions(["lib/Foo.dll", "lib/foo.DLL"]));
+        var ex = Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.AssignDispositions(["lib/Foo.dll", "lib/foo.DLL"], RuntimeOs.Windows));
         Assert.Contains("differ only by case", ex.Message);
 
         // paths that differ by more than ASCII case are accepted by this rule
-        ChunkIndexBuilder.AssignDispositions(["lib/Foo.dll", "lib/Foo2.dll"]);
+        ChunkIndexBuilder.AssignDispositions(["lib/Foo.dll", "lib/Foo2.dll"], RuntimeOs.Windows);
 
         // the same on disk. Case sensitivity belongs to the file system, not the OS (macOS is usually case-insensitive):
         // where the second write lands in the first file there is no duplicate to reject, and the dir must index as one file
@@ -230,9 +291,9 @@ public class ChunkIndexWriterTests
         ChunkTestTree.WriteFile(packDir, "Foo.dll", new byte[10]);
         ChunkTestTree.WriteFile(packDir, "foo.dll", new byte[10]);
         if (Directory.GetFiles(packDir).Length == 2) {
-            Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir));
+            Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows));
         } else {
-            Assert.Equal("Foo.dll", Assert.Single(ChunkIndexBuilder.Build(packDir).Files).Path, ignoreCase: true);
+            Assert.Equal("Foo.dll", Assert.Single(ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows).Files).Path, ignoreCase: true);
         }
     }
 
@@ -241,18 +302,18 @@ public class ChunkIndexWriterTests
     {
         using var _1 = TempUtil.GetTempDirectory(out var packDir);
         ChunkTestTree.CreateDefaultPackDir(packDir);
-        var first = ChunkIndexBuilder.Build(packDir);
+        var first = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
         ChunkIndexBuilder.WriteSqChunks(first, packDir);
         Assert.True(File.Exists(Path.Combine(packDir, "sq.chunks")));
 
         // re-indexing a pack dir that already holds sq.chunks (eg. a second pack) ignores it and yields the same index
-        var second = ChunkIndexBuilder.Build(packDir);
+        var second = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
         Assert.Null(second.FindFile("sq.chunks"));
         Assert.Equal(first.SerializeSectionA(), second.SerializeSectionA());
 
         // a nested file of that name is an ordinary app file
         ChunkTestTree.WriteFile(packDir, "data/sq.chunks", new byte[10]);
-        Assert.NotNull(ChunkIndexBuilder.Build(packDir).FindFile("data/sq.chunks"));
+        Assert.NotNull(ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows).FindFile("data/sq.chunks"));
     }
 
     [Fact]
@@ -263,15 +324,10 @@ public class ChunkIndexWriterTests
         Directory.CreateDirectory(Path.Combine(packDir, "emptydir"));
         Directory.CreateDirectory(Path.Combine(packDir, "data", "another-empty", "nested-empty"));
 
-        var index = ChunkIndexBuilder.Build(packDir);
+        var index = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
         var files = Directory.EnumerateFiles(packDir, "*", SearchOption.AllDirectories).Count();
         Assert.Equal(files, index.Files.Count);
         Assert.DoesNotContain(index.Files, f => f.Path.Contains("empty", StringComparison.OrdinalIgnoreCase) && f.Path != "empty.txt");
-
-        var parsed = ChunkIndex.ParseLocal(index.SerializeSectionA());
-        for (int i = 0; i < parsed.FileCount; i++) {
-            Assert.Equal(ChunkFileKind.File, parsed.GetFileKind(i));
-        }
 
         var empty = index.FindFile("empty.txt")!;
         Assert.Equal(0, empty.Length);

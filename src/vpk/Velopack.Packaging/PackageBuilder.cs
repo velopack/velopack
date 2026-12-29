@@ -30,10 +30,10 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
     protected Dictionary<string, string> ExtraNuspecMetadata { get; } = new();
 
     /// <summary>
-    /// The chunk content index of the pack directory (delta-v2), built by <see cref="BuildChunkIndex"/> after code
-    /// signing. Null when the target does not produce chunk-aligned packages; the release package is then a plain zip.
+    /// The chunk content index of the files in the release package, built by <see cref="BuildChunkIndex"/> after code
+    /// signing. When null the release package is a plain zip, which can only be downloaded whole.
     /// </summary>
-    protected PackContentIndex ContentIndex { get; private set; }
+    protected PackContentIndex ContentIndex { get; set; }
 
     private readonly Regex REGEX_EXCLUDES = new(@".*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -129,14 +129,14 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
                         async (progress) => {
                             await CodeSign(progress, packDirectory);
                         });
-                }
 
-                await ctx.RunTask(
-                    "Indexing package contents",
-                    async (progress) => {
-                        ContentIndex = await BuildChunkIndex(progress, packDirectory);
-                        progress(100);
-                    });
+                    await ctx.RunTask(
+                        "Indexing package contents",
+                        async (progress) => {
+                            ContentIndex = await BuildChunkIndex(progress, packDirectory);
+                            progress(100);
+                        });
+                }
 
                 Task portableTask = null;
                 if (TargetOs == RuntimeOs.Linux || !Options.NoPortable) {
@@ -265,12 +265,19 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
     }
 
     /// <summary>
-    /// Builds the chunk content index of the (signed) pack directory and writes <c>sq.chunks</c> into it, so the
-    /// release package can be written chunk-aligned. The default produces no index (plain zip packages).
+    /// Builds the chunk content index of the (signed) pack directory, so the release package can be written chunk-aligned.
+    /// Returns null when the directory breaks a rule of the index but can still be packed as a plain zip.
     /// </summary>
-    protected virtual Task<PackContentIndex> BuildChunkIndex(Action<int> progress, string packDir)
+    protected virtual async Task<PackContentIndex> BuildChunkIndex(Action<int> progress, string packDir)
     {
-        return Task.FromResult<PackContentIndex>(null);
+        try {
+            var index = await Task.Run(() => ChunkIndexBuilder.Build(packDir, TargetOs, progress)).ConfigureAwait(false);
+            Log.Info($"Indexed {index.Files.Count} files ({index.Chunks.Count} chunks) for chunk-based updates.");
+            return index;
+        } catch (UserInfoException ex) {
+            Log.Warn($"Every update to this release will be a full download, because it cannot be indexed. {ex.Message}");
+            return null;
+        }
     }
 
     protected abstract Task CreatePortablePackage(Action<int> progress, string packDir, string outputPath);

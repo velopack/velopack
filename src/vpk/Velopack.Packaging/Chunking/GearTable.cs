@@ -2,7 +2,7 @@
 namespace Velopack.Packaging.Chunking;
 
 /// <summary>
-/// The 256-entry gear table of FastCDC-gear-v1 (delta-v2 spec §3). It is generated deterministically by SplitMix64
+/// The 256-entry gear table of FastCDC-gear-v1. It is generated deterministically by SplitMix64
 /// from a fixed seed so that every vpk build (on every runtime) cuts identical chunk boundaries; the frozen values
 /// are pinned by <c>FastCdcTests.GearTableGolden</c>.
 /// </summary>

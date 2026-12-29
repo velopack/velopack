@@ -2,11 +2,11 @@
 using System.IO.Hashing;
 using System.Security.Cryptography;
 using System.Text;
-using Velopack.Chunks;
+using Velopack.Util;
 
 namespace Velopack.Packaging.Chunking;
 
-/// <summary>Where the chunk index trailer landed in the written package (the feed pointer, delta-v2 spec §2.6).</summary>
+/// <summary>Where the chunk index trailer landed in the written package (the feed pointer).</summary>
 public sealed class ChunkIndexPointer
 {
     /// <summary>Byte offset of the trailer data inside the .nupkg.</summary>
@@ -27,17 +27,16 @@ public sealed class ChunkIndexPointer
 }
 
 /// <summary>
-/// Pass 2 of a chunk-aligned pack (delta-v2 spec §4): writes the release <c>.nupkg</c> from the staging directory.
+/// Pass 2 of a chunk-aligned pack: writes the release <c>.nupkg</c> from the staging directory.
 /// Every file described by the content index is compressed chunk by chunk (<see cref="ChunkDeflate"/>) so that each
-/// chunk occupies a known byte range of the archive, which the transport map (Section B) records; all other entries are
-/// ordinary deflate/stored entries. The index (Section A ‖ Section B) is appended as the stored, last entry
-/// <c>package/velopack/chunks.idx</c>. The output is a plain zip: no data descriptors, standard Zip64 where needed,
+/// chunk occupies a known byte range of the archive, which the <see cref="ChunkIndex"/> records; all other entries are
+/// ordinary deflate/stored entries. The index is appended as the stored, last entry <c>package/velopack/chunks.idx</c>.
+/// The output is a plain zip: no data descriptors, standard Zip64 where needed,
 /// UTF-8 names and 1980 timestamps exactly like <c>EasyZip</c>, and an entry order that keeps the root
 /// <c>.nuspec</c> and <c>lib/app/Squirrel.exe</c> the first suffix matches for every existing reader.
 /// </summary>
 public static class ChunkedZipWriter
 {
-    public const string TrailerEntryName = ChunkIndex.TrailerEntryName;
     public const string DefaultAppDirPrefix = "lib/app/";
 
     private const int MaxChunksInFlight = 32;
@@ -63,10 +62,10 @@ public static class ChunkedZipWriter
         public string Name { get; }
         public byte[] NameBytes { get; }
 
-        /// <summary>Source file on disk; null for a directory entry or the trailer.</summary>
+        /// <summary>Source file on disk; null for a directory, a symlink or the trailer.</summary>
         public string? FullPath { get; }
 
-        /// <summary>The content index record for a chunked entry, null for everything else.</summary>
+        /// <summary>The content index record of a file or symlink of the app, null for everything else.</summary>
         public PackFileEntry? Record { get; }
 
         public bool IsDirectory => Name.EndsWith("/", StringComparison.Ordinal);
@@ -96,11 +95,8 @@ public static class ChunkedZipWriter
         long totalBytes = entries.Sum(e => e.Record?.Length ?? 0) + sectionA.Length;
         long processedBytes = 0;
 
-        var bMethod = new byte[index.Files.Count];
-        var bDataOffset = new long[index.Files.Count];
-        var bCompressedSize = new long[index.Files.Count];
-        var bChunkOffset = new long[index.Chunks.Count];
-        var bChunkLength = new int[index.Chunks.Count];
+        var fileRanges = new ChunkedFileRange[index.Files.Count];
+        var chunkRanges = new ChunkRange[index.Chunks.Count];
         var fileIndexOf = new Dictionary<PackFileEntry, int>();
         for (int i = 0; i < index.Files.Count; i++) fileIndexOf[index.Files[i]] = i;
         int recordsWritten = 0;
@@ -109,12 +105,15 @@ public static class ChunkedZipWriter
             using var output = new FileStream(outputPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1024 * 1024);
 
             foreach (var entry in entries) {
-                if (entry.Record != null) {
-                    int fi = fileIndexOf[entry.Record];
-                    WriteChunkedEntry(output, entry, index, bChunkOffset, bChunkLength);
-                    bMethod[fi] = (byte) entry.Method;
-                    bDataOffset[fi] = entry.Record.Length == 0 ? 0 : entry.DataOffset;
-                    bCompressedSize[fi] = entry.Record.Length == 0 ? 0 : entry.CompressedSize;
+                if (entry.Record?.SymlinkTarget != null) {
+                    WriteBufferedEntry(output, entry, Encoding.UTF8.GetBytes(entry.Record.SymlinkTarget));
+                    recordsWritten++;
+                } else if (entry.Record != null) {
+                    WriteChunkedEntry(output, entry, index, chunkRanges);
+                    if (entry.Record.Length > 0) {
+                        fileRanges[fileIndexOf[entry.Record]] = new ChunkedFileRange(entry.Method, entry.DataOffset, entry.CompressedSize);
+                    }
+
                     recordsWritten++;
                     processedBytes += entry.Record.Length;
                 } else if (entry.IsDirectory) {
@@ -135,9 +134,9 @@ public static class ChunkedZipWriter
                 throw new InvalidOperationException($"{index.Files.Count - recordsWritten} indexed file(s) are missing from the staging directory.");
             }
 
-            // the trailer: A ‖ B, stored, last
-            byte[] trailer = BuildTrailer(sectionA, index, bMethod, bDataOffset, bCompressedSize, bChunkOffset, bChunkLength);
-            var trailerEntry = new Entry(TrailerEntryName, null, null);
+            // the trailer: stored, last
+            byte[] trailer = new ChunkIndex(index, fileRanges, chunkRanges).Serialize();
+            var trailerEntry = new Entry(ZipCentralDirectory.ChunkIndexEntryName, null, null);
             WriteBufferedEntry(output, trailerEntry, trailer, forceStored: true);
             entries.Add(trailerEntry);
 
@@ -155,7 +154,7 @@ public static class ChunkedZipWriter
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // entry collection and ordering (§4.3)
+    // entry collection and ordering
     // ---------------------------------------------------------------------------------------------------------------
 
     private static List<Entry> CollectEntries(string stagingDir, PackContentIndex index, string appDirPrefix)
@@ -171,7 +170,10 @@ public static class ChunkedZipWriter
         Entry? updater = null;
         string updaterName = appDirPrefix + ChunkIndexBuilder.UpdaterFileName;
         foreach (var e in all) {
-            if (e.Name == TrailerEntryName) throw new InvalidOperationException($"The staging directory already contains '{TrailerEntryName}'.");
+            if (e.Name == ZipCentralDirectory.ChunkIndexEntryName) {
+                throw new InvalidOperationException($"The staging directory already contains '{e.Name}'.");
+            }
+
             if (e.Name == updaterName) updater = e;
             else if (e.Name.StartsWith("lib/", StringComparison.Ordinal)) libEntries.Add(e);
             else rootEntries.Add(e);
@@ -191,16 +193,23 @@ public static class ChunkedZipWriter
     private static void Collect(DirectoryInfo dir, string rootPath, PackContentIndex index, string appDirPrefix, List<Entry> entries)
     {
         foreach (var subDir in dir.EnumerateDirectories("*", SearchOption.TopDirectoryOnly)) {
-            if (IsDirEmpty(subDir)) {
+            if (subDir.LinkTarget != null) {
+                AddSymlink(subDir);
+            } else if (IsDirEmpty(subDir)) {
                 // parity with EasyZip: an empty directory (no files at any depth) gets one "name/" entry
-                entries.Add(new Entry(RelativeName(subDir.FullName, rootPath) + "/", null, null));
+                entries.Add(new Entry(ChunkIndexBuilder.RelativePath(subDir, rootPath) + "/", null, null));
             } else {
                 Collect(subDir, rootPath, index, appDirPrefix, entries);
             }
         }
 
         foreach (var file in dir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)) {
-            string name = RelativeName(file.FullName, rootPath);
+            if (file.LinkTarget != null) {
+                AddSymlink(file);
+                continue;
+            }
+
+            string name = ChunkIndexBuilder.RelativePath(file, rootPath);
             PackFileEntry? record = null;
             if (name.StartsWith(appDirPrefix, StringComparison.Ordinal)) {
                 string appPath = name.Substring(appDirPrefix.Length);
@@ -209,18 +218,22 @@ public static class ChunkedZipWriter
                     throw new InvalidOperationException($"'{name}' is not described by the content index.");
                 }
 
-                if (record != null && record.Length != file.Length) {
+                if (record != null && (record.SymlinkTarget != null || record.Length != file.Length)) {
                     throw new InvalidOperationException($"'{name}' changed since it was indexed ({file.Length} bytes vs {record.Length}).");
                 }
             }
 
             entries.Add(new Entry(name, file.FullName, record));
         }
-    }
 
-    private static string RelativeName(string fullPath, string rootPath)
-    {
-        return fullPath.Substring(rootPath.Length).TrimStart('\\', '/').Replace('\\', '/');
+        // a symlink is written like EasyZip does: an entry "name.__symlink" that holds the target
+        void AddSymlink(FileSystemInfo link)
+        {
+            string name = ChunkIndexBuilder.RelativePath(link, rootPath);
+            var record = name.StartsWith(appDirPrefix, StringComparison.Ordinal) ? index.FindFile(name.Substring(appDirPrefix.Length)) : null;
+            if (record?.SymlinkTarget == null) throw new InvalidOperationException($"'{name}' is not described by the content index.");
+            entries.Add(new Entry(name + EasyZip.SYMLINK_EXT, null, record));
+        }
     }
 
     private static bool IsDirEmpty(DirectoryInfo dir)
@@ -229,10 +242,10 @@ public static class ChunkedZipWriter
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // entries (§4.1)
+    // entries
     // ---------------------------------------------------------------------------------------------------------------
 
-    private static void WriteChunkedEntry(FileStream output, Entry entry, PackContentIndex index, long[] bChunkOffset, int[] bChunkLength)
+    private static void WriteChunkedEntry(FileStream output, Entry entry, PackContentIndex index, ChunkRange[] chunkRanges)
     {
         var record = entry.Record!;
         entry.Crc32 = record.Crc32;
@@ -266,7 +279,7 @@ public static class ChunkedZipWriter
                 entry.CompressedSize = deflatedSize;
                 WriteLocalHeader(output, entry);
                 entry.DataOffset = output.Position;
-                WriteBatch(output, record.FirstChunk, record.ChunkCount, compressed, bChunkOffset, bChunkLength);
+                WriteBatch(output, record.FirstChunk, record.ChunkCount, compressed, chunkRanges);
                 output.Write(ChunkDeflate.FinalBlock, 0, ChunkDeflate.FinalBlock.Length);
             } else {
                 entry.Method = MethodStored;
@@ -275,8 +288,7 @@ public static class ChunkedZipWriter
                 entry.DataOffset = output.Position;
                 long plainOffset = 0;
                 for (int i = 0; i < record.ChunkCount; i++) {
-                    bChunkOffset[record.FirstChunk + i] = entry.DataOffset + plainOffset;
-                    bChunkLength[record.FirstChunk + i] = buffers[i].Length;
+                    chunkRanges[record.FirstChunk + i] = new ChunkRange(entry.DataOffset + plainOffset, buffers[i].Length);
                     output.Write(buffers[i], 0, buffers[i].Length);
                     plainOffset += buffers[i].Length;
                 }
@@ -296,7 +308,7 @@ public static class ChunkedZipWriter
         while (chunk < end) {
             int batch = Math.Min(MaxChunksInFlight, end - chunk);
             CompressBatch(input, index, chunk, batch, buffers, compressed);
-            WriteBatch(output, chunk, batch, compressed, bChunkOffset, bChunkLength);
+            WriteBatch(output, chunk, batch, compressed, chunkRanges);
             chunk += batch;
         }
 
@@ -315,8 +327,7 @@ public static class ChunkedZipWriter
             long plainOffset = 0;
             for (int c = record.FirstChunk; c < end; c++) {
                 int length = index.Chunks[c].Length;
-                bChunkOffset[c] = entry.DataOffset + plainOffset;
-                bChunkLength[c] = length;
+                chunkRanges[c] = new ChunkRange(entry.DataOffset + plainOffset, length);
                 plainOffset += length;
             }
 
@@ -348,11 +359,10 @@ public static class ChunkedZipWriter
         }
     }
 
-    private static void WriteBatch(FileStream output, int first, int count, byte[][] compressed, long[] bChunkOffset, int[] bChunkLength)
+    private static void WriteBatch(FileStream output, int first, int count, byte[][] compressed, ChunkRange[] chunkRanges)
     {
         for (int i = 0; i < count; i++) {
-            bChunkOffset[first + i] = output.Position;
-            bChunkLength[first + i] = compressed[i].Length;
+            chunkRanges[first + i] = new ChunkRange(output.Position, compressed[i].Length);
             output.Write(compressed[i], 0, compressed[i].Length);
         }
     }
@@ -380,7 +390,7 @@ public static class ChunkedZipWriter
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // headers (§4.3)
+    // headers
     // ---------------------------------------------------------------------------------------------------------------
 
     private static void WriteLocalHeader(Stream output, Entry entry)
@@ -497,44 +507,6 @@ public static class ChunkedZipWriter
         e.U32(zip64 ? Zip64Sentinel32 : (uint) cdOffset);
         e.U16(0); // no archive comment
         e.WriteTo(output);
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // trailer (§2.3)
-    // ---------------------------------------------------------------------------------------------------------------
-
-    private static byte[] BuildTrailer(byte[] sectionA, PackContentIndex index, byte[] bMethod, long[] bDataOffset, long[] bCompressedSize,
-        long[] bChunkOffset, int[] bChunkLength)
-    {
-        int bLength = ChunkIndex.BHeaderSize + (index.Files.Count * ChunkIndex.BFileRecordSize) + (index.Chunks.Count * ChunkIndex.BChunkRecordSize);
-        var trailer = new byte[sectionA.Length + bLength];
-        Buffer.BlockCopy(sectionA, 0, trailer, 0, sectionA.Length);
-
-        int pos = sectionA.Length;
-        trailer[pos] = 0x56; // "VPKB"
-        trailer[pos + 1] = 0x50;
-        trailer[pos + 2] = 0x4B;
-        trailer[pos + 3] = 0x42;
-        LittleEndian.WriteUInt16(trailer, pos + 4, ChunkIndex.FormatVersion);
-        LittleEndian.WriteUInt16(trailer, pos + 6, 0);
-        LittleEndian.WriteUInt32(trailer, pos + 8, (uint) index.Files.Count);
-        LittleEndian.WriteUInt32(trailer, pos + 12, (uint) index.Chunks.Count);
-        pos += ChunkIndex.BHeaderSize;
-
-        for (int i = 0; i < index.Files.Count; i++) {
-            trailer[pos] = bMethod[i];
-            LittleEndian.WriteUInt64(trailer, pos + 8, (ulong) bDataOffset[i]);
-            LittleEndian.WriteUInt64(trailer, pos + 16, (ulong) bCompressedSize[i]);
-            pos += ChunkIndex.BFileRecordSize;
-        }
-
-        for (int c = 0; c < index.Chunks.Count; c++) {
-            LittleEndian.WriteUInt64(trailer, pos, (ulong) bChunkOffset[c]);
-            LittleEndian.WriteUInt32(trailer, pos + 8, (uint) bChunkLength[c]);
-            pos += ChunkIndex.BChunkRecordSize;
-        }
-
-        return trailer;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

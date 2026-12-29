@@ -1,15 +1,15 @@
 using System.IO.Compression;
 using System.Text;
-using Velopack.Chunks;
 using Velopack.Packaging.Chunking;
 using Velopack.Util;
 
 namespace Velopack.Packaging.Tests.Chunking;
 
 /// <summary>
-/// Produces the packed golden fixtures <c>test/fixtures/delta-v2/ChunkTestApp-{1.0.0,1.1.0}-win-full.nupkg</c> and
-/// <c>releases.win.json</c> with the chunk-aligned writer, from a synthetic tree (a modified large file, a renamed file, a
-/// deleted file, an added file, a stub, a Squirrel.exe placeholder; no empty directories, no symlinks). Compressed
+/// Produces the packed golden fixtures in <c>test/fixtures/delta-v2</c> with the chunk-aligned writer. Windows: two versions
+/// and <c>releases.win.json</c>, from a synthetic tree (a modified large file, a renamed file, a deleted file, an added file,
+/// a stub, a Squirrel.exe placeholder; no empty directories, no symlinks). macOS: a bundle with symlinks. Linux: one file.
+/// Compressed
 /// bytes depend on the runtime's zlib, so <see cref="ChunkTestAppFixturesMatchGenerator"/> checks the runtime-independent
 /// parts (Section A, the file contents, the feed pointers) and <see cref="RegenerateChunkTestAppFixtures"/> (explicit)
 /// rewrites the files.
@@ -21,7 +21,7 @@ public class DeltaV2PackageFixtures
 
     public static string FixtureDir => PathHelper.GetFixture("delta-v2");
 
-    public static string NupkgName(string version) => $"{Id}-{version}-win-full.nupkg";
+    public static string NupkgName(string version, string os = "win") => $"{Id}-{version}-{os}-full.nupkg";
 
     /// <summary>Writes the synthetic pack directory of one version and returns its nuspec.</summary>
     public static string CreateTree(string packDir, string version)
@@ -59,7 +59,40 @@ public class DeltaV2PackageFixtures
         return nuspec;
     }
 
-    /// <summary>Packs both versions into <paramref name="outputDir"/> and writes releases.win.json there.</summary>
+    /// <summary>
+    /// Writes a small .app bundle and returns its nuspec: <c>sq.version</c> is a symlink as vpk writes it, and a framework has
+    /// a link to a directory and one through it.
+    /// </summary>
+    public static string CreateOsxBundle(string packDir)
+    {
+        var nuspec = ChunkTestTree.Nuspec(Id, "1.0.0", os: "osx", mainExe: Id);
+        ChunkTestTree.WriteFile(packDir, "Contents/Info.plist", ChunkTestTree.CompressibleBytes(200, 2_000));
+        ChunkTestTree.WriteFile(packDir, "Contents/MacOS/" + Id, ChunkTestTree.CompressibleBytes(201, 200_000));
+        ChunkTestTree.WriteFile(packDir, "Contents/MacOS/UpdateMac", ChunkTestTree.RandomBytes(202, 70_000));
+        ChunkTestTree.WriteFile(packDir, "Contents/Resources/sq.version", Encoding.UTF8.GetBytes(nuspec));
+        ChunkTestTree.WriteFile(packDir, "Contents/Frameworks/Foo.framework/Versions/A/Foo", ChunkTestTree.CompressibleBytes(203, 90_000));
+        File.CreateSymbolicLink(Path.Combine(packDir, "Contents/MacOS/sq.version"), "../Resources/sq.version");
+        Directory.CreateSymbolicLink(Path.Combine(packDir, "Contents/Frameworks/Foo.framework/Versions/Current"), "A");
+        File.CreateSymbolicLink(Path.Combine(packDir, "Contents/Frameworks/Foo.framework/Foo"), "Versions/Current/Foo");
+        return nuspec;
+    }
+
+    /// <summary>Writes the content of a Linux package, one AppImage, and returns its nuspec.</summary>
+    public static string CreateLinuxTree(string packDir)
+    {
+        ChunkTestTree.WriteFile(packDir, Id + ".AppImage", ChunkTestTree.RandomBytes(210, 300_000));
+        return ChunkTestTree.Nuspec(Id, "1.0.0", os: "linux", mainExe: Id);
+    }
+
+    private static ChunkTestTree.Packed PackUnix(string workDir, RuntimeOs os)
+    {
+        var stagingDir = Path.Combine(workDir, "staging-" + os);
+        var packDir = Path.Combine(stagingDir, "lib", "app");
+        var nuspec = os == RuntimeOs.OSX ? CreateOsxBundle(packDir) : CreateLinuxTree(packDir);
+        return ChunkTestTree.PackInPlace(workDir, stagingDir, nuspec, Id, os);
+    }
+
+    /// <summary>Packs every version and OS into <paramref name="outputDir"/> and writes releases.win.json there.</summary>
     public static async Task GenerateAsync(string outputDir, string workDir)
     {
         Directory.CreateDirectory(outputDir);
@@ -75,6 +108,27 @@ public class DeltaV2PackageFixtures
 
         var feed = new VelopackAssetFeed { Assets = assets.OrderByDescending(a => a.Version).ToArray() };
         File.WriteAllText(Path.Combine(outputDir, "releases.win.json"), ReleaseEntryHelper.GetAssetFeedJson(feed).Replace("\r\n", "\n") + "\n");
+
+        foreach (var os in new[] { RuntimeOs.OSX, RuntimeOs.Linux }) {
+            File.Copy(PackUnix(workDir, os).NupkgPath, Path.Combine(outputDir, NupkgName("1.0.0", os.GetOsShortName())), true);
+        }
+    }
+
+    [Theory]
+    [InlineData(RuntimeOs.OSX)]
+    [InlineData(RuntimeOs.Linux)]
+    public void UnixFixturesMatchGenerator(RuntimeOs os)
+    {
+        Assert.SkipWhen(VelopackRuntimeInfo.IsWindows && os == RuntimeOs.OSX, "The macOS tree has symlinks");
+        using var _1 = TempUtil.GetTempDirectory(out var workDir);
+        var expected = PackUnix(workDir, os);
+        using var zip = ZipFile.OpenRead(Path.Combine(FixtureDir, NupkgName("1.0.0", os.GetOsShortName())));
+        var index = ChunkIndex.Parse(ReadEntry(zip, ZipCentralDirectory.ChunkIndexEntryName));
+        Assert.Equal(expected.Index.SerializeSectionA(), index.Content.SerializeSectionA());
+        using var expectedZip = ZipFile.OpenRead(expected.NupkgPath);
+        Assert.Equal(expectedZip.Entries.Select(e => e.FullName), zip.Entries.Select(e => e.FullName));
+        Assert.Null(zip.GetEntry("lib/app/sq.chunks"));
+        Assert.Equal(ZipCentralDirectory.ChunkIndexEntryName, zip.Entries[^1].FullName);
     }
 
     [Fact(Explicit = true)]
@@ -98,14 +152,14 @@ public class DeltaV2PackageFixtures
             // the content index of the fixture equals the one the generator's tree produces today (runtime independent)
             var packDir = Path.Combine(workDir, "pack-" + version);
             var nuspec = CreateTree(packDir, version);
-            var index = ChunkIndexBuilder.Build(packDir);
+            var index = ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows);
             var asset = VelopackAsset.FromNupkgNoChecksum(nupkg);
             Assert.True(asset.HasChunkIndex);
             var zipBytes = File.ReadAllBytes(nupkg);
             var trailer = zipBytes.AsSpan((int) asset.ChunkIndexOffset!.Value, (int) asset.ChunkIndexLength!.Value).ToArray();
-            var parsed = ChunkIndex.ParseTrailer(trailer, zipBytes.Length);
+            var parsed = ChunkIndex.Parse(trailer);
             Assert.True(
-                parsed.CopySectionA().AsSpan().SequenceEqual(index.SerializeSectionA()),
+                parsed.Content.SerializeSectionA().AsSpan().SequenceEqual(index.SerializeSectionA()),
                 $"{NupkgName(version)} is out of date (run RegenerateChunkTestAppFixtures)");
 
             using var zip = ZipFile.OpenRead(nupkg);
@@ -115,7 +169,7 @@ public class DeltaV2PackageFixtures
                 Assert.Equal(File.ReadAllBytes(Path.Combine(packDir, file.Path)), ReadEntry(zip, "lib/app/" + file.Path));
             }
 
-            Assert.Equal(ChunkIndex.TrailerEntryName, zip.Entries[^1].FullName);
+            Assert.Equal(ZipCentralDirectory.ChunkIndexEntryName, zip.Entries[^1].FullName);
 
             // the feed carries the pointer and checksums of exactly this file
             var feedAsset = feed.Assets.Single(a => a.Version.ToString() == version);
@@ -130,18 +184,13 @@ public class DeltaV2PackageFixtures
         }
 
         // the two versions share most chunks of the large file: that is what makes the pair a useful delta fixture
-        var v1 = ChunkIndex.ParseLocal(ChunkIndexBuilder.Build(Path.Combine(workDir, "pack-1.0.0")).SerializeSectionA());
-        var v2 = ChunkIndex.ParseLocal(ChunkIndexBuilder.Build(Path.Combine(workDir, "pack-1.1.0")).SerializeSectionA());
-        var v1Hashes = new HashSet<Hash256>();
-        for (int c = 0; c < v1.ChunkCount; c++) v1Hashes.Add(v1.GetChunkHash(c));
-        int shared = 0;
-        for (int c = 0; c < v2.ChunkCount; c++) {
-            if (v1Hashes.Contains(v2.GetChunkHash(c))) shared++;
-        }
-
-        Assert.True(shared >= v2.ChunkCount - 6, $"only {shared} of {v2.ChunkCount} chunks are shared between the fixture versions");
-        Assert.True(v2.FindFile("data/added.txt") >= 0 && v2.FindFile("data/deleted.txt") < 0);
-        Assert.True(v1.FindFile("data/renamed-v1.txt") >= 0 && v2.FindFile("data/renamed-v2.txt") >= 0);
+        var v1 = ChunkIndexBuilder.Build(Path.Combine(workDir, "pack-1.0.0"), RuntimeOs.Windows);
+        var v2 = ChunkIndexBuilder.Build(Path.Combine(workDir, "pack-1.1.0"), RuntimeOs.Windows);
+        var v1Hashes = v1.Chunks.Select(c => Convert.ToHexString(c.Sha256)).ToHashSet();
+        int shared = v2.Chunks.Count(c => v1Hashes.Contains(Convert.ToHexString(c.Sha256)));
+        Assert.True(shared >= v2.Chunks.Count - 6, $"only {shared} of {v2.Chunks.Count} chunks are shared between the fixture versions");
+        Assert.True(v2.FindFile("data/added.txt") != null && v2.FindFile("data/deleted.txt") == null);
+        Assert.True(v1.FindFile("data/renamed-v1.txt") != null && v2.FindFile("data/renamed-v2.txt") != null);
     }
 
     private static byte[] ReadEntry(ZipArchive zip, string name)

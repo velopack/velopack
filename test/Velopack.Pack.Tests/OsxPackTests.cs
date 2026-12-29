@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using Velopack.Core;
 using Velopack.Packaging;
+using Velopack.Packaging.Chunking;
 using Velopack.Util;
 
 using Velopack.TestCommon;
@@ -177,6 +178,24 @@ public class OsxPackTests
             if (Directory.Exists(cacheDir))
                 Directory.Delete(cacheDir, true);
         } catch { }
+    }
+
+    [Fact]
+    public async Task PackageContainsChunkIndexOfBundle()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsOSX, "macOS only");
+        using var logger = _output.BuildLoggerFor<OsxPackTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
+        await PackRustTestApp("OsxIndexTest", "1.0.0", "test", releaseDir, logger);
+
+        var feed = VelopackAssetFeed.FromJson(File.ReadAllText(Path.Combine(releaseDir, "releases.osx.json")));
+        var asset = Assert.Single(feed.Assets);
+        var nupkg = File.ReadAllBytes(Path.Combine(releaseDir, asset.FileName));
+        var index = ChunkIndex.Parse(nupkg.AsSpan((int) asset.ChunkIndexOffset!.Value, (int) asset.ChunkIndexLength!.Value).ToArray());
+        Assert.Equal("../Resources/sq.version", index.Content.FindFile("Contents/MacOS/sq.version")!.SymlinkTarget);
+        Assert.True(index.Content.FindFile("Contents/Resources/sq.version")!.Length > 0);
+        Assert.True(index.Content.FindFile("Contents/MacOS/testapp")!.ChunkCount > 1);
+        Assert.NotNull(index.Content.FindFile("Contents/MacOS/UpdateMac"));
     }
 
     [Theory]

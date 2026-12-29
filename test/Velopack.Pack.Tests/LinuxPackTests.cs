@@ -1,5 +1,7 @@
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using Velopack.Core;
+using Velopack.Packaging.Chunking;
 using Velopack.Util;
 
 using Velopack.TestCommon;
@@ -96,6 +98,23 @@ public class LinuxPackTests
             if (Directory.Exists(packagesDir))
                 Directory.Delete(packagesDir, true);
         } catch { }
+    }
+
+    [Fact]
+    public async Task PackageContainsChunkIndexOfAppImage()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsLinux, "Linux only");
+        using var logger = _output.BuildLoggerFor<LinuxPackTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
+        await PackRustTestApp("LinuxIndexTest", "1.0.0", "test", releaseDir, logger);
+
+        var feed = VelopackAssetFeed.FromJson(File.ReadAllText(Path.Combine(releaseDir, "releases.linux.json")));
+        var asset = Assert.Single(feed.Assets);
+        var nupkg = File.ReadAllBytes(Path.Combine(releaseDir, asset.FileName));
+        var index = ChunkIndex.Parse(nupkg.AsSpan((int) asset.ChunkIndexOffset!.Value, (int) asset.ChunkIndexLength!.Value).ToArray());
+        var record = Assert.Single(index.Content.Files);
+        Assert.Equal("LinuxIndexTest.AppImage", record.Path);
+        Assert.Equal(SHA256.HashData(File.ReadAllBytes(Path.Combine(releaseDir, "LinuxIndexTest.AppImage"))), record.Sha256);
     }
 
     [Theory]

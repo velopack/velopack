@@ -13,7 +13,7 @@ namespace Velopack.Util
 {
     internal static class EasyZip
     {
-        private const string SYMLINK_EXT = ".__symlink";
+        internal const string SYMLINK_EXT = ".__symlink";
 
         public static void ExtractZipToDirectory(IVelopackLogger logger, string inputFile, string outputDirectory, bool expandSymlinks = false)
         {
@@ -128,13 +128,8 @@ namespace Velopack.Util
 
                 // if dir is a symlink, write it as a file containing path to target
                 if (SymbolicLink.Exists(dir.FullName)) {
-                    if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(dir.FullName, relative: false), sourceDirectoryName)) {
-                        throw new IOException("IO_SymlinkTargetNotInDirectory");
-                    }
-
                     string entryName = EntryFromPath(dir.FullName, fullName.Length, dir.FullName.Length - fullName.Length);
-                    string symlinkTarget = SymbolicLink.GetTarget(dir.FullName, relative: true)
-                        .Replace(Path.DirectorySeparatorChar, s_pathSeperator) + s_pathSeperator;
+                    string symlinkTarget = GetSymlinkEntryTarget(dir, sourceDirectoryName);
                     var entry = zipArchive.CreateEntry(entryName + SYMLINK_EXT);
                     using (var writer = new StreamWriter(entry.Open())) {
                         await writer.WriteAsync(symlinkTarget).ConfigureAwait(false);
@@ -170,12 +165,7 @@ namespace Velopack.Util
 
                     if (SymbolicLink.Exists(fileInfo.FullName)) {
                         // Handle symlink: Store the symlink target instead of its content
-                        if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(fileInfo.FullName, relative: false), sourceDirectoryName)) {
-                            throw new IOException("IO_SymlinkTargetNotInDirectory");
-                        }
-
-                        string symlinkTarget = SymbolicLink.GetTarget(fileInfo.FullName, relative: true)
-                            .Replace(Path.DirectorySeparatorChar, s_pathSeperator);
+                        string symlinkTarget = GetSymlinkEntryTarget(fileInfo, sourceDirectoryName);
                         var entry = zipArchive.CreateEntry(entryName + SYMLINK_EXT);
                         using (var writer = new StreamWriter(entry.Open())) {
                             await writer.WriteAsync(symlinkTarget).ConfigureAwait(false);
@@ -202,6 +192,20 @@ namespace Velopack.Util
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// The content of a symlink's zip entry: its target relative to the link, with '/' separators and one trailing '/' for a
+        /// directory. Throws if the target is outside <paramref name="rootDirectory"/>.
+        /// </summary>
+        internal static string GetSymlinkEntryTarget(FileSystemInfo link, string rootDirectory)
+        {
+            if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(link.FullName, relative: false), rootDirectory)) {
+                throw new IOException("IO_SymlinkTargetNotInDirectory");
+            }
+
+            string target = SymbolicLink.GetTarget(link.FullName, relative: true).Replace(Path.DirectorySeparatorChar, s_pathSeperator);
+            return link is DirectoryInfo ? target.TrimEnd(s_pathSeperator) + s_pathSeperator : target;
         }
 
         private static string EntryFromPath(string entry, int offset, int length)

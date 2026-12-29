@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using NuGet.Packaging;
 using SharpCompress.Readers;
-using Velopack.Chunks;
 using Velopack.Core;
 using Velopack.Packaging.Chunking;
 using Velopack.Util;
@@ -49,7 +48,7 @@ public class ChunkedZipWriterTests
             Assert.Equal(File.ReadAllBytes(file), ReadEntry(zip, name));
         }
 
-        Assert.Equal(packed.Trailer, ReadEntry(zip, ChunkIndex.TrailerEntryName));
+        Assert.Equal(packed.Trailer, ReadEntry(zip, ZipCentralDirectory.ChunkIndexEntryName));
         Assert.Equal(EasyZip.ZipFormatMinDate, zip.Entries[0].LastWriteTime.UtcDateTime);
 
         // and the lib-csharp package reader sees a normal package with the trailer filtered out
@@ -88,8 +87,8 @@ public class ChunkedZipWriterTests
             Assert.Equal(File.ReadAllBytes(file), ms.ToArray());
         }
 
-        Assert.True(parts.ContainsKey("/" + ChunkIndex.TrailerEntryName));
-        Assert.Equal("application/octet", parts["/" + ChunkIndex.TrailerEntryName].ContentType);
+        Assert.True(parts.ContainsKey("/" + ZipCentralDirectory.ChunkIndexEntryName));
+        Assert.Equal("application/octet", parts["/" + ZipCentralDirectory.ChunkIndexEntryName].ContentType);
         Assert.True(parts.ContainsKey("/lib/app/sq.chunks"));
         Assert.Equal("application/octet", parts["/lib/app/sq.chunks"].ContentType);
         var manifest = package.GetRelationshipsByType("http://schemas.microsoft.com/packaging/2010/07/manifest").Single();
@@ -116,11 +115,11 @@ public class ChunkedZipWriterTests
         }
 
         // NuGet's package-file filter excludes the package/ metadata directory
-        Assert.Contains(ChunkIndex.TrailerEntryName, files);
-        Assert.False(PackageHelper.IsPackageFile(ChunkIndex.TrailerEntryName, PackageSaveMode.Files));
+        Assert.Contains(ZipCentralDirectory.ChunkIndexEntryName, files);
+        Assert.False(PackageHelper.IsPackageFile(ZipCentralDirectory.ChunkIndexEntryName, PackageSaveMode.Files));
         Assert.True(PackageHelper.IsPackageFile("lib/app/sq.chunks", PackageSaveMode.Files));
         Assert.Contains("lib/app/sq.chunks", reader.GetFiles("lib"));
-        Assert.DoesNotContain(ChunkIndex.TrailerEntryName, reader.GetFiles("lib"));
+        Assert.DoesNotContain(ZipCentralDirectory.ChunkIndexEntryName, reader.GetFiles("lib"));
     }
 
     [Fact]
@@ -130,7 +129,7 @@ public class ChunkedZipWriterTests
         var packed = ChunkTestTree.PackDefault(workDir);
         var expected = Directory.EnumerateFiles(packed.StagingDir, "*", SearchOption.AllDirectories)
             .ToDictionary(f => Path.GetRelativePath(packed.StagingDir, f).Replace('\\', '/'), File.ReadAllBytes);
-        expected[ChunkIndex.TrailerEntryName] = packed.Trailer;
+        expected[ZipCentralDirectory.ChunkIndexEntryName] = packed.Trailer;
 
         // streaming reader: walks local headers only, so sizes and CRC must be right in the local header (no bit 3)
         var seen = new HashSet<string>();
@@ -209,18 +208,18 @@ public class ChunkedZipWriterTests
         var index = packed.ParsedTrailer;
         int deflateChunks = 0, storedChunks = 0;
 
-        for (int i = 0; i < index.FileCount; i++) {
-            var file = index.GetFile(i);
-            var transport = index.GetTransportFile(i);
+        for (int i = 0; i < index.Content.Files.Count; i++) {
+            var file = index.Content.Files[i];
+            var transport = index.FileRanges[i];
             var plain = File.ReadAllBytes(Path.Combine(packed.PackDir, file.Path));
             long offset = 0;
             for (int c = 0; c < file.ChunkCount; c++) {
-                var chunk = index.GetChunk(file.FirstChunk + c);
-                var range = index.GetTransportChunk(file.FirstChunk + c);
+                var chunk = index.Content.Chunks[file.FirstChunk + c];
+                var range = index.ChunkRanges[file.FirstChunk + c];
                 var bytes = Slice(zip, range.Offset, range.Length);
-                var decoded = ChunkInflate.TryDecodeChunk(bytes, 0, bytes.Length, transport.Method, chunk.Length, chunk.Sha256);
-                Assert.NotNull(decoded);
+                var decoded = ChunkTestTree.DecodeChunk(bytes, transport.IsDeflate);
                 Assert.Equal(Slice(plain, offset, chunk.Length), decoded);
+                Assert.Equal(chunk.Sha256, ChunkTestTree.Sha256(decoded));
                 if (transport.IsDeflate) {
                     Assert.Equal(ChunkDeflate.SyncFlushMarker, bytes[^4..]);
                     deflateChunks++;
@@ -244,13 +243,13 @@ public class ChunkedZipWriterTests
         var zip = File.ReadAllBytes(packed.NupkgPath);
         var index = packed.ParsedTrailer;
 
-        for (int i = 0; i < index.FileCount; i++) {
-            var file = index.GetFile(i);
-            var transport = index.GetTransportFile(i);
+        for (int i = 0; i < index.Content.Files.Count; i++) {
+            var file = index.Content.Files[i];
+            var transport = index.FileRanges[i];
             if (!transport.IsDeflate) continue;
             var ms = new MemoryStream();
             for (int c = 0; c < file.ChunkCount; c++) {
-                var range = index.GetTransportChunk(file.FirstChunk + c);
+                var range = index.ChunkRanges[file.FirstChunk + c];
                 ms.Write(zip, (int) range.Offset, range.Length);
             }
 
@@ -271,12 +270,12 @@ public class ChunkedZipWriterTests
     {
         using var _1 = TempUtil.GetTempDirectory(out var workDir);
         var packed = ChunkTestTree.PackDefault(workDir);
-        var index = packed.ParsedTrailer; // ParseTrailer already enforces contiguity; re-check explicitly
+        var index = packed.ParsedTrailer;
         long packageSize = new FileInfo(packed.NupkgPath).Length;
 
-        for (int i = 0; i < index.FileCount; i++) {
-            var file = index.GetFile(i);
-            var transport = index.GetTransportFile(i);
+        for (int i = 0; i < index.Content.Files.Count; i++) {
+            var file = index.Content.Files[i];
+            var transport = index.FileRanges[i];
             if (file.Length == 0) {
                 Assert.Equal(0, transport.DataOffset);
                 Assert.Equal(0, transport.CompressedSize);
@@ -285,12 +284,12 @@ public class ChunkedZipWriterTests
 
             long expected = transport.DataOffset;
             for (int c = 0; c < file.ChunkCount; c++) {
-                var range = index.GetTransportChunk(file.FirstChunk + c);
+                var range = index.ChunkRanges[file.FirstChunk + c];
                 Assert.Equal(expected, range.Offset);
                 Assert.True(range.Length > 0);
                 Assert.True(range.Offset + range.Length <= packageSize);
                 expected += range.Length;
-                if (!transport.IsDeflate) Assert.Equal(index.GetChunkLength(file.FirstChunk + c), range.Length);
+                if (!transport.IsDeflate) Assert.Equal(index.Content.Chunks[file.FirstChunk + c].Length, range.Length);
             }
 
             Assert.Equal(transport.DataOffset + transport.CompressedSize - (transport.IsDeflate ? 2 : 0), expected);
@@ -306,9 +305,9 @@ public class ChunkedZipWriterTests
         var central = ZipHeaderInfo.ReadCentralDirectory(zip).ToDictionary(c => c.Name);
         var index = packed.ParsedTrailer;
 
-        for (int i = 0; i < index.FileCount; i++) {
-            var file = index.GetFile(i);
-            var transport = index.GetTransportFile(i);
+        for (int i = 0; i < index.Content.Files.Count; i++) {
+            var file = index.Content.Files[i];
+            var transport = index.FileRanges[i];
             var header = ZipHeaderInfo.ReadLocalHeader(zip, central["lib/app/" + file.Path].LocalHeaderOffset);
             Assert.Equal(file.Length, header.UncompressedSize);
             if (file.Length == 0) {
@@ -322,7 +321,7 @@ public class ChunkedZipWriterTests
             Assert.Equal(transport.CompressedSize, header.CompressedSize);
         }
 
-        var trailer = ZipHeaderInfo.ReadLocalHeader(zip, central[ChunkIndex.TrailerEntryName].LocalHeaderOffset);
+        var trailer = ZipHeaderInfo.ReadLocalHeader(zip, central[ZipCentralDirectory.ChunkIndexEntryName].LocalHeaderOffset);
         Assert.Equal(packed.Pointer.Offset, trailer.DataOffset);
         Assert.Equal(packed.Pointer.Length, trailer.CompressedSize);
         Assert.Equal(0, trailer.Method);
@@ -336,15 +335,15 @@ public class ChunkedZipWriterTests
         var index = packed.ParsedTrailer;
         bool sawStored = false, sawDeflate = false;
 
-        for (int i = 0; i < index.FileCount; i++) {
-            var file = index.GetFile(i);
+        for (int i = 0; i < index.Content.Files.Count; i++) {
+            var file = index.Content.Files[i];
             if (file.Length == 0) continue;
-            var transport = index.GetTransportFile(i);
+            var transport = index.FileRanges[i];
             var plain = File.ReadAllBytes(Path.Combine(packed.PackDir, file.Path));
             long sum = 2;
             int offset = 0;
             for (int c = 0; c < file.ChunkCount; c++) {
-                int len = index.GetChunkLength(file.FirstChunk + c);
+                int len = index.Content.Chunks[file.FirstChunk + c].Length;
                 sum += ChunkDeflate.CompressChunk(plain, offset, len).Length;
                 offset += len;
             }
@@ -377,12 +376,10 @@ public class ChunkedZipWriterTests
         Assert.Equal(0u, central.Crc32);
 
         var index = packed.ParsedTrailer;
-        var record = index.GetFile(index.FindFile("empty.txt"));
+        var record = index.Content.Files[index.IndexOf("empty.txt")];
         Assert.Equal(0, record.ChunkCount);
-        var transport = index.GetTransportFile(index.FindFile("empty.txt"));
-        Assert.Equal(0, transport.Method);
-        Assert.Equal(0, transport.DataOffset);
-        Assert.Equal(0, transport.CompressedSize);
+        var transport = index.FileRanges[index.IndexOf("empty.txt")];
+        Assert.Equal(default, transport);
     }
 
     [Fact]
@@ -407,9 +404,9 @@ public class ChunkedZipWriterTests
         Assert.Equal(0, dirEntry.CompressedLength);
 
         var index = packed.ParsedTrailer;
-        Assert.Equal(-1, index.FindFile("plugins"));
-        Assert.Equal(-1, index.FindFile("data/cache"));
-        for (int i = 0; i < index.FileCount; i++) Assert.Equal(ChunkFileKind.File, index.GetFileKind(i));
+        Assert.Equal(-1, index.IndexOf("plugins"));
+        Assert.Equal(-1, index.IndexOf("data/cache"));
+        Assert.All(index.Content.Files, f => Assert.Null(f.SymlinkTarget));
 
         // the classic extractor skips "name/" entries, so an extracted tree has the file set of the index only
         using var _2 = TempUtil.GetTempDirectory(out var extractDir);
@@ -435,26 +432,26 @@ public class ChunkedZipWriterTests
         var zip = File.ReadAllBytes(packed.NupkgPath);
         var central = ZipHeaderInfo.ReadCentralDirectory(zip).ToDictionary(c => c.Name);
 
-        int randomIdx = index.FindFile("big-random.bin");
-        Assert.True(index.GetFile(randomIdx).ChunkCount > 32);
-        var randomTransport = index.GetTransportFile(randomIdx);
+        int randomIdx = index.IndexOf("big-random.bin");
+        Assert.True(index.Content.Files[randomIdx].ChunkCount > 32);
+        var randomTransport = index.FileRanges[randomIdx];
         Assert.False(randomTransport.IsDeflate);
         Assert.Equal(random, Slice(zip, randomTransport.DataOffset, randomTransport.CompressedSize));
         var randomLocal = ZipHeaderInfo.ReadLocalHeader(zip, central["lib/app/big-random.bin"].LocalHeaderOffset);
         Assert.Equal(0, randomLocal.Method);
         Assert.Equal(random.Length, randomLocal.CompressedSize);
 
-        int textIdx = index.FindFile("big-text.txt");
-        Assert.True(index.GetFile(textIdx).ChunkCount > 32);
-        var textTransport = index.GetTransportFile(textIdx);
+        int textIdx = index.IndexOf("big-text.txt");
+        Assert.True(index.Content.Files[textIdx].ChunkCount > 32);
+        var textTransport = index.FileRanges[textIdx];
         Assert.True(textTransport.IsDeflate);
         var textLocal = ZipHeaderInfo.ReadLocalHeader(zip, central["lib/app/big-text.txt"].LocalHeaderOffset);
         Assert.Equal(8, textLocal.Method);
         Assert.Equal(textTransport.CompressedSize, textLocal.CompressedSize);
         long expected = 2;
         int offset = 0;
-        for (int c = 0; c < index.GetFile(textIdx).ChunkCount; c++) {
-            int len = index.GetChunkLength(index.GetFile(textIdx).FirstChunk + c);
+        for (int c = 0; c < index.Content.Files[textIdx].ChunkCount; c++) {
+            int len = index.Content.Chunks[index.Content.Files[textIdx].FirstChunk + c].Length;
             expected += ChunkDeflate.CompressChunk(text, offset, len).Length;
             offset += len;
         }
@@ -494,7 +491,7 @@ public class ChunkedZipWriterTests
         var libNames = names.Skip(firstLib + 1).Take(names.Count - firstLib - 2).ToList();
         Assert.All(libNames, n => Assert.StartsWith("lib/", n));
         Assert.Equal(libNames.OrderBy(n => Encoding.UTF8.GetBytes(n), new ByteArrayComparer()).ToList(), libNames);
-        Assert.Equal(ChunkIndex.TrailerEntryName, names[^1]);
+        Assert.Equal(ZipCentralDirectory.ChunkIndexEntryName, names[^1]);
 
         // ordinal means upper-case before lower-case, and non-ASCII last
         Assert.True(libNames.IndexOf("lib/app/Zed.dll") < libNames.IndexOf("lib/app/aaa.dll"));
@@ -515,7 +512,7 @@ public class ChunkedZipWriterTests
 
         // a nested Squirrel.exe decoy is rejected at index time (old extractors take the first suffix match)
         ChunkTestTree.WriteFile(packDir, "Plugins/Squirrel.exe", new byte[10]);
-        Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir));
+        Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir, RuntimeOs.Windows));
         File.Delete(Path.Combine(packDir, "Plugins", "Squirrel.exe"));
 
         // a nested *.nuspec is allowed, and the root nuspec is still the first .nuspec match in central directory order
@@ -569,7 +566,7 @@ public class ChunkedZipWriterTests
         }
 
         var index = packed.ParsedTrailer;
-        Assert.Equal(central.Count - 4 - 1, index.FileCount); // minus nuspec, content types, rels, trailer
+        Assert.Equal(central.Count - 4 - 1, index.Content.Files.Count); // minus nuspec, content types, rels, trailer
         var asset = VelopackAsset.FromNupkgNoChecksum(packed.NupkgPath);
         Assert.Equal(packed.Pointer.Offset, asset.ChunkIndexOffset);
     }
@@ -589,8 +586,8 @@ public class ChunkedZipWriterTests
         using var archive = new ZipArchive(fileStream, ZipArchiveMode.Read);
         var entry = archive.GetEntry("lib/app/big.bin")!;
         Assert.Equal(4L * 1024 * 1024 * 1024 + 1234, entry.Length);
-        var index = ChunkIndex.ParseTrailer(packed.Trailer, fileStream.Length);
-        Assert.Equal(entry.Length, index.GetFileLength(index.FindFile("big.bin")));
+        var index = ChunkIndex.Parse(packed.Trailer);
+        Assert.Equal(entry.Length, index.Content.Files[index.IndexOf("big.bin")].Length);
         var asset = VelopackAsset.FromNupkgNoChecksum(packed.NupkgPath);
         Assert.Equal(packed.Pointer.Sha256, asset.ChunkIndexSHA256);
     }
@@ -613,7 +610,7 @@ public class ChunkedZipWriterTests
         Assert.True(packed.Pointer.Offset > 0xFFFFFFFFL);
         using var fileStream = File.OpenRead(packed.NupkgPath);
         using var archive = new ZipArchive(fileStream, ZipArchiveMode.Read);
-        Assert.Equal(packed.Trailer.Length, archive.GetEntry(ChunkIndex.TrailerEntryName)!.Length);
+        Assert.Equal(packed.Trailer.Length, archive.GetEntry(ZipCentralDirectory.ChunkIndexEntryName)!.Length);
         var asset = VelopackAsset.FromNupkgNoChecksum(packed.NupkgPath);
         Assert.Equal(packed.Pointer.Offset, asset.ChunkIndexOffset);
         Assert.Equal(packed.Pointer.Sha256, asset.ChunkIndexSHA256);
@@ -668,8 +665,8 @@ public class ChunkedZipWriterTests
         }
 
         var index = packed.ParsedTrailer;
-        Assert.True(index.FindFile("Übersicht/日本語.txt") >= 0);
-        Assert.True(index.FindFile("émoji 🎉.bin") >= 0);
+        Assert.True(index.IndexOf("Übersicht/日本語.txt") >= 0);
+        Assert.True(index.IndexOf("émoji 🎉.bin") >= 0);
 
         using var _2 = TempUtil.GetTempDirectory(out var extractDir);
         EasyZip.ExtractZipToDirectory(NullLogger.Instance.ToVelopackLogger(), packed.NupkgPath, extractDir);

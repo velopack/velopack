@@ -131,10 +131,12 @@ public class LinuxPackCommandRunner : PackageBuilder<LinuxPackOptions, LinuxPack
         return machine;
     }
 
-    protected override Task CreateReleasePackage(Action<int> progress, string packDir, string outputPath)
+    protected override async Task CreateReleasePackage(Action<int> progress, string packDir, string outputPath)
     {
         var dir = TempDir.CreateSubdirectory("CreateReleasePackage.Linux");
         File.Copy(PortablePackagePath, Path.Combine(dir.FullName, Options.PackId + ".AppImage"), true);
-        return base.CreateReleasePackage(progress, dir.FullName, outputPath);
+        // the release package contains the AppImage, not the AppDir, so that is what gets indexed
+        ContentIndex = await BuildChunkIndex(CoreUtil.CreateProgressDelegate(progress, 0, 30), dir.FullName);
+        await base.CreateReleasePackage(CoreUtil.CreateProgressDelegate(progress, 30, 100), dir.FullName, outputPath);
     }
 }
