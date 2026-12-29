@@ -1,7 +1,7 @@
 //! Marks the prepared directories that nobody needs any more as garbage and deletes them.
 
 use super::dir;
-use anyhow::{ensure, Result};
+use anyhow::Result;
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -44,10 +44,6 @@ fn sweep_record(store: &Path, id: &str, listed: &Record, elevated: bool, now: Sy
         };
         // read again: until the lock was taken the state could change, or another sweep could finish the job
         let Ok(Some(mut record)) = Record::read(&path) else { return Ok(()) };
-        ensure!(
-            record.AppId == listed.AppId && record.Root == listed.Root,
-            "The record names another app than before."
-        );
         if !is_garbage(store, id, &record, age_of(&path, now)) {
             return Ok(());
         }
