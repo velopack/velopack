@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Velopack.Util;
 
 namespace Velopack.Chunks
 {
@@ -112,7 +113,7 @@ namespace Velopack.Chunks
     /// </summary>
     internal sealed class ChunkIndex
     {
-        public const string TrailerEntryName = "package/velopack/chunks.idx";
+        public const string TrailerEntryName = ZipCentralDirectory.ChunkIndexEntryName;
         public const string LocalFileName = "sq.chunks";
         public const string PackageLocalPath = "lib/app/sq.chunks";
         public const string UpdaterPath = "Squirrel.exe";
@@ -135,7 +136,7 @@ namespace Velopack.Chunks
         public const int MaxChunkCount = 4_194_304;
         public const int MaxPathBlobLength = 64 * 1024 * 1024;
         public const int MaxSectionALength = 256 * 1024 * 1024;
-        public const int MaxTrailerLength = 512 * 1024 * 1024;
+        public const int MaxTrailerLength = ZipCentralDirectory.MaxChunkIndexLength;
         public const int MaxChunkLength = 16 * 1024 * 1024;
         public const int MaxPathLength = 1024;
         public const int MaxSegmentLength = 255;
@@ -387,7 +388,7 @@ namespace Velopack.Chunks
         {
             if (data.Length < AHeaderSize) throw Invalid("too short");
             if (requireTransportMap && data.Length < AHeaderSize + BHeaderSize) throw Invalid("too short");
-            if (data.Length > MaxTrailerLength) throw Invalid("larger than the 512 MiB cap");
+            if (data.Length > MaxTrailerLength) throw Invalid("larger than the 64 MiB cap");
             if (!HasMagic(data, 0, MagicA)) throw Invalid("bad Section A magic");
             if (LittleEndian.ReadUInt16(data, 4) != FormatVersion) throw Invalid("unsupported format version " + LittleEndian.ReadUInt16(data, 4));
             if (data[6] != HashAlgoSha256) throw Invalid("unsupported hash algorithm " + data[6]);

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Text;
-using Velopack.Chunks;
 
 namespace Velopack.Util
 {
@@ -21,11 +20,16 @@ namespace Velopack.Util
     }
 
     /// <summary>
-    /// A dependency-free reader of a zip archive's central directory (§2.7), used to locate a stored entry's bytes
-    /// by name so that they can be addressed with byte ranges (the delta-v2 index trailer).
+    /// A dependency-free reader of a zip archive's central directory, used to locate a stored entry's bytes
+    /// by name so that they can be addressed with byte ranges (the chunk index of a package).
     /// </summary>
     internal static class ZipCentralDirectory
     {
+        /// <summary>The entry that holds the chunk index of a package.</summary>
+        public const string ChunkIndexEntryName = "package/velopack/chunks.idx";
+        /// <summary>The largest chunk index that is written or read.</summary>
+        public const int MaxChunkIndexLength = 64 * 1024 * 1024;
+
         private const uint EocdSignature = 0x06054B50; // PK 05 06
         private const uint Zip64LocatorSignature = 0x07064B50; // PK 06 07
         private const uint Zip64EocdSignature = 0x06064B50; // PK 06 06
@@ -162,6 +166,15 @@ namespace Velopack.Util
             }
 
             return null;
+        }
+
+        /// <summary>Reads the data of an entry returned by <see cref="FindEntryData"/>.</summary>
+        public static byte[] ReadEntryData(Stream stream, ZipEntryLocation entry)
+        {
+            var data = new byte[entry.Length];
+            stream.Seek(entry.Offset, SeekOrigin.Begin);
+            ReadExactly(stream, data, 0, data.Length);
+            return data;
         }
 
         private static long ReadZip64Field(byte[] buffer, ref int pos, int end)

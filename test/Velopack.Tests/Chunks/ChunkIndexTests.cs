@@ -201,7 +201,7 @@ public class ChunkIndexTests
         Assert.Contains("path_blob_len", ex.Message);
         Assert.True(sw.ElapsedMilliseconds < 2000, "cap checks must be instant");
 
-        // the 512 MiB trailer cap is checked on the buffer length alone
+        // the 64 MiB trailer cap is checked on the buffer length alone
         Assert.Throws<InvalidDataException>(() => ChunkIndex.ParseTrailer(new byte[ChunkIndex.MaxTrailerLength + 1], long.MaxValue));
     }
 

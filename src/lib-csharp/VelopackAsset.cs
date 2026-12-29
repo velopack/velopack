@@ -2,7 +2,6 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using Velopack.Chunks;
 using Velopack.Util;
 using Velopack.NuGet;
 
@@ -133,21 +132,21 @@ namespace Velopack
         }
 
         /// <summary>
-        /// Locates the chunk index trailer entry (<see cref="ChunkIndex.TrailerEntryName"/>) in the package and records
+        /// Locates the chunk index entry (<see cref="ZipCentralDirectory.ChunkIndexEntryName"/>) in the package and records
         /// its offset, length and SHA256. Packages without the entry are left untouched.
         /// </summary>
         private static void FillChunkIndexPointer(VelopackAsset asset, string filePath)
         {
             using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024);
-            var entry = ZipCentralDirectory.FindEntryData(stream, ChunkIndex.TrailerEntryName);
+            var entry = ZipCentralDirectory.FindEntryData(stream, ZipCentralDirectory.ChunkIndexEntryName);
             if (entry == null) return;
-            if (entry.Length <= 0 || entry.Length > ChunkIndex.MaxTrailerLength) {
-                throw new InvalidDataException($"Chunk index trailer in '{filePath}' has an invalid length ({entry.Length}).");
+            if (entry.Length <= 0 || entry.Length > ZipCentralDirectory.MaxChunkIndexLength) {
+                throw new InvalidDataException($"Chunk index in '{filePath}' has an invalid length ({entry.Length}).");
             }
-            stream.Seek(entry.Offset, SeekOrigin.Begin);
+            using var sha256 = System.Security.Cryptography.SHA256.Create();
             asset.ChunkIndexOffset = entry.Offset;
             asset.ChunkIndexLength = entry.Length;
-            asset.ChunkIndexSHA256 = ChunkInflate.Sha256(stream, entry.Length).ToHex();
+            asset.ChunkIndexSHA256 = BitConverter.ToString(sha256.ComputeHash(ZipCentralDirectory.ReadEntryData(stream, entry))).Replace("-", "");
         }
 
         /// <summary>
