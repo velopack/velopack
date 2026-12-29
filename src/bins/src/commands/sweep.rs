@@ -5,12 +5,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use velopack::locator::{auto_locate_app_manifest, LocationContext};
-use velopack::{misc, scratch, store};
+use velopack::{scratch, store};
 
 /// The `sweep` command: removes what nobody needs any more from `store` and, given the `root` of the app that started
 /// it, around that app. It never waits for a lock and never prompts; what fails is logged and tried again by a later
 /// sweep.
 pub fn sweep(store: &Path, root: Option<&Path>) -> Result<()> {
+    // the store must exist for its path to be resolved
+    fs::create_dir_all(store)?;
     let root = root.map(store::resolve_root);
     let elevated = shared::is_elevated();
     if let Some(root) = &root {
@@ -18,17 +20,23 @@ pub fn sweep(store: &Path, root: Option<&Path>) -> Result<()> {
             warn!("Failed to recover {:?}: {:#}", root, e);
         }
         for path in old_state(store, root) {
-            // never the folder that holds the records in use
-            if !misc::is_sub_path(store.join("updates"), &path) {
+            if is_outside(&path, store) {
                 delete(&path, elevated);
             }
         }
     }
     prepared::sweep::sweep(store, root.as_deref(), elevated, SystemTime::now());
     scratch::sweep(&store.join("tmp"));
-    fs::create_dir_all(store)?;
     fs::write(store.join("sweep.stamp"), "")?;
     Ok(())
+}
+
+/// Whether `path` exists and neither is nor holds the store in use, however the two are spelled or linked.
+fn is_outside(path: &Path, store: &Path) -> bool {
+    match (path.canonicalize(), store.canonicalize()) {
+        (Ok(path), Ok(store)) => !store.starts_with(path),
+        _ => false,
+    }
 }
 
 /// The `sweep --elevatedChild` command, started when the app at `root` needs a repair that its user may not make. It
@@ -117,10 +125,27 @@ fn delete(path: &Path, elevated: bool) {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_folder_that_is_or_holds_the_store_is_known_by_any_spelling() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = tmp.path().join("App");
+        fs::create_dir_all(app.join("packages")).unwrap();
+        fs::create_dir_all(app.join("current")).unwrap();
+
+        for store in [app.join("packages"), app.join("current").join("..").join("packages")] {
+            assert!(!is_outside(&app, &store));
+            assert!(!is_outside(&app.join("packages"), &store));
+            assert!(!is_outside(&app.join("current").join("..").join("..").join("App"), &store));
+            assert!(is_outside(&app.join("current"), &store));
+            assert!(!is_outside(&app.join("missing"), &store), "nothing to delete");
+        }
+    }
+
+    #[cfg(windows)]
     #[test]
     fn the_fallback_folder_is_left_alone_when_it_is_an_install() {
         let tmp = tempfile::tempdir().unwrap();

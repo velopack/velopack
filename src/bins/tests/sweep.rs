@@ -941,14 +941,21 @@ fn the_sweep_command_removes_old_packages_from_its_store() {
     assert_eq!(state_of(&store, &ready), Some(RecordState::Ready));
 }
 
-/// An app with its own `PackagesDir` at the old default place: the store is in use there and must not go with the
-/// old packages.
+/// An app with its own `PackagesDir` at the old default place, however it spells the path: the store is in use there
+/// and must not go with the old packages.
 #[cfg(windows)]
 #[test]
 fn the_sweep_command_removes_old_state_but_never_the_store_in_use() {
+    for spelling in ["PACKAGES", r"current\..\packages", "./packages/"] {
+        old_state_goes_but_not_the_store_in_use(spelling);
+    }
+}
+
+#[cfg(windows)]
+fn old_state_goes_but_not_the_store_in_use(spelling: &str) {
     let tmp = tempdir().unwrap();
     let root = install_app(&tmp.path().join("apps"), APP);
-    let store = root.join("PACKAGES");
+    let store = PathBuf::from(format!(r"{}\{spelling}", root.display()));
     let (ready, ready_dir) = prepare(&store, &root, APP, RecordState::Ready);
     fs::write(store.join("SweepTestApp-1.0.0-full.nupkg"), "a package").unwrap();
     fs::create_dir_all(root.join(".velopack-legacy")).unwrap();
