@@ -50,17 +50,23 @@ pub fn is_real_dir(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }
 
-/// Records a new prepared directory for the app at `record.Root` and creates it: at home, or in the store when this
-/// user may not write there. Returns its id and its path.
+/// Records a new prepared directory for the app at `record.Root` and creates it. Returns its id and its path.
 pub fn create(store: &Path, record: &Record, elevated: bool) -> Result<(String, PathBuf)> {
     let id = store::new_id();
-    let name = dir_name(&id);
-    let Some(home) = home(Path::new(&record.Root)) else {
-        bail!("The root '{}' has no folder.", record.Root)
-    };
     // the record comes first, so that no kill leaves a directory nobody knows of
     record.write(&store::record_path(store, &id))?;
     failpoint::hit("record-written");
+    let dir = make(store, &id, Path::new(&record.Root), elevated)?;
+    Ok((id, dir))
+}
+
+/// Creates the prepared directory of the record with the given id for the app at `root`: at home, or in the store
+/// when this user may not write there.
+pub fn make(store: &Path, id: &str, root: &Path, elevated: bool) -> Result<PathBuf> {
+    let name = dir_name(id);
+    let Some(home) = home(root) else {
+        bail!("The root {root:?} has no folder.")
+    };
     let mut dir = home.join(&name);
     match fs::create_dir(&dir) {
         // an elevated process never works in a place that the user can write
@@ -71,7 +77,7 @@ pub fn create(store: &Path, record: &Record, elevated: bool) -> Result<(String, 
         result => result.with_context(|| format!("Failed to create {dir:?}"))?,
     }
     failpoint::hit("directory-created");
-    Ok((id, dir))
+    Ok(dir)
 }
 
 /// The prepared directory with the given id of the app at `root`: the one in the store, else the one at home.
