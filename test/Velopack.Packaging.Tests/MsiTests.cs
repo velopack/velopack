@@ -549,23 +549,27 @@ public class MsiTests
         var rustAppId = db.ExecuteScalar("SELECT `Value` FROM `Property` WHERE `Property` = 'RustAppId'") as string;
         Assert.Equal(id, rustAppId);
 
-        // the app uninstall hook and the per-user cleanup must only run on a real uninstall, not
-        // when the old product is removed as part of a major upgrade (#1004)
+        // the app uninstall hook must only run on a real uninstall, not when the old product is
+        // removed as part of a major upgrade (#1004)
         const string uninstallOnly = "(REMOVE=\"ALL\") AND NOT UPGRADINGPRODUCTCODE";
-        foreach (var action in new[] { "SetUninstallHookData", "UninstallHookDeferred", "SetUserRustCleanupData", "UserRustCleanup" }) {
+        foreach (var action in new[] { "SetUninstallHookData", "UninstallHookDeferred" }) {
             var condition = db.ExecuteScalar($"SELECT `Condition` FROM `InstallExecuteSequence` WHERE `Action` = '{action}'") as string;
             Assert.Equal(uninstallOnly, condition);
         }
 
-        // RustCleanup runs on uninstall AND upgrade; the marshaled UPGRADINGPRODUCTCODE tells it
-        // whether to remove everything or only purge the `current` payload dir
-        var cleanupCondition = db.ExecuteScalar("SELECT `Condition` FROM `InstallExecuteSequence` WHERE `Action` = 'RustCleanup'") as string;
-        Assert.Equal("(REMOVE=\"ALL\")", cleanupCondition);
-        var cleanupData = db.ExecuteScalar("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'SetRustCleanupData'") as string;
+        // both cleanups run on uninstall AND upgrade; the marshaled UPGRADINGPRODUCTCODE tells them
+        // whether to remove everything or only purge the `current` payload dir and the packages
+        foreach (var action in new[] { "SetRustCleanupData", "RustCleanup", "SetUserRustCleanupData", "UserRustCleanup" }) {
+            var condition = db.ExecuteScalar($"SELECT `Condition` FROM `InstallExecuteSequence` WHERE `Action` = '{action}'") as string;
+            Assert.Equal("(REMOVE=\"ALL\")", condition);
+        }
+
+        // RustCleanup is not impersonated, so it gets no folder of the user;
         // [ALLUSERS] scopes the ARP key sweep to the hive of the install being removed
-        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]\"[LocalAppDataFolder]\"[UPGRADINGPRODUCTCODE]\"[ALLUSERS]", cleanupData);
+        var cleanupData = db.ExecuteScalar("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'SetRustCleanupData'") as string;
+        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"\"\"[UPGRADINGPRODUCTCODE]\"[ALLUSERS]", cleanupData);
         var userCleanupData = db.ExecuteScalar("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'SetUserRustCleanupData'") as string;
-        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]\"[LocalAppDataFolder]\"\"[ALLUSERS]", userCleanupData);
+        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]\"[LocalAppDataFolder]\"[UPGRADINGPRODUCTCODE]\"[ALLUSERS]", userCleanupData);
 
         // RustCleanup must run non-impersonated (elevated for per-machine installs) so it can
         // remove a Program Files install dir; UserRustCleanup must run impersonated so it resolves
