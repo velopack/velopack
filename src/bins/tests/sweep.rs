@@ -910,23 +910,6 @@ fn the_sweep_command_cleans_the_store_and_stamps_it() {
     assert!(stamped.elapsed().unwrap() < Duration::from_secs(60));
 }
 
-/// Puts the update binary where the app at `root` has its updater, so that it finds the manifest of the app.
-fn install_updater(tmp: &Path, root: &Path) -> PathBuf {
-    let updater = if cfg!(windows) {
-        root.join("Update.exe")
-    } else if cfg!(target_os = "macos") {
-        root.join("Contents/MacOS/UpdateMac")
-    } else {
-        // the updater of an AppImage runs from where the image is mounted
-        let mounted = tmp.join("mount/usr/bin");
-        fs::create_dir_all(&mounted).unwrap();
-        fs::write(mounted.join("sq.version"), manifest_of(APP, "1.0.0")).unwrap();
-        mounted.join("UpdateNix")
-    };
-    fs::copy(env!("CARGO_BIN_EXE_update"), &updater).unwrap();
-    updater
-}
-
 /// An updater that sweeps is one that prepares updates itself: what legacy mode kept for an older one is not needed.
 #[test]
 fn the_sweep_command_removes_the_legacy_folder_of_its_app() {
@@ -940,7 +923,7 @@ fn the_sweep_command_removes_the_legacy_folder_of_its_app() {
     }
     fs::write(store.join("apps").join(APP).join(".betaId"), "an id").unwrap();
 
-    let updater = install_updater(tmp.path(), &root);
+    let updater = install_updater(tmp.path(), &root, APP);
     let log = tmp.path().join("update.log");
     let output = Command::new(updater)
         .arg("sweep")

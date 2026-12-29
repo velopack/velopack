@@ -50,3 +50,26 @@ pub fn manifest_of(app_id: &str, version: &str) -> String {
 </package>"#
     )
 }
+
+/// Puts the update binary where the app at `root` has its updater, so that it finds the manifest of the app.
+#[allow(dead_code)]
+pub fn install_updater(tmp: &std::path::Path, root: &std::path::Path, app_id: &str) -> PathBuf {
+    let updater = if cfg!(windows) {
+        root.join("Update.exe")
+    } else if cfg!(target_os = "macos") {
+        root.join("Contents/MacOS/UpdateMac")
+    } else {
+        // the updater of an AppImage runs from where the image is mounted
+        let mounted = tmp.join("mount/usr/bin");
+        std::fs::create_dir_all(&mounted).unwrap();
+        std::fs::write(mounted.join("sq.version"), manifest_of(app_id, "1.0.0")).unwrap();
+        mounted.join("UpdateNix")
+    };
+    // linked where that goes: a copy cannot be run while a process that another test just started still has it open
+    let binary = env!("CARGO_BIN_EXE_update");
+    let _ = std::fs::remove_file(&updater);
+    std::fs::hard_link(binary, &updater)
+        .or_else(|_| std::fs::copy(binary, &updater).map(|_| ()))
+        .unwrap();
+    updater
+}
