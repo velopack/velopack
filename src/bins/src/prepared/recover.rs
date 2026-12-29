@@ -100,7 +100,8 @@ fn restore_updater(root: &Path, lock_wait: Duration) -> Result<()> {
 }
 
 /// Takes the swap lock of the app at `root`, waiting up to `wait` while another process holds it. Only Windows has
-/// this lock; elsewhere a swap is one step or under the lock of the app.
+/// this lock. Elsewhere a swap is one step, except on a macOS volume that cannot exchange two directories: the two
+/// renames there are not locked.
 fn lock_swap(root: &Path, wait: Duration) -> Result<Option<LockFile>> {
     if !cfg!(windows) {
         return Ok(None);
