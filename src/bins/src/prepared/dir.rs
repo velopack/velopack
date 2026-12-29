@@ -80,9 +80,16 @@ pub fn make(store: &Path, id: &str, root: &Path, elevated: bool) -> Result<PathB
     Ok(dir)
 }
 
-/// The prepared directory with the given id of the app at `root`: the one in the store, else the one at home.
+/// The prepared directory with the given id of the app at `root`: the one in the store, else the one at home. An
+/// apply that needs more rights moves the tree out of the store as its last step there, so when both exist, the one
+/// in the store counts only while it holds the tree.
 pub fn locate(store: &Path, id: &str, root: &Path) -> Option<PathBuf> {
-    places(store, id, root).into_iter().find(|dir| is_real_dir(dir))
+    let mut found = places(store, id, root).into_iter().filter(|dir| is_real_dir(dir));
+    let first = found.next()?;
+    match found.next() {
+        Some(at_home) if fs::symlink_metadata(first.join("current")).is_err() => Some(at_home),
+        _ => Some(first),
+    }
 }
 
 /// Deletes the prepared directory with the given id of the app at `root` wherever it is, and then its record. The

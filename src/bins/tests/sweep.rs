@@ -122,14 +122,23 @@ fn a_prepared_directory_is_recorded_and_created_at_home() {
 }
 
 #[test]
-fn a_directory_in_the_store_is_found_before_the_one_at_home() {
+fn a_directory_in_the_store_is_found_before_the_one_at_home_while_it_holds_the_tree() {
     let (tmp, store) = setup();
     let root = install_app(&tmp.path().join("apps"), APP);
     let (id, at_home) = prepare(&store, &root, APP, RecordState::Ready);
     let in_store = prepare_without_record(&dir::areas(&store), &id);
     assert_eq!(dir::locate(&store, &id, &root), Some(in_store.clone()));
+    // an apply that needs more rights has moved the tree to the directory at home
+    fs::remove_dir_all(in_store.join("current")).unwrap();
+    assert_eq!(dir::locate(&store, &id, &root), Some(at_home.clone()));
     fs::remove_dir_all(in_store).unwrap();
     assert_eq!(dir::locate(&store, &id, &root), Some(at_home));
+
+    // a download in the store that has no tree yet
+    let other = "e".repeat(32);
+    let alone = dir::areas(&store).join(dir::dir_name(&other));
+    fs::create_dir(&alone).unwrap();
+    assert_eq!(dir::locate(&store, &other, &root), Some(alone));
 }
 
 #[test]
