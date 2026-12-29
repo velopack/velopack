@@ -1,6 +1,6 @@
 #!/bin/bash
 # Judges the packages e2e-linux.sh made with Apple's tools. Usage: verify-macos.sh <dir>. Changes the machine: CI only.
-in=$1; failed=0; mkdir -p work reference
+in=$(cd "$1" && pwd); failed=0; mkdir -p work reference
 check() { # description, command...
   local what=$1; shift
   echo "::group::$what"; "$@" 2>&1; local code=$?; echo "::endgroup::"
