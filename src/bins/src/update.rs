@@ -841,35 +841,32 @@ fn test_cli_parse_apply_prepared() {
     assert!(get_flag_or_false(sub, "norestart"));
     assert!(!get_flag_or_false(sub, "elevatedChild"));
     assert_eq!(get_exe_args(sub), Some(vec!["--restarted".into(), "value".into()]));
+}
 
-    // what the elevated child gets: every path by argument, and no store
-    let command = vec![
-        "Update.exe",
-        "apply-prepared",
-        "--elevatedChild",
-        "--id",
-        id,
-        "--from",
-        "C:\\Store\\areas\\.velopack-0123456789abcdef0123456789abcdef",
-        "--filesSha",
-        "ABCDEF",
-        "--baseStamp",
-        "412:1766966400",
-        "--parentPid",
-        "4321",
-        "--rootDir",
-        "C:\\App",
-        "--norestart",
-        "--silent",
-    ];
+/// The elevated child gets every path by argument, and no store.
+#[cfg(windows)]
+#[test]
+fn test_cli_parse_what_the_elevated_child_is_started_with() {
+    use commands::apply_prepared_windows::{elevated_child_args, Prepared};
+
+    let from = PathBuf::from("C:\\Store\\areas\\.velopack-0123456789abcdef0123456789abcdef");
+    let update = Prepared {
+        root: Path::new("C:\\App"),
+        id: "0123456789abcdef0123456789abcdef",
+        from: &from,
+        files_sha: "ABCDEF",
+        base_stamp: "412:1766966400",
+    };
+    let mut command = vec![OsString::from("Update.exe")];
+    command.extend(elevated_child_args(&update, 4321));
     let matches = root_command().try_get_matches_from(command).unwrap();
+    assert_eq!(matches.get_one::<PathBuf>("rootDir"), Some(&PathBuf::from("C:\\App")));
     assert_eq!(matches.get_one::<PathBuf>("storeDir"), None);
     let sub = matches.subcommand_matches("apply-prepared").unwrap();
     assert!(get_flag_or_false(sub, "elevatedChild"));
-    assert_eq!(
-        sub.get_one::<PathBuf>("from"),
-        Some(&PathBuf::from("C:\\Store\\areas\\.velopack-0123456789abcdef0123456789abcdef"))
-    );
+    assert!(get_flag_or_false(sub, "norestart"));
+    assert_eq!(sub.get_one::<String>("id").map(String::as_str), Some(update.id));
+    assert_eq!(sub.get_one::<PathBuf>("from"), Some(&from));
     assert_eq!(sub.get_one::<String>("filesSha").map(String::as_str), Some("ABCDEF"));
     assert_eq!(sub.get_one::<String>("baseStamp").map(String::as_str), Some("412:1766966400"));
     assert_eq!(sub.try_get_one::<u32>("parentPid").unwrap(), Some(&4321));

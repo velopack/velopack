@@ -218,13 +218,18 @@ fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_m
 
 /// Starts the elevated process that replaces the app, which asks the user for consent, and waits for it.
 fn run_elevated_child(update: &Prepared) -> Result<()> {
+    run_elevated(&std::env::current_exe()?, elevated_child_args(update, std::process::id()))
+}
+
+/// The arguments that the elevated child of the process `parent_pid` is started with.
+pub fn elevated_child_args(update: &Prepared, parent_pid: u32) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec!["apply-prepared".into(), "--elevatedChild".into(), "--norestart".into()];
     let values: [(&str, OsString); 6] = [
         ("--id", update.id.into()),
         ("--from", update.from.into()),
         ("--filesSha", update.files_sha.into()),
         ("--baseStamp", update.base_stamp.into()),
-        ("--parentPid", std::process::id().to_string().into()),
+        ("--parentPid", parent_pid.to_string().into()),
         ("--rootDir", update.root.into()),
     ];
     for (name, value) in values {
@@ -233,7 +238,7 @@ fn run_elevated_child(update: &Prepared) -> Result<()> {
     if dialogs::get_silent() {
         args.push("--silent".into());
     }
-    run_elevated(&std::env::current_exe()?, args)
+    args
 }
 
 /// Repairs the app at `root`, which this user may not write, after a swap that was interrupted: with the updater of
