@@ -229,7 +229,7 @@ fn an_apply_that_was_killed_after_its_swap_leaves_nothing_behind_after_a_sweep()
 }
 
 #[test]
-fn an_apply_that_was_killed_while_it_replaced_the_updater_leaves_an_updater() {
+fn the_next_command_puts_the_updater_back_that_a_killed_apply_moved_away() {
     let update = portable_update();
     kill_apply(&update, "updater-moved");
     assert!(!update.root.join("Update.exe").exists());
