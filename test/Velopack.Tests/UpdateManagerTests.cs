@@ -322,6 +322,18 @@ public partial class UpdateManagerTests
     }
 
     [Fact]
+    public void FeedQueryDescribesTheInstalledVersion()
+    {
+        using var logger = _output.BuildLoggerFor<UpdateManagerTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var tempPath);
+        var locator = new TestVelopackLocator("MyCoolApp", "1.0.0", tempPath, logger.ToVelopackLogger());
+
+        var dl = GetMockDownloaderWithLegacyDeltas();
+        new UpdateManager(new SimpleWebSource("http://any.com", dl), null, locator).CheckForUpdates();
+        Assert.Contains("id=MyCoolApp&localVersion=1.0.0", dl.LastUrl);
+    }
+
+    [Fact]
     public void CheckForLowerThanInstalledVersion()
     {
         using var logger = _output.BuildLoggerFor<UpdateManagerTests>();

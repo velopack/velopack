@@ -161,10 +161,10 @@ namespace Velopack
             EnsureInstalled();
             var installedVer = CurrentVersion!;
             var stagedUserId = Locator.GetOrCreateStagedUserId();
-            var latestLocalFull = Locator.GetLatestLocalFullPackage();
+            var installedRelease = new VelopackAsset { PackageId = AppId!, Version = installedVer, Type = VelopackAssetType.Full };
 
             Log.Debug("Retrieving latest release feed.");
-            var feedObj = await Source.GetReleaseFeed(Log, AppId, Channel, stagedUserId, latestLocalFull).ConfigureAwait(false);
+            var feedObj = await Source.GetReleaseFeed(Log, AppId, Channel, stagedUserId, installedRelease).ConfigureAwait(false);
             var feed = feedObj.Assets;
 
             var latestRemoteFull = feed.Where(r => r.Type == VelopackAssetType.Full).MaxByPolyfill(x => x.Version).FirstOrDefault();

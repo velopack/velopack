@@ -1,4 +1,5 @@
 ﻿#pragma warning disable CS0618 // Type or member is obsolete
+using System.IO.Compression;
 using System.Runtime.Versioning;
 using Velopack.Core;
 using Velopack.Locators;
@@ -24,16 +25,17 @@ public class ShortcutTests
         string exeName = "NotSquirrelAwareApp.exe";
 
         using var _1 = TempUtil.GetTempDirectory(out var rootDir);
-        var packages = Directory.CreateDirectory(Path.Combine(rootDir, "packages"));
         var current = Directory.CreateDirectory(Path.Combine(rootDir, "current"));
 
-        PathHelper.CopyFixtureTo("AvaloniaCrossPlat-1.0.15-win-full.nupkg", packages.FullName);
+        using (var package = ZipFile.OpenRead(PathHelper.GetFixture("AvaloniaCrossPlat-1.0.15-win-full.nupkg"))) {
+            package.GetEntry("AvaloniaCrossPlat.nuspec")!.ExtractToFile(Path.Combine(current.FullName, CoreUtil.SpecVersionFileName));
+        }
         PathHelper.CopyFixtureTo(exeName, current.FullName);
 
         var locator = new TestVelopackLocator(
             "AvaloniaCrossPlat",
             "1.0.0",
-            packages.FullName,
+            Path.Combine(rootDir, "packages"),
             current.FullName,
             rootDir,
             null,

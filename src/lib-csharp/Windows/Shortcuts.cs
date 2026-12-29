@@ -100,14 +100,11 @@ namespace Velopack.Windows
         /// <param name="locations">The locations to search.</param>
         public Dictionary<ShortcutLocation, ShellLink> FindShortcuts(string relativeExeName, ShortcutLocation locations)
         {
-            var release = Locator.GetLatestLocalFullPackage();
-            var pkgDir = Locator.PackagesDir;
             var currentDir = Locator.AppContentDir;
             var rootAppDirectory = Locator.RootAppDir;
 
             var ret = new Dictionary<ShortcutLocation, ShellLink>();
-            var pkgPath = Path.Combine(pkgDir, release.FileName);
-            var zf = new ZipPackage(pkgPath);
+            var manifest = PackageManifest.ParseFromFile(Path.Combine(currentDir, CoreUtil.SpecVersionFileName));
             var exePath = Path.Combine(currentDir, relativeExeName);
             if (!File.Exists(exePath))
                 return ret;
@@ -115,7 +112,7 @@ namespace Velopack.Windows
             var fileVerInfo = FileVersionInfo.GetVersionInfo(exePath);
 
             foreach (var f in GetLocations(locations)) {
-                var file = LinkPathForVersionInfo(f, zf, fileVerInfo, rootAppDirectory);
+                var file = LinkPathForVersionInfo(f, manifest, fileVerInfo, rootAppDirectory);
                 if (File.Exists(file)) {
                     Log.Info($"Opening existing shortcut for {relativeExeName} ({file})");
                     ret.Add(f, new ShellLink(file));
@@ -135,14 +132,11 @@ namespace Velopack.Windows
         /// <param name="icon">Path to a specific icon to use instead of the exe icon.</param>
         public void CreateShortcut(string relativeExeName, ShortcutLocation locations, bool updateOnly, string programArguments, string icon = null)
         {
-            var release = Locator.GetLatestLocalFullPackage();
-            var pkgDir = Locator.PackagesDir;
             var currentDir = Locator.AppContentDir;
             var rootAppDirectory = Locator.RootAppDir;
             Log.Info($"About to create shortcuts for {relativeExeName}, rootAppDir {rootAppDirectory}");
 
-            var pkgPath = Path.Combine(pkgDir, release.FileName);
-            var zf = new ZipPackage(pkgPath);
+            var manifest = PackageManifest.ParseFromFile(Path.Combine(currentDir, CoreUtil.SpecVersionFileName));
             var exePath = Path.Combine(currentDir, relativeExeName);
             if (!File.Exists(exePath))
                 throw new FileNotFoundException($"Could not find: {exePath}");
@@ -150,7 +144,7 @@ namespace Velopack.Windows
             var fileVerInfo = FileVersionInfo.GetVersionInfo(exePath);
 
             foreach (var f in GetLocations(locations)) {
-                var file = LinkPathForVersionInfo(f, zf, fileVerInfo, rootAppDirectory);
+                var file = LinkPathForVersionInfo(f, manifest, fileVerInfo, rootAppDirectory);
                 var fileExists = File.Exists(file);
 
                 // NB: If we've already installed the app, but the shortcut
@@ -175,7 +169,7 @@ namespace Velopack.Windows
                             IconPath = icon ?? target,
                             IconIndex = 0,
                             WorkingDirectory = Path.GetDirectoryName(exePath),
-                            Description = zf.ProductDescription,
+                            Description = manifest.ProductDescription,
                         };
 
                         if (!String.IsNullOrWhiteSpace(programArguments)) {
@@ -200,21 +194,18 @@ namespace Velopack.Windows
         /// <param name="locations">The locations to create shortcuts.</param>
         public void DeleteShortcuts(string relativeExeName, ShortcutLocation locations)
         {
-            var release = Locator.GetLatestLocalFullPackage();
-            var pkgDir = Locator.PackagesDir;
             var currentDir = Locator.AppContentDir;
             var rootAppDirectory = Locator.RootAppDir;
             Log.Info($"About to delete shortcuts for {relativeExeName}, rootAppDir {rootAppDirectory}");
 
-            var pkgPath = Path.Combine(pkgDir, release.FileName);
-            var zf = new ZipPackage(pkgPath);
+            var manifest = PackageManifest.ParseFromFile(Path.Combine(currentDir, CoreUtil.SpecVersionFileName));
             var exePath = Path.Combine(currentDir, relativeExeName);
             if (!File.Exists(exePath)) return;
 
             var fileVerInfo = FileVersionInfo.GetVersionInfo(exePath);
 
             foreach (var f in GetLocations(locations)) {
-                var file = LinkPathForVersionInfo(f, zf, fileVerInfo, rootAppDirectory);
+                var file = LinkPathForVersionInfo(f, manifest, fileVerInfo, rootAppDirectory);
                 Log.Info($"Removing shortcut for {relativeExeName} => {file}");
                 try {
                     if (File.Exists(file)) File.Delete(file);
@@ -225,9 +216,9 @@ namespace Velopack.Windows
         }
 
         /// <summary>
-        /// Given an <see cref="ZipPackage"/> and <see cref="FileVersionInfo"/> return the target shortcut path.
+        /// Given a <see cref="PackageManifest"/> and <see cref="FileVersionInfo"/> return the target shortcut path.
         /// </summary>
-        protected virtual string LinkPathForVersionInfo(ShortcutLocation location, ZipPackage package, FileVersionInfo versionInfo, string rootdir)
+        protected virtual string LinkPathForVersionInfo(ShortcutLocation location, PackageManifest package, FileVersionInfo versionInfo, string rootdir)
         {
             var possibleProductNames = new[] {
                 versionInfo.ProductName,
