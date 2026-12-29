@@ -207,6 +207,10 @@ fn replace(root: &Path, app: &Manifest, previous_main_exe: &str, id: &str, recor
     }
     let entries = files::read(&dir, &record.FilesSHA256)?;
     let had_previous = store::app_path(root).exists();
+    if had_previous {
+        // it may have been started again while the package was extracted
+        let _ = shared::force_stop_package(root);
+    }
     swap_windows::replace(root, id, &record.BaseStamp, &entries, previous_main_exe, elevated).map_err(|e| {
         // only a version that is there can be in the way
         if had_previous {

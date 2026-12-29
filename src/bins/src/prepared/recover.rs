@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use velopack::lockfile::LockFile;
-use velopack::store;
+use velopack::{misc, store};
 
 /// The lock file in the root that Windows holds across the two renames of a swap.
 pub const SWAP_LOCK_NAME: &str = ".velopack_swap_lock";
@@ -80,7 +80,8 @@ pub fn restore(dir: &Path, root: &Path, lock_wait: Duration) -> Result<bool> {
     if fs::symlink_metadata(&app).is_ok() {
         fs::rename(&app, dir.join("failed")).with_context(|| format!("Failed to move the incomplete {app:?} away"))?;
     }
-    fs::rename(dir.join("old"), &app).with_context(|| format!("Failed to put the previous version back from {dir:?}"))?;
+    // antivirus may have a file of it open, which on Windows is the same error as missing rights
+    misc::retry_io(|| fs::rename(dir.join("old"), &app)).with_context(|| format!("Failed to put the previous version back from {dir:?}"))?;
     warn!("{:?} was not complete. Put the previous version back from {:?}.", app, dir);
     Ok(true)
 }
