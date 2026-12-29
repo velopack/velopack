@@ -17,6 +17,7 @@ t "identities" security find-identity -v -p codesigning $PWD/k.keychain
 
 security default-keychain -s $PWD/k.keychain; sha=$(security find-identity -v -p codesigning | awk '/Test/{print $2; exit}'); echo "sha $sha"
 mk Apple.app; t "apple codesign --deep" codesign -s "$sha" -f --deep --options runtime --timestamp=none --entitlements $e Apple.app
+t "apple cert: runs" Apple.app/Contents/MacOS/Hello
 t "apple: verify" codesign --verify --deep --strict -vv Apple.app
 N=20 t "apple: how Hello.dll is sealed" plutil -extract 'files2.MacOS/Hello\.dll' xml1 -o - Apple.app/Contents/_CodeSignature/CodeResources
 N=20 t "apple: how libhostfxr.dylib is sealed" plutil -extract 'files2.MacOS/libhostfxr\.dylib' xml1 -o - Apple.app/Contents/_CodeSignature/CodeResources
@@ -36,6 +37,17 @@ for mode in adhoc cert; do
   N=40 t "managed $mode: details" codesign -dvvv Mine.app
   t "managed $mode: runs" Mine.app/Contents/MacOS/Hello
 done
+nest() { local c=$1/Contents v=$1/Contents/Frameworks/Test.framework/Versions; pl() { sed "s/com.velopack.probe/$1/; s/>Hello</>$2</; s/>APPL</>$3</" $c/Info.plist; }
+  mkdir -p $v/A/Resources $c/Frameworks/Helper.app/Contents/MacOS $c/MonoBundle $c/MacOS/data.v1/sub
+  cp pub/libSystem.Native.dylib $v/A/Test; pl com.velopack.fw Test FMWK > $v/A/Resources/Info.plist; ln -s A $v/Current; ln -s Versions/Current/Test $v/../Test; ln -s Versions/Current/Resources $v/../Resources
+  cp pub/createdump $c/Frameworks/Helper.app/Contents/MacOS/Helper; pl com.velopack.helper Helper APPL > $c/Frameworks/Helper.app/Contents/Info.plist
+  cp pub/libSystem.Native.dylib pub/Hello.dll $c/MonoBundle/; echo text > "$c/MacOS/data.v1/sub/a b.txt"; ln -s ../../../MacOS/Hello.dll $c/Resources/link; mkdir -p $c/Resources/de.lproj; echo x > $c/Resources/de.lproj/a.strings; }
+for mode in adhoc cert; do id=(); [ $mode = cert ] && id=(certs/app.p12 certs/password.txt certs/ca.pem none)
+  mk Nest.app; nest Nest.app; t "managed nested $mode: sign" $tool sign Nest.app $e $e "${id[@]}"; t "managed nested $mode: verify" codesign --verify --deep --strict -vv Nest.app
+  t "managed nested $mode: re-sign" $tool sign Nest.app $e $e "${id[@]}"; t "managed nested $mode: verify again" codesign --verify --deep --strict -vv Nest.app
+  t "tamper" bash -c 'echo x >> Nest.app/Contents/MacOS/Hello.dll'; t "tampered dll is noticed (want failure)" codesign --verify --deep --strict Nest.app
+done
+log show --last 2m --predicate 'eventMessage CONTAINS "Hello" AND (process == "amfid" OR process == "kernel")' --style compact 2>/dev/null | tail -8 | cut -c1-300
 mk Ts.app; t "managed: Apple timestamp" $tool sign Ts.app $e $e certs/app.p12 certs/password.txt certs/ca.pem http://timestamp.apple.com/ts01
 t "timestamp verifies" codesign --verify --deep --strict -vv Ts.app
 codesign -dvvv Ts.app 2>&1 | grep -iE "timestamp|signed time|authority|team"

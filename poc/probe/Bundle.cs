@@ -43,6 +43,7 @@ public class Bundle(Identity id, string entitlements, string updateEntitlements)
 
     public List<string> Sign(string path, bool isHelper = false)
     {
+        path = Path.GetFullPath(path);
         var versions = Path.Combine(path, "Versions");
         var root = Directory.Exists(versions) ? Path.Combine(versions, new DirectoryInfo(Path.Combine(versions, "Current")).LinkTarget!) : Path.Combine(path, "Contents");
         var infoPath = new[] { "Info.plist", "Resources/Info.plist" }.Select(p => Path.Combine(root, p)).First(File.Exists);
