@@ -186,8 +186,8 @@ fn is_plain_win32_name(name: &str) -> bool {
     !RESERVED.contains(&stem.as_str()) && !is_numbered_device
 }
 
-/// Reduces an asset's FileName from a release feed to a name that is safe to store directly in the packages
-/// directory. Only the last path segment is kept, so `1.2.0/App-1.2.0-full.nupkg`,
+/// Reduces an asset's FileName from a release feed to a name that is safe to store directly in a folder of
+/// Velopack. Only the last path segment is kept, so `1.2.0/App-1.2.0-full.nupkg`,
 /// `https://cdn.example.com/App-1.2.0-full.nupkg` and `../../App-1.2.0-full.nupkg` all become
 /// `App-1.2.0-full.nupkg`, and characters the OS does not allow in file names are replaced with `_`.
 /// This mirrors `PathUtil.GetSafeFilename` in the C# library (`Path.GetFileName` followed by
@@ -285,7 +285,7 @@ mod tests {
             get_safe_filename("https://cdn.example.com/releases/App-1.20.0-full.nupkg"),
             "App-1.20.0-full.nupkg"
         );
-        // and must never be able to escape the packages directory
+        // and must never be able to escape the folder
         assert_eq!(get_safe_filename("../../App-1.20.0-full.nupkg"), "App-1.20.0-full.nupkg");
         assert_eq!(get_safe_filename("/etc/App-1.20.0-full.nupkg"), "App-1.20.0-full.nupkg");
     }

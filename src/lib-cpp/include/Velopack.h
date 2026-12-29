@@ -493,7 +493,8 @@ vpkc_update_check_t vpkc_check_for_updates(vpkc_update_manager_t *p_manager,
                                            struct vpkc_update_info_t **p_update);
 
 /**
- * Downloads the specified updates to the local app packages directory. Progress is reported back to the caller via an optional callback.
+ * Downloads the specified update and prepares it, so that applying it only has to swap the app. Progress is reported back to the
+ * caller via an optional callback.
  * This function will acquire a global update lock so may fail if there is already another update operation in progress.
  * @param p_manager The update manager instance.
  * @param p_update The update info object from `vpkc_check_for_updates`.
