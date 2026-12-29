@@ -159,14 +159,26 @@ public static class CpioReader
         var path = root;
         foreach (var part in name.Split('/').Where(p => p is not ("" or "."))) {
             path = Path.Combine(path, part);
-            // On Windows this also finds names which mean something else there, such as 'CON', 'a.' and 'a:b'.
-            var isUnsafe = part == ".." || (OperatingSystem.IsWindows() && part.AsSpan().ContainsAny('\\', ':')) || Path.GetFullPath(path) != path;
+            var isUnsafe = part == ".." || (OperatingSystem.IsWindows() && IsSpecialOnWindows(part)) || Path.GetFullPath(path) != path;
             if (isUnsafe || new FileInfo(path).LinkTarget != null) {
                 throw new InvalidDataException($"The payload has the unsafe path '{name}'.");
             }
         }
 
         return name.StartsWith('/') ? throw new InvalidDataException($"The payload has the absolute path '{name}'.") : path;
+    }
+
+    /// <summary>
+    /// Whether Windows takes the file name for something else: a path, a stream, another name ('a.' is 'a') or a device ('CON', 'nul.txt').
+    /// Path.GetFullPath does not tell, as only older versions of Windows look for devices inside of a directory.
+    /// </summary>
+    public static bool IsSpecialOnWindows(string name)
+    {
+        var stem = name.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
+        var isDevice = stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+                       (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
+                        "0123456789\u00B9\u00B2\u00B3".Contains(stem[3]));
+        return isDevice || name.AsSpan().ContainsAny('\\', ':') || name.EndsWith('.') || name.EndsWith(' ');
     }
 
     private static string ReadText(Stream input, int length)

@@ -149,10 +149,32 @@ public class FlatPackageReaderTests
     [InlineData("a.")]
     [InlineData(".. /.. /victim/f")]
     [InlineData("CON")]
+    [InlineData("a/nul.txt")]
     public void NamesWithAMeaningOnWindowsAreRefusedThere(string name)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "These are ordinary names elsewhere");
         AssertRefused(("1.pkg/Payload", Payload(Entry("A.app", Dir), Entry(name, FileMode, "x"))));
+    }
+
+    [Theory]
+    [InlineData("CON", true)]
+    [InlineData("nul.txt", true)]
+    [InlineData("Aux .h", true)]
+    [InlineData("lpt1", true)]
+    [InlineData("COM\u00B9", true)]
+    [InlineData("a.", true)]
+    [InlineData("a ", true)]
+    [InlineData("a:b", true)]
+    [InlineData("a\\b", true)]
+    [InlineData("CONTENTS", false)]
+    [InlineData("com", false)]
+    [InlineData("com.example.app", false)]
+    [InlineData("COM10", false)]
+    [InlineData(".hidden", false)]
+    [InlineData("a b.txt", false)]
+    public void SpecialNamesOnWindowsAreKnownOnEveryOs(string name, bool expected)
+    {
+        Assert.Equal(expected, CpioReader.IsSpecialOnWindows(name));
     }
 
     [Fact]
