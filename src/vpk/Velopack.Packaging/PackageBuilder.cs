@@ -266,15 +266,16 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
 
     /// <summary>
     /// Builds the chunk content index of the (signed) pack directory, so the release package can be written chunk-aligned.
-    /// Returns null when the directory breaks a rule of the index but can still be packed as a plain zip.
+    /// Returns null when the directory breaks a rule of the index but can still be packed as a plain zip. On Windows such an
+    /// app is refused instead.
     /// </summary>
-    protected virtual async Task<PackContentIndex> BuildChunkIndex(Action<int> progress, string packDir)
+    protected async Task<PackContentIndex> BuildChunkIndex(Action<int> progress, string packDir)
     {
         try {
             var index = await Task.Run(() => ChunkIndexBuilder.Build(packDir, TargetOs, progress)).ConfigureAwait(false);
             Log.Info($"Indexed {index.Files.Count} files ({index.Chunks.Count} chunks) for chunk-based updates.");
             return index;
-        } catch (UserInfoException ex) {
+        } catch (UserInfoException ex) when (TargetOs != RuntimeOs.Windows) {
             Log.Warn($"Every update to this release will be a full download, because it cannot be indexed. {ex.Message}");
             return null;
         }

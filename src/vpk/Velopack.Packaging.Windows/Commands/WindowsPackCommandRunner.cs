@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Velopack.Core;
 using Velopack.Core.Abstractions;
 using Velopack.NuGet;
-using Velopack.Packaging.Chunking;
 using Velopack.Packaging.Windows.Msi;
 using Velopack.Packaging.Windows.Signing;
 using Velopack.Util;
@@ -43,14 +42,6 @@ public class WindowsPackCommandRunner : PackageBuilder<WindowsPackOptions, Windo
             .ToArray();
 
         return SignFilesImplAsync(progress, filesToSign);
-    }
-
-    protected override async Task<PackContentIndex> BuildChunkIndex(Action<int> progress, string packDir)
-    {
-        // an app that breaks a rule of the index is refused on Windows, not packed without one
-        var index = await Task.Run(() => ChunkIndexBuilder.Build(packDir, TargetOs, progress)).ConfigureAwait(false);
-        Log.Info($"Indexed {index.Files.Count} files ({index.Chunks.Count} chunks) for chunk-based updates.");
-        return index;
     }
 
     protected override Task<string> PreprocessPackDir(Action<int> progress, string packDir)
