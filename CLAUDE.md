@@ -159,7 +159,8 @@ libraries and Setup go through a prepared directory too.
   from home: a directory with such an `old` in `areas`, or without a record beside the app on macOS, is left alone. Only "not found"
   means gone: a root or directory that cannot be looked at keeps its record.
 - **`sweep --storeDir S [--rootDir R]`** (`commands/sweep.rs`, `prepared/sweep.rs`) never waits for a lock, and what fails is only
-  logged. With a root it recovers the app and deletes what older versions left (the packages directory at its default places, legacy
+  logged. With a root it recovers the app and deletes what older versions left (the packages directory at its default places, on
+  Linux only when `/var/tmp/velopack` and the folder of the app in it are this user's own (`store::old_packages_place`), legacy
   folders, `Update.exe.old`, and `*.nupkg`/`VelopackTemp` in the store), never a folder that is or holds the store in use
   (compared as canonical paths, so any spelling or link of a custom `PackagesDir` at `{Root}\packages` is recognised). Then,
   per record and under the app lock (held: skipped): `Garbage` goes; `Downloading` goes when untouched for 30 days; `Ready` goes when
@@ -258,7 +259,7 @@ libraries and Setup go through a prepared directory too.
     leaves the previous bundle in `.velopack-<id>/old`, owned by root: only a person can put that back.
 - **`apply [--package F]`** (old libraries; frozen). Without `--package`: the pending record of the root is applied as by
   `apply-prepared`, else the newest `*-full.nupkg` in `--packageDir`, else in the old default packages folder (Windows
-  `{root}\packages`, Linux `/var/tmp/velopack/{AppId}/packages`, macOS `~/Library/Caches/velopack/{AppId}/packages`);
+  `{root}\packages`, macOS `~/Library/Caches/velopack/{AppId}/packages`; none on Linux);
   `--packageDir` never becomes the store. `apply_package_impl` builds the tree from `F` where it is (`commands/apply_package.rs`,
   `stage_bundle`), in a prepared directory of the default store, with the progress dialog open, and the swap above takes it. Its
   record stays `Downloading` until it becomes `Garbage`, so nobody else applies it and a kill leaves what a later download or sweep
@@ -275,7 +276,8 @@ libraries and Setup go through a prepared directory too.
   `apps/<AppId>`; `Update.exe uninstall` and the MSI's impersonated `UserCleanupDeferred` both call it.
 - **Rust library** (`src/lib-rust/src/staging/`; only `manager.rs` and `app.rs` use it, and `tests/boundary.rs` holds that and that
   the locator knows only paths). `PackagesDir` of a locator is the store, empty for the default one (`get_packages_dir`); the id for
-  staged rollouts is `apps/<AppId>/.betaId` there, taken over once from where the packages were. Nothing is written to a store that
+  staged rollouts is `apps/<AppId>/.betaId` there, taken over once from where the packages were (on Linux only from a folder that
+  is this user's own). Nothing is written to a store that
   another user owns (`store::check_owner`): checking, downloading and applying are errors then, and the start of the app is not affected.
   - **Download** (`staging::download`): app lock (`store::lock_app`, about 2 s of tries), nothing to do when the pending record is
     for this asset, then `stage` in rounds (`runner.rs`). The library reads the first `VPK:` line before it writes the asset to

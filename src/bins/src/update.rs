@@ -308,7 +308,8 @@ fn apply(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatche
         let packages_dir = matches.get_one::<PathBuf>("packageDir").cloned();
         #[cfg(windows)]
         let packages_dir = packages_dir.or_else(|| Some(locator.get_root_dir().join("packages")));
-        #[cfg(unix)]
+        // the command has no default folder on Linux
+        #[cfg(target_os = "macos")]
         let packages_dir = packages_dir.or_else(|| Some(commands::old_packages_places(&locator.get_manifest_id()).pop()?.join("packages")));
         package = packages_dir
             .and_then(|dir| velopack::locator::find_latest_full_package(&dir))

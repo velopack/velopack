@@ -180,17 +180,21 @@ struct Installed {
 
 /// Installs an app and downloads the next version of it, whose package `change` can edit.
 fn download_package(change: fn(&mut Vec<u8>)) -> Installed {
+    download_package_of(APP, change)
+}
+
+fn download_package_of(app_id: &str, change: fn(&mut Vec<u8>)) -> Installed {
     let tmp = tempdir().unwrap();
     let mut rng = Rng(11);
-    let tree = random_tree(&mut rng, APP, "1.0.0", 3);
-    let root = install(&tmp.path().join("apps"), APP, &tree);
-    let next = next_version(&mut rng, APP, "2.0.0", &tree);
-    let mut bytes = pack(APP, "2.0.0", &next).bytes;
+    let tree = random_tree(&mut rng, app_id, "1.0.0", 3);
+    let root = install(&tmp.path().join("apps"), app_id, &tree);
+    let next = next_version(&mut rng, app_id, "2.0.0", &tree);
+    let mut bytes = pack(app_id, "2.0.0", &next).bytes;
     change(&mut bytes);
-    let package = tmp.path().join("packages").join(format!("{APP}-2.0.0-full.nupkg"));
+    let package = tmp.path().join("packages").join(format!("{app_id}-2.0.0-full.nupkg"));
     fs::create_dir_all(package.parent().unwrap()).unwrap();
     fs::write(&package, bytes).unwrap();
-    let updater = install_updater(tmp.path(), &root, APP);
+    let updater = install_updater(tmp.path(), &root, app_id);
     let before = read_tree(&tmp.path().join("apps"), &[root.file_name().unwrap().to_str().unwrap()]);
     Installed {
         tmp,
@@ -270,6 +274,34 @@ fn the_apply_command_deletes_a_package_that_cannot_be_used() {
         assert!(!app.package.exists(), "{name}: the package would be tried again");
         app.assert_nothing_is_left();
     }
+}
+
+/// Linux: the command has no default folder. It takes no package from where versions before this one kept them.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_apply_command_has_no_default_packages_folder_on_linux() {
+    struct Folder(PathBuf);
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    let app_id = format!("{APP}{}", std::process::id());
+    let app = download_package_of(&app_id, |_| {});
+    // the real folder: this account has to be able to create it
+    let folder = Folder(Path::new("/var/tmp/velopack").join(&app_id));
+    let old = folder.0.join("packages").join(app.package.file_name().unwrap());
+    fs::create_dir_all(old.parent().unwrap()).unwrap();
+    fs::copy(&app.package, &old).unwrap();
+
+    let mut command = Command::new(&app.updater);
+    command.args(["apply", "--silent", "--norestart", "--rootDir"]).arg(&app.root);
+    command.arg("--log").arg(app.tmp.path().join("update.log"));
+    let applied = command.env("VELOPACK_TEST_STORE", app.store()).output().unwrap();
+    assert!(!applied.status.success(), "{applied:?}");
+    assert!(app.installed() == app.before, "the app was changed");
+    assert!(old.exists());
+    app.assert_nothing_is_left();
 }
 
 // ---- the scripts

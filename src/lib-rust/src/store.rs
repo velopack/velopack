@@ -56,6 +56,22 @@ pub fn check_owner(store: &Path) -> Result<(), Error> {
     Ok(())
 }
 
+/// Linux: where versions before this one kept the packages of the app with the given id. It counts only when it and
+/// `/var/tmp/velopack` belong to this user; otherwise it is neither used nor deleted.
+#[cfg(target_os = "linux")]
+pub fn old_packages_place(app_id: &str) -> Option<PathBuf> {
+    own_folder_in(Path::new("/var/tmp/velopack"), app_id, unsafe { libc::geteuid() })
+}
+
+/// The folder `name` in `shared`, if both are real directories of the user `uid`.
+#[cfg(target_os = "linux")]
+fn own_folder_in(shared: &Path, name: &str, uid: u32) -> Option<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let is_own = |dir: &Path| std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir() && meta.uid() == uid);
+    let folder = shared.join(name);
+    (is_own(shared) && is_own(&folder)).then_some(folder)
+}
+
 /// The format of the records this version reads and writes. A record of another format is left alone.
 pub const RECORD_FORMAT: u32 = 1;
 
@@ -355,6 +371,26 @@ mod tests {
 
         let ids: Vec<String> = read_records(&store).into_iter().map(|(id, _)| id).collect();
         assert_eq!(ids, [GOLDEN_ID]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_old_packages_place_counts_only_when_it_is_the_own_of_the_user() {
+        use std::os::unix::fs::MetadataExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let shared = tmp.path().join("velopack");
+        fs::create_dir_all(shared.join("App")).unwrap();
+        let uid = fs::metadata(&shared).unwrap().uid();
+        assert_eq!(own_folder_in(&shared, "App", uid), Some(shared.join("App")));
+        assert_eq!(own_folder_in(&shared, "Other", uid), None);
+        // another account made the folder, or the folder above it
+        assert_eq!(own_folder_in(&shared, "App", uid + 1), None);
+        let elsewhere = tmp.path().join("elsewhere");
+        fs::create_dir_all(elsewhere.join("App")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, shared.join("Linked")).unwrap();
+        assert_eq!(own_folder_in(&shared, "Linked", uid), None);
+        std::os::unix::fs::symlink(&elsewhere, tmp.path().join("link")).unwrap();
+        assert_eq!(own_folder_in(&tmp.path().join("link"), "App", uid), None);
     }
 
     #[test]

@@ -307,7 +307,8 @@ impl VelopackLocator {
         }
         #[cfg(target_os = "linux")]
         {
-            vec![PathBuf::from("/var/tmp/velopack").join(&self.manifest.id).join("packages")]
+            let place = store::old_packages_place(&self.manifest.id);
+            place.map(|place| place.join("packages")).into_iter().collect()
         }
         #[cfg(target_os = "macos")]
         {

@@ -110,8 +110,8 @@ pub fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
 
 /// Where the packages of an app were.
 #[cfg(target_os = "linux")]
-pub fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
-    vec![Path::new("/var/tmp/velopack").join(app_id)]
+fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
+    store::old_packages_place(app_id).into_iter().collect()
 }
 
 fn delete(path: &Path, elevated: bool) {
