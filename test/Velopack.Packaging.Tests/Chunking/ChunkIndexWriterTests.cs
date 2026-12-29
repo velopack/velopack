@@ -274,14 +274,17 @@ public class ChunkIndexWriterTests
         Assert.NotNull(await indexer.Index(packDir));
 
         var link = Path.Combine(packDir, "link");
-        File.CreateSymbolicLink(link, string.Concat(Enumerable.Repeat("./", 510)) + "file");
+        File.CreateSymbolicLink(link, new string('a', 255));
         Assert.NotNull(await indexer.Index(packDir));
         File.Delete(link);
 
-        // longer than an index can hold
-        File.CreateSymbolicLink(link, string.Concat(Enumerable.Repeat("./", 511)) + "file");
+        // a longer name than an index can hold, which macOS and Linux do not check for the target of a link
+        File.CreateSymbolicLink(link, new string('a', 256));
         Assert.Null(await indexer.Index(packDir));
         File.Delete(link);
+
+        // macOS has no longer links than an index can hold
+        Assert.NotNull(ChunkIndex.ValidateSymlinkTarget(string.Concat(Enumerable.Repeat("./", 511)) + "file"));
 
         // no client would install a package with this one
         File.CreateSymbolicLink(link, $"../{Path.GetFileName(packDir)}/file");
