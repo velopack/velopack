@@ -1,6 +1,6 @@
 use std::{
     fs::File,
-    io::{Read, Seek, SeekFrom},
+    io::{ErrorKind, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     sync::mpsc::Sender,
 };
@@ -51,7 +51,11 @@ impl UpdateSource for FileSource {
 
     fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
         let asset_path = self.path.join(&asset.FileName);
-        let mut file = File::open(&asset_path)?;
+        let mut file = File::open(&asset_path).map_err(|e| match e.kind() {
+            // to try again does not help
+            ErrorKind::NotFound => Error::NotSupported(format!("The file '{:?}' does not exist.", asset_path)),
+            _ => e.into(),
+        })?;
         if offset.saturating_add(length as u64) > file.metadata()?.len() {
             return Err(Error::NotSupported(format!("The range is outside of the file '{:?}'.", asset_path)));
         }

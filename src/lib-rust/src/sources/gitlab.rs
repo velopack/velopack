@@ -124,7 +124,7 @@ impl GitlabSource {
         let url = releases
             .iter()
             .find_map(|release| self.get_asset_url_from_name(release, &asset.FileName).ok());
-        let url = url.ok_or_else(|| Error::Other(format!("Could not find asset '{}' in any GitLab release.", asset.FileName)))?;
+        let url = url.ok_or_else(|| Error::NotSupported(format!("asset '{}' is not in any GitLab release.", asset.FileName)))?;
         Ok((url, self.get_http_options("application/octet-stream")))
     }
 }

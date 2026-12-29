@@ -3,6 +3,7 @@ mod common;
 use common::*;
 use std::sync::mpsc;
 use velopack::sources::{FileSource, UpdateSource};
+use velopack::Error;
 
 #[test]
 fn feed_success() {
@@ -101,4 +102,7 @@ fn download_missing_file() {
     let dest = dir.path().join("downloaded.nupkg");
     let result = source.download_release_entry(&asset, &dest, None);
     assert!(result.is_err());
+    // nothing is gained by trying a range again
+    let result = source.download_release_entry_range(&asset, 0, 10);
+    assert!(matches!(result, Err(Error::NotSupported(_))), "{result:?}");
 }

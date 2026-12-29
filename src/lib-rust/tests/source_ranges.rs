@@ -235,4 +235,11 @@ fn a_git_source_asks_the_api_once_for_all_ranges_of_an_asset() {
     let requests = server.requests();
     assert_eq!(requests.iter().filter(|r| r.path.contains("/api/v1/")).count(), 1);
     assert_eq!(requests.iter().filter(|r| r.range.is_some()).count(), 20);
+
+    let missing = VelopackAsset {
+        FileName: "TestApp-3.0.0-full.nupkg".to_string(),
+        ..asset()
+    };
+    let result = source.download_release_entry_range(&missing, 0, 10);
+    assert!(matches!(result, Err(Error::NotSupported(_))), "{result:?}");
 }

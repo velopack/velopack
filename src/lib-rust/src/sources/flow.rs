@@ -47,8 +47,8 @@ impl VelopackFlowSource {
     fn get_asset_url(&self, asset: &VelopackAsset) -> Result<String, Error> {
         let ids = self.asset_ids.lock().unwrap();
         let release_id = ids.get(&asset.FileName).ok_or_else(|| {
-            Error::Other(format!(
-                "Could not find release ID for asset '{}'. Make sure to call get_release_feed first.",
+            Error::NotSupported(format!(
+                "no release ID is known for asset '{}'. Make sure to call get_release_feed first.",
                 asset.FileName
             ))
         })?;
