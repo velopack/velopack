@@ -281,23 +281,19 @@ libraries and Setup already go through a prepared directory.
   `VELOPACK_RESTART`, so a failing update cannot loop), and only then the `Garbage` updates of the root are deleted
   (`remove_garbage`), so the user does not wait for the delete of the previous version (#1129).
 - **Windows swap** (`shared/swap_windows.rs`, `commands/apply_prepared_windows.rs`). Whoever replaces `current` holds the app lock
-  and `Root\.velopack_swap_lock`, from before the tree is built when it builds one itself. The lock file doubles as the test of
-  the root: access denied (and not elevated) means an elevated process has to do it. In the process that has the lock: the
-  prerequisite check, the `--veloapp-obsolete` hook, stopping the app (`force_stop_package`, which spares `keep_running(pid)`), then
-  `swap_windows::replace`: the `BaseStamp` once more, the manifest in `old` of every other prepared directory of the root deleted
-  (an elevated process deletes those directories), `current` → `<dir>\old` (10 tries), `<dir>\current` → `current` (30 short
-  tries, else `old` is moved back, and if that fails too `recover` runs before the app is started again), the manifest and the main
-  executable in `old` deleted (no recovery puts it back, no shortcut is tracked into it), the stubs moved into the root, and the
-  updater replaced unless it is the same: `Update.exe` → `Update.exe.old` (a running image can be renamed, not overwritten), the new
-  one moved in, the old one moved back if that fails. Stubs and updater are read against `files.txt` first, and a failure there is
-  only logged. Then registry, `--veloapp-updated` hook and shortcuts as before.
+  and `Root\.velopack_swap_lock`; access denied on that lock file (and not elevated) means an elevated process has to do it. After
+  the prerequisite check, the `--veloapp-obsolete` hook and `force_stop_package`, `swap_windows::replace` is the one place that
+  swaps: the `BaseStamp` once more, `current` → `<dir>\old`, `<dir>\current` → `current` (`old` is moved back when that fails), then
+  the stubs and the updater, each checked against `files.txt`, where a failure is only logged. A running `Update.exe` is renamed to
+  `Update.exe.old`, never overwritten. The order and its reasons are the comments of that file. Then registry, `--veloapp-updated`
+  hook and shortcuts as before.
   - **Elevated child**: `apply-prepared --elevatedChild --id I --from D --filesSha H --baseStamp B --parentPid P --rootDir R
     --norestart [--silent]`, started with `runas` by the process that holds the app lock and has verified the update. It opens no
     store and takes no app lock: it recovers, takes the swap lock, deletes what a killed copy left as `R\.velopack-<id>`, copies
     exactly the listed files from `D` into newly created, flushed files there (`files::copy`, hashing while copying; they get the
     access rights of the root), swaps as above and deletes its directory. If `D` already is that directory (an elevated download
-    made it), it is verified and used in place. The parent then marks the record `Garbage` and deletes the store directory. A
-    process that can write the root does the same copy in-process when the directory is in `areas`.
+    made it), it is verified and used in place, and it stays when the apply fails. The parent then marks the record `Garbage` and
+    deletes the store directory. A process that can write the root does the same copy in-process when the directory is in `areas`.
   - **Recovery before dispatch**: `update.rs` runs `recover` before `start`, `apply`, `apply-prepared` and `uninstall` locate the
     app. When that needs a root which the user may not write, it runs `Root\Update.exe sweep --elevatedChild --rootDir R` with
     `runas` (the only case in which starting an app prompts). `recover_current_dir*` in `start.rs` still serves `apply-staged`.
@@ -313,15 +309,16 @@ libraries and Setup already go through a prepared directory.
     left under such a name two days ago or earlier (not a directory with an `old/`). A script killed hard between its last two moves
     leaves the previous bundle in `.velopack-<id>/old`, owned by root: only a person can put that back.
 - **`apply [--package F]`** (old libraries; frozen). Without `--package`: the pending record of the root is applied as by
-  `apply-prepared`, else the newest `*-full.nupkg` in `--packageDir`, else in the old packages folder (Windows
-  `{root}\packages`); `--packageDir` never becomes the store. `apply_package_impl` builds the tree from `F` where it is
-  (`commands/apply_package.rs`, `stage_bundle`), in a prepared directory of the default store, with the progress dialog open, and the swap above takes
-  it. Its record stays `Downloading` until it becomes `Garbage`, so nobody else applies it and a kill leaves what a later download or
-  sweep removes. `F` is deleted only when it cannot be used (`Invalid`); a disk error is not that. On Windows both locks are held from
+  `apply-prepared`, else the newest `*-full.nupkg` in `--packageDir`, else in the old packages folder (Windows `{root}\packages`);
+  `--packageDir` never becomes the store. `apply_package_impl` builds the tree from `F` where it is (`commands/apply_package.rs`,
+  `stage_bundle`), in a prepared directory of the default store, with the progress dialog open, and the swap above takes it. Its
+  record stays `Downloading` until it becomes `Garbage`, so nobody else applies it and a kill leaves what a later download or sweep
+  removes. `F` is deleted only when it cannot be used (`Invalid`); a disk error is not that. On Windows both locks are held from
   before the tree is built (`apply_prepared_windows.rs`), and the migration of Squirrel/Clowd installs in `start_windows_impl.rs`
   calls the same function.
-- **Setup** (`commands/install.rs`) is an update without a previous version: both locks, `stage_bundle` from the embedded package
-  into `Root\.velopack-<id>`, `swap_windows::replace`, then markers of another install kind (`.msi-installed`, `.portable`, `.dead`),
+- **Setup** (`commands/install.rs`) is an update without a previous version: `recover` (the existing install may be one whose swap
+  was interrupted), both locks, `stage_bundle` from the embedded package into `Root\.velopack-<id>`, `swap_windows::replace` (a root
+  without `Update.exe` after it fails Setup), then markers of another install kind (`.msi-installed`, `.portable`, `.dead`),
   `packages` and `app-*` deleted, channel override, shortcuts, install hook, registry, start. Nothing else in an existing root is
   touched, the root is no longer renamed and no nupkg is kept. A failure before the swap leaves an existing install as it was.
 - **Uninstall**: `commands::remove_updates(store, root, app_id)` discards the records of the root with their directories and deletes
