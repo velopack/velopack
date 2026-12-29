@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use velopack::misc::{calculate_sha1_sha256, to_hex};
+use velopack::misc::{calculate_sha1_sha256, retry_io, to_hex};
 use velopack::{bundle, store, VelopackAsset};
 
 /// The whole package in a prepared directory.
@@ -73,7 +73,8 @@ pub fn from_package(dir: &Path, asset: &VelopackAsset, report: &dyn Fn(Report)) 
     extract(&package, &part, &|percent| report(Report::Progress(percent)))?;
     for name in files::LISTED {
         if part.join(name).exists() {
-            fs::rename(part.join(name), dir.join(name))?;
+            // on Windows the rename fails while another process reads a file that was just written
+            retry_io(|| fs::rename(part.join(name), dir.join(name)))?;
         }
     }
     Ok(Some(files::list(dir)?))
@@ -443,7 +444,7 @@ impl<'a> Builder<'a> {
         if let Some(folder) = target.parent() {
             fs::create_dir_all(folder)?;
         }
-        fs::rename(&part, &target)?;
+        retry_io(|| fs::rename(&part, &target))?;
         failpoint::hit("file-staged");
         Ok(Vec::new())
     }
