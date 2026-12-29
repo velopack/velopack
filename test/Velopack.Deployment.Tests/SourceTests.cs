@@ -355,13 +355,13 @@ public class GitLabSourceTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Publishes a gitlab release with the fixture's nupkgs and the releases.stable.json feed file
-    /// attached as asset links (backed by the generic package registry).
+    /// Publishes a gitlab release with the fixture's nupkgs and the releases.stable.json feed file, by which only
+    /// ranges of them can be used, attached as asset links (backed by the generic package registry).
     /// </summary>
     private static async Task CreateGitLabReleaseFromFeedAsync(GitLabTestProject project, InstalledAppFixture fixture, ILogger logger, bool upcoming)
     {
         var feedFileName = $"releases.{InstalledAppFixture.Channel}.json";
-        var assets = Directory.EnumerateFiles(fixture.FeedDir)
+        var assets = Directory.EnumerateFiles(fixture.RangedFeedDir)
             .Where(f => f.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)
                 || String.Equals(Path.GetFileName(f), feedFileName, StringComparison.OrdinalIgnoreCase))
             .Select(f => (Path.GetFileName(f), File.ReadAllBytes(f)))
