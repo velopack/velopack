@@ -214,17 +214,22 @@ pub fn apply(
     let root = root_of(locator);
     let mut updater = locator.get_update_path();
     let mut args: Vec<OsString> = Vec::new();
-    let places: [OsString; 4];
+    let mut places: Vec<OsString> = Vec::new();
     let pending = store::find_pending(&store, &root).filter(|(_, record)| store::is_same_asset(&record.Asset, asset));
     if let Some((id, _)) = pending {
         args.extend(["apply-prepared".into(), "--id".into(), id.into()]);
-        places = ["--rootDir".into(), root.into(), "--storeDir".into(), store.into()];
+        places.extend(["--rootDir".into(), root.into(), "--storeDir".into(), store.into()]);
     } else {
         let (package, folder, legacy_updater) = legacy::find_package(locator, asset, legacy::is_elevated())
             .ok_or_else(|| Error::Other(format!("The update to version {} is not downloaded.", asset.Version)))?;
         updater = legacy_updater;
         args.extend(["apply".into(), "--package".into(), package.into()]);
-        places = ["--root".into(), root.into(), "--packageDir".into(), folder.into()];
+        // On Linux every update binary finds the app from its own path, and those of vpk 1.0 and 1.1 do not find it
+        // in an AppImage file.
+        if !cfg!(target_os = "linux") {
+            places.extend(["--rootDir".into(), root.into()]);
+        }
+        places.extend(["--packageDir".into(), folder.into()]);
     }
     if let Some(pid) = wait_pid {
         args.extend(["--waitPid".into(), pid.to_string().into()]);
@@ -235,7 +240,7 @@ pub fn apply(
     if !restart {
         args.push("--norestart".into());
     }
-    // an update binary that is too old to know `--root` reads no argument after it, so the places come last
+    // an update binary that is too old to know `--rootDir` reads no argument after it, so the places come last
     args.extend(places);
     if !restart_args.is_empty() {
         args.push("--".into());

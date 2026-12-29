@@ -306,10 +306,12 @@ libraries and Setup go through a prepared directory too.
     in a folder of its own: `{store}/apps/<AppId>/legacy`, on Windows `{root}\.velopack-legacy` and the store one only when that is
     denied (an elevated process never looks at the store one). Windows extracts `Squirrel.exe` of the package and runs that one:
     over the installed `Update.exe` when the folder is in the root, to `Update.exe` in the store folder otherwise. Apply is
-    `apply --package F [--waitPid N] [--silent] [--norestart] --root R --packageDir <folder>`. An update binary before about
-    0.0.1440 does not know `--root`: it reads no argument after it, so the places come last, and it finds the app only from the
-    root. The folder is deleted at the start of the app when it holds nothing newer and the app lock is free (a download that is
-    running has only a `.partial` file there), and by every sweep.
+    `apply --package F [--waitPid N] [--silent] [--norestart] --rootDir R --packageDir <folder>`. An update binary before
+    0.0.1440 does not know `--rootDir`: it reads no argument after it, so the places come last, and it finds the app only from the
+    root. On Linux the root is not passed: every update binary finds the app from its own path and `$APPIMAGE`, and those of vpk
+    1.0 and 1.1 look for `usr/bin` under the root, which the AppImage file does not have. The folder is deleted at the start of
+    the app when it holds nothing newer and the app lock is free (a download that is running has only a `.partial` file there),
+    and by every sweep.
   - **Tests**: `src/lib-rust/tests/{staging_fetch,source_ranges,manager_legacy,boundary}.rs` need no update binary (legacy mode is
     tested with a file that cannot run, a script and the 0.0.1298 updater out of the legacy fixtures).
     `src/bins/tests/library.rs` runs the library against the built update binary, with a custom source over a package in memory.
@@ -366,8 +368,8 @@ The library only downloads: the updater builds, checks, applies and deletes upda
   process never looks into the one in the store. The rules are those of `staging/legacy.rs`: a package that is there already is used
   only when `VerifyPackageChecksumAsync` accepts it; on Windows the updater of the package is extracted over `Root\Update.exe` when the
   folder is the one in the root (an updater that is too old to know `--rootDir` finds the app only from there), else beside the
-  package; `UpdateExe.Apply` passes the root, `--storeDir` and `--packageDir` last, because such an updater reads no argument
-  after one that it does not know, and names the root `--root` for the `apply` command: `--rootDir` exists only since 0.0.1440.
+  package; `UpdateExe.Apply` passes `--rootDir`, `--storeDir` and `--packageDir` last, because such an updater reads no argument
+  after one that it does not know, and like the Rust library it passes no root to the `apply` command on Linux.
 - **Start** (`VelopackApp.Run`): applies a pending update that is newer, deletes the folders of legacy mode when nothing in them is, and on
   the first run and once a day starts `sweep` with its output redirected, so its log does not get into the output of a console app.
   `.betaId` is in `apps/<AppId>/`; it is taken over from the old packages directory before the first sweep deletes that.

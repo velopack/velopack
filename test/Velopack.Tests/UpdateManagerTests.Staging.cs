@@ -377,7 +377,7 @@ public partial class UpdateManagerTests
 
         // without a name the app is only restarted
         um.ApplyUpdatesAndRestart(null);
-        Assert.Equal(["apply", "--root", app.Root], Assert.Single(app.Locator.Started).Args);
+        Assert.Equal(["apply", .. RootArguments(app)], Assert.Single(app.Locator.Started).Args);
         Assert.Equal(0, app.Locator.ExitCode);
 
         // the same version, but published again since
@@ -492,7 +492,7 @@ public partial class UpdateManagerTests
         RunVelopackApp(locator);
         var (exe, args) = Assert.Single(locator.Started);
         Assert.Equal(app.Locator.UpdateExePath, exe);
-        Assert.Equal(["apply", "--package", package, "--root", app.Root, "--packageDir", folder], args);
+        Assert.Equal(["apply", "--package", package, .. RootArguments(app), "--packageDir", folder], args);
         Assert.Equal(0, locator.ExitCode);
 
         // a download of another process is not disturbed
@@ -532,6 +532,9 @@ public partial class UpdateManagerTests
         Assert.True(File.Exists(Path.Combine(app.Root, ".velopack-legacy", app.Asset.FileName)));
         Assert.NotNull(elevated.FindPending());
     }
+
+    /// <summary> The root as the <c>apply</c> command gets it: on Linux the updater finds the app by itself. </summary>
+    private static string[] RootArguments(InstalledApp app) => VelopackRuntimeInfo.IsLinux ? [] : ["--rootDir", app.Root];
 
     /// <summary>
     /// Runs <see cref="VelopackApp"/> startup against <paramref name="locator"/>. <c>VelopackLocator.Current</c> is

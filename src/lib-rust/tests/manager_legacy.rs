@@ -282,23 +282,21 @@ fn the_apply_command_of_the_update_binary_installs_the_package() {
 
     let packages = package_folder(&config);
     let package = packages.join("Test.Squirrel-App-2.0.0-full.nupkg");
-    let expected = [
+    let pid = std::process::id().to_string();
+    let mut expected = vec![
         "apply",
         "--package",
         package.to_str().unwrap(),
         "--waitPid",
-        &std::process::id().to_string(),
+        &pid,
         "--silent",
         "--norestart",
-        // version 0.0.1298 does not know this argument and reads none after it
-        "--root",
-        config.RootAppDir.to_str().unwrap(),
-        "--packageDir",
-        packages.to_str().unwrap(),
-        "--",
-        "an argument",
-        "--another",
     ];
+    // version 0.0.1298 does not know the next argument and reads none after it; on Linux the root is not passed
+    if !cfg!(target_os = "linux") {
+        expected.extend(["--rootDir", config.RootAppDir.to_str().unwrap()]);
+    }
+    expected.extend(["--packageDir", packages.to_str().unwrap(), "--", "an argument", "--another"]);
     assert_eq!(recorded_arguments(&config, "apply"), expected);
 }
 

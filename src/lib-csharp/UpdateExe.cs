@@ -78,8 +78,8 @@ namespace Velopack
                 places.AddRange(new[] { "--rootDir", locator.RootAppDir!, "--storeDir", store });
             } else {
                 args.Add("apply");
-                // an updater from before --rootDir knows the root under this name
-                places.AddRange(new[] { "--root", locator.RootAppDir! });
+                // On Linux every updater finds the app from its own path, and those of vpk 1.0 and 1.1 do not find it in an AppImage file.
+                if (!VelopackRuntimeInfo.IsLinux) places.AddRange(new[] { "--rootDir", locator.RootAppDir! });
                 var legacy = new LegacyUpdater(locator);
                 toApply ??= legacy.FindPending();
                 if (toApply != null) {

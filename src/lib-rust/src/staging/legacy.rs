@@ -74,7 +74,7 @@ pub fn download(
         let _ = fs::remove_file(other);
     }
     // The update binary of the new version installs it. In the root it takes the place of the installed one, because
-    // one that is too old to know `--root` finds the app only from there.
+    // one that is too old to know `--rootDir` finds the app only from there.
     #[cfg(windows)]
     {
         let updater = if folder == folder_in_root(locator) {
