@@ -8,7 +8,7 @@ use crate::{
     constants,
     locator::{self, LocationContext, VelopackLocator, VelopackLocatorConfig},
     sources::{UpdateSource, VelopackFlowSource},
-    staging, Error,
+    staging, store, Error,
 };
 
 /// Configure how the update process should wait before applying updates.
@@ -277,6 +277,7 @@ impl UpdateManager {
     /// Checks for updates, returning None if there are none available. If there are updates available, this method will return an
     /// UpdateInfo object containing the latest available release.
     pub fn check_for_updates(&self) -> Result<UpdateCheck, Error> {
+        store::check_owner(&self.inner.locator.get_packages_dir())?;
         let allow_downgrade = self.inner.options.AllowVersionDowngrade;
         let app_channel = self.inner.locator.get_manifest_channel();
         let app_version = self.inner.locator.get_manifest_version();

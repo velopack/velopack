@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::{fs, sync::mpsc::Sender};
 
+use velopack::locator::VelopackLocatorConfig;
 use velopack::sources::{Manifest, UpdateSource};
-use velopack::{locator::VelopackLocatorConfig, Error, UpdateCheck, UpdateManager, VelopackAsset, VelopackAssetFeed};
+use velopack::{Error, UpdateCheck, UpdateManager, VelopackAsset, VelopackAssetFeed};
 
 fn test_manifest_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -87,4 +88,33 @@ fn delta_packages_in_a_feed_are_ignored() {
         ("Full", "2.0.0")
     );
     assert!(matches!(check(&[("Delta", "3.0.0")]), UpdateCheck::RemoteIsEmpty));
+}
+
+/// Under a `sudo` that keeps `$HOME`, what is written there would lock the user out of their own updates.
+#[cfg(unix)]
+#[test]
+fn nothing_is_written_to_the_directory_of_another_user() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let foreign = if unsafe { libc::geteuid() } == 0 {
+        std::os::unix::fs::chown(temp_dir.path(), Some(12345), None).unwrap();
+        temp_dir.path()
+    } else {
+        Path::new("/")
+    };
+    let installed_dir = tempfile::tempdir().unwrap();
+    let config = VelopackLocatorConfig {
+        PackagesDir: foreign.to_path_buf(),
+        ..installed(installed_dir.path())
+    };
+
+    assert!(!velopack::locator::VelopackLocator::new(&config).unwrap().get_staged_user_id().is_empty());
+    let manager = UpdateManager::new(FeedSource(&[("Full", "2.0.0")]), None, Some(config)).unwrap();
+    let is_refused = |error: Error| error.to_string().contains("belongs to another user");
+    assert!(is_refused(manager.check_for_updates().err().unwrap()));
+    assert!(is_refused(
+        manager
+            .wait_exit_then_apply_updates(VelopackAsset::default(), true, false, [""; 0])
+            .unwrap_err()
+    ));
+    assert!(!foreign.join("apps").exists());
 }

@@ -199,8 +199,7 @@ pub fn find_pending(locator: &VelopackLocator) -> Option<VelopackAsset> {
         .then_some(pending)
 }
 
-/// Starts the update binary, which applies the update that is ready, or else the downloaded package of `asset`. It
-/// waits for the process `wait_pid` to exit first, and starts the app again with `restart_args` if `restart`.
+/// Starts the update binary, which applies the downloaded update to `asset`. It waits for the process `wait_pid` to exit first, and starts the app again with `restart_args` if `restart`.
 pub fn apply(
     locator: &VelopackLocator,
     asset: &VelopackAsset,
@@ -210,11 +209,13 @@ pub fn apply(
     restart_args: Vec<OsString>,
 ) -> Result<(), Error> {
     let store = locator.get_packages_dir();
+    store::check_owner(&store)?;
     let root = root_of(locator);
     let mut updater = locator.get_update_path();
     let mut args: Vec<OsString> = Vec::new();
     let places: [OsString; 4];
-    if let Some((id, _)) = store::find_pending(&store, &root) {
+    let pending = store::find_pending(&store, &root).filter(|(_, record)| store::is_same_asset(&record.Asset, asset));
+    if let Some((id, _)) = pending {
         args.extend(["apply-prepared".into(), "--id".into(), id.into()]);
         places = ["--rootDir".into(), root.into(), "--storeDir".into(), store.into()];
     } else {
@@ -251,8 +252,12 @@ fn is_sweep_due(store: &Path, first_run: bool) -> bool {
 
 /// For the start of the app: has the update binary remove, in the background, what no app of this user needs any more.
 pub fn clean_up(locator: &VelopackLocator, first_run: bool) {
-    legacy::clean(locator, legacy::is_elevated());
     let store = locator.get_packages_dir();
+    if let Err(e) = store::check_owner(&store) {
+        warn!("Nothing is cleaned up: {}", e);
+        return;
+    }
+    legacy::clean(locator, legacy::is_elevated());
     if !is_sweep_due(&store, first_run) {
         return;
     }

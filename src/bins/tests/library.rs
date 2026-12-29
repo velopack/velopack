@@ -495,6 +495,19 @@ fn the_update_binary_applies_what_the_library_downloaded() {
 }
 
 #[test]
+fn an_update_that_is_not_downloaded_is_not_applied() {
+    let app = app();
+    let manager = UpdateManager::new(app.source(|_, _| Answer::Bytes), None, Some(app.config())).unwrap();
+    download(&app, &app.source(|_, _| Answer::Bytes)).result.unwrap();
+
+    // another update waits, but this is not the one that was asked for
+    let other = asset_of(APP, "3.0.0", b"another package");
+    let result = manager.unsafe_apply_updates(&other, true, ApplyWaitMode::NoWait, false, Vec::<String>::new());
+    assert!(result.unwrap_err().to_string().contains("3.0.0"));
+    app.assert_ready();
+}
+
+#[test]
 fn the_start_of_an_app_lets_the_update_binary_clean_up() {
     let app = app();
     // the time of a directory can be set only where a directory opens like a file

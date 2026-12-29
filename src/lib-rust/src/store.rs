@@ -237,10 +237,10 @@ pub fn find_pending(store: &Path, root: &Path) -> Option<(String, Record)> {
 }
 
 /// Whether a record with the asset `recorded` is an update to `asset`: the checksum of the package is the same, the
-/// SHA256 or, in a feed that has none, the SHA1.
+/// SHA256 or, in a feed that has none, the SHA1. An asset without a checksum is no other one.
 pub fn is_same_asset(recorded: &VelopackAsset, asset: &VelopackAsset) -> bool {
     if asset.SHA256.is_empty() {
-        recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)
+        !asset.SHA1.is_empty() && recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)
     } else {
         recorded.SHA256.eq_ignore_ascii_case(&asset.SHA256)
     }
@@ -479,6 +479,19 @@ mod tests {
         };
         let error = check_owner(foreign).unwrap_err().to_string();
         assert!(error.contains("belongs to another user"), "{error}");
+    }
+
+    #[test]
+    fn an_asset_is_the_same_when_its_checksum_is() {
+        let asset = |sha1: &str, sha256: &str| VelopackAsset {
+            SHA1: sha1.to_owned(),
+            SHA256: sha256.to_owned(),
+            ..Default::default()
+        };
+        assert!(is_same_asset(&asset("", "AB"), &asset("", "ab")));
+        assert!(is_same_asset(&asset("CD", "AB"), &asset("cd", "")));
+        assert!(!is_same_asset(&asset("CD", "AB"), &asset("CD", "EF")));
+        assert!(!is_same_asset(&asset("", "AB"), &asset("", "")), "an asset without a checksum");
     }
 
     #[test]

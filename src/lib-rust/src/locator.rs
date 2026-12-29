@@ -284,7 +284,12 @@ impl VelopackLocator {
             Some(id) => id.trim().to_owned(),
             None => Uuid::new_v4().to_string(),
         };
-        if let Err(e) = std::fs::create_dir_all(&folder).and_then(|_| std::fs::write(&beta_id_path, &beta_id)) {
+        let write = || -> Result<(), Error> {
+            store::check_owner(&self.get_packages_dir())?;
+            std::fs::create_dir_all(&folder)?;
+            Ok(std::fs::write(&beta_id_path, &beta_id)?)
+        };
+        if let Err(e) = write() {
             warn!("Couldn't write out staging userId: {}", e);
         }
         beta_id
