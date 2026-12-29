@@ -90,8 +90,7 @@ public static class ChunkedZipWriter
     {
         progress ??= _ => { };
         var entries = CollectEntries(stagingDir, index, appDirPrefix);
-        byte[] sectionA = index.SerializeSectionA();
-        long totalBytes = entries.Sum(e => e.Record?.Length ?? 0) + sectionA.Length;
+        long totalBytes = entries.Sum(e => e.Record?.Length ?? 0);
         long processedBytes = 0;
 
         var fileRanges = new ChunkedFileRange[index.Files.Count];
