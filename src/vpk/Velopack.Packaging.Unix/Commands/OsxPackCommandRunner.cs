@@ -48,10 +48,11 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         var macosdir = structure.MacosDirectory;
         File.Copy(HelperFile.GetUpdatePath(Options.TargetRuntime, Log), Path.Combine(macosdir, "UpdateMac"), true);
 
-        foreach (var f in Directory.GetFiles(macosdir, "*", SearchOption.AllDirectories)) {
-            if (BinDetect.IsMachOImage(f)) {
-                Log.Debug(f + " is a mach-o binary, chmod as executable.");
-                Chmod.ChmodFileAsExecutable(f);
+        // Symlinked directories are not descended into, so a link cycle cannot recurse forever.
+        foreach (var f in FileUtil.EnumerateFilesWithoutFollowingSymlinks(new DirectoryInfo(macosdir))) {
+            if (BinDetect.IsMachOImage(f.FullName)) {
+                Log.Debug(f.FullName + " is a mach-o binary, chmod as executable.");
+                Chmod.ChmodFileAsExecutable(f.FullName);
             }
         }
 
@@ -59,7 +60,8 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         // in nupkg releases. Instead we can put it in the Resources dir and symlink to it. Symlinks don't need to be signed.
         var resourcesdir = structure.ResourcesDirectory;
         File.WriteAllText(Path.Combine(resourcesdir, "sq.version"), GenerateNuspecContent());
-        SymbolicLink.Create(Path.Combine(macosdir, "sq.version"), Path.Combine(resourcesdir, "sq.version"), false, true);
+        // An .app packed by vpk before already has this link; Resources/sq.version was just rewritten, so it is recreated.
+        FileUtil.CreateRelativeSymlink(Path.Combine(macosdir, "sq.version"), Path.Combine(resourcesdir, "sq.version"));
 
         progress(100);
         return Task.FromResult(dir.FullName);
