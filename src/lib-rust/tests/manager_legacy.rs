@@ -118,9 +118,9 @@ fn updater_of_version_1298(folder: &Path) -> PathBuf {
         let mut zip = zip::ZipArchive::new(zip).unwrap();
         let name = zip
             .file_names()
+            .map(|name| name.unwrap().into_owned())
             .find(|name| name.ends_with("Contents/MacOS/UpdateMac"))
-            .unwrap()
-            .to_owned();
+            .unwrap();
         let updater = folder.join("UpdateMac");
         std::io::copy(&mut zip.by_name(&name).unwrap(), &mut fs::File::create(&updater).unwrap()).unwrap();
         fs::set_permissions(&updater, fs::Permissions::from_mode(0o755)).unwrap();
