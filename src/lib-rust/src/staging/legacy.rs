@@ -17,11 +17,10 @@ fn folders(locator: &VelopackLocator, elevated: bool) -> Vec<PathBuf> {
     let in_store = locator.get_packages_dir().join("apps").join(locator.get_manifest_id()).join("legacy");
     #[cfg(windows)]
     {
-        let in_root = locator.get_root_dir().join(".velopack-legacy");
         if elevated {
-            vec![in_root]
+            vec![folder_in_root(locator)]
         } else {
-            vec![in_root, in_store]
+            vec![folder_in_root(locator), in_store]
         }
     }
     #[cfg(not(windows))]
@@ -29,6 +28,11 @@ fn folders(locator: &VelopackLocator, elevated: bool) -> Vec<PathBuf> {
         let _ = elevated;
         vec![in_store]
     }
+}
+
+#[cfg(windows)]
+fn folder_in_root(locator: &VelopackLocator) -> PathBuf {
+    locator.get_root_dir().join(".velopack-legacy")
 }
 
 /// Whether this process is elevated, which only Windows knows.
@@ -69,11 +73,17 @@ pub fn download(
     for other in fs::read_dir(&folder)?.flatten().map(|entry| entry.path()).filter(|path| *path != package) {
         let _ = fs::remove_file(other);
     }
-    // the update binary of the new version installs it
+    // The update binary of the new version installs it. In the root it takes the place of the installed one, because
+    // one that is too old to know `--root` finds the app only from there.
     #[cfg(windows)]
     {
+        let updater = if folder == folder_in_root(locator) {
+            locator.get_update_path()
+        } else {
+            folder.join("Update.exe")
+        };
         let extracted = crate::bundle::load_bundle_from_file(&package)
-            .and_then(|bundle| bundle.extract_zip_predicate_to_path(|name| name.ends_with("Squirrel.exe"), folder.join("Update.exe")));
+            .and_then(|bundle| bundle.extract_zip_predicate_to_path(|name| name.ends_with("Squirrel.exe"), updater));
         if let Err(e) = extracted {
             error!("Error extracting Update.exe from the package: {}", e);
         }

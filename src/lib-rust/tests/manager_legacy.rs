@@ -175,7 +175,7 @@ fn an_update_binary_without_the_stage_command_gets_the_whole_package() {
             TargetFullRelease: asset_of(&package, "2.0.0", file_name),
             ..Default::default()
         };
-        let manager = UpdateManager::new(HttpSource::new(server.url()), None, Some(config)).unwrap();
+        let manager = UpdateManager::new(HttpSource::new(server.url()), None, Some(config.clone())).unwrap();
         let (sender, progress) = std::sync::mpsc::channel();
         manager.download_updates(&update, Some(sender)).unwrap();
 
@@ -184,11 +184,10 @@ fn an_update_binary_without_the_stage_command_gets_the_whole_package() {
             package,
             "{file_name}"
         );
+        assert_eq!(names_in(&packages), ["Test.Squirrel-App-2.0.0-full.nupkg"]);
         if cfg!(windows) {
-            assert_eq!(names_in(&packages), ["Test.Squirrel-App-2.0.0-full.nupkg", "Update.exe"]);
-            assert_eq!(fs::read(packages.join("Update.exe")).unwrap(), b"the update binary of the package");
-        } else {
-            assert_eq!(names_in(&packages), ["Test.Squirrel-App-2.0.0-full.nupkg"]);
+            // an update binary as old as the installed one finds the app only from its root
+            assert_eq!(fs::read(&config.UpdateExePath).unwrap(), b"the update binary of the package");
         }
         assert_eq!(progress.try_iter().last(), Some(100));
         assert_eq!(manager.get_update_pending_restart().unwrap().Version, "2.0.0");
