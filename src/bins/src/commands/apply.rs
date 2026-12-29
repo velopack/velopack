@@ -4,9 +4,9 @@ use std::{ffi::OsString, path::PathBuf};
 use velopack::{constants, locator, locator::VelopackLocator};
 
 #[cfg(target_os = "linux")]
-use super::apply_linux_impl::apply_package_impl;
+use super::apply_prepared_linux::apply_package_impl;
 #[cfg(target_os = "macos")]
-use super::apply_osx_impl::apply_package_impl;
+use super::apply_prepared_macos::apply_package_impl;
 #[cfg(target_os = "windows")]
 use super::apply_windows_impl::apply_package_impl;
 

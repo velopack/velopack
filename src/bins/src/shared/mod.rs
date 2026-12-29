@@ -1,4 +1,6 @@
 mod app_icon;
+#[cfg(unix)]
+pub mod elevate_unix;
 pub mod failpoint;
 pub mod fastzip;
 mod remove_dir;

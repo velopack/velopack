@@ -20,9 +20,9 @@ mod apply_staged;
 pub use apply_staged::*;
 
 #[cfg(target_os = "linux")]
-mod apply_linux_impl;
+pub mod apply_prepared_linux;
 #[cfg(target_os = "macos")]
-mod apply_osx_impl;
+pub mod apply_prepared_macos;
 #[cfg(target_os = "windows")]
 pub mod apply_staged_windows_impl;
 #[cfg(target_os = "windows")]
