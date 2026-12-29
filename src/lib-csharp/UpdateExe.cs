@@ -77,18 +77,21 @@ namespace Velopack
                 args.AddRange(new[] { "apply-prepared", "--id", pending.Id });
                 places.AddRange(new[] { "--rootDir", locator.RootAppDir!, "--storeDir", store });
             } else {
-                args.Add("apply");
-                // On Linux every updater finds the app from its own path, and those of vpk 1.0 and 1.1 do not find it in an AppImage file.
-                if (!VelopackRuntimeInfo.IsLinux) places.AddRange(new[] { "--rootDir", locator.RootAppDir! });
                 var legacy = new LegacyUpdater(locator);
                 toApply ??= legacy.FindPending();
-                if (toApply != null) {
-                    var package = legacy.FindPackage(toApply)
-                        ?? throw new InvalidOperationException($"The update {toApply.Version} was not downloaded, or not for the installed version.");
-                    args.AddRange(new[] { "--package", package });
-                    places.AddRange(new[] { "--packageDir", Path.GetDirectoryName(package)! });
-                    updatePath = legacy.GetUpdater(package);
+                if (toApply == null) {
+                    // without a package, "apply" would look for one by itself
+                    if (restart) Start(locator, waitPid, restartArgs);
+                    return;
                 }
+
+                var package = legacy.FindPackage(toApply)
+                    ?? throw new InvalidOperationException($"The update {toApply.Version} was not downloaded, or not for the installed version.");
+                args.AddRange(new[] { "apply", "--package", package });
+                // On Linux every updater finds the app from its own path, and those of vpk 1.0 and 1.1 do not find it in an AppImage file.
+                if (!VelopackRuntimeInfo.IsLinux) places.AddRange(new[] { "--rootDir", locator.RootAppDir! });
+                places.AddRange(new[] { "--packageDir", Path.GetDirectoryName(package)! });
+                updatePath = legacy.GetUpdater(package);
             }
 
             if (waitPid > 0) {

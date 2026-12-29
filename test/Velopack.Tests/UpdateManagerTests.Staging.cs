@@ -375,9 +375,14 @@ public partial class UpdateManagerTests
         Assert.Throws<InvalidOperationException>(() => um.ApplyUpdatesAndRestart(app.Asset));
         Assert.Null(app.Locator.ExitCode);
 
-        // without a name the app is only restarted
-        um.ApplyUpdatesAndRestart(null);
-        Assert.Equal(["apply", .. RootArguments(app)], Assert.Single(app.Locator.Started).Args);
+        // without a name the app is only restarted: the updater must not look for a package
+        app.Locator.ProcessId = 4242;
+        um.WaitExitThenApplyUpdates(null, silent: true, restart: false);
+        Assert.Empty(app.Locator.Started);
+        um.ApplyUpdatesAndRestart(null, ["--restarted"]);
+        var (exe, args) = Assert.Single(app.Locator.Started);
+        Assert.Equal(app.Locator.UpdateExePath, exe);
+        Assert.Equal(["start", "--waitPid", "4242", "--", "--restarted"], args);
         Assert.Equal(0, app.Locator.ExitCode);
 
         // the same version, but published again since
