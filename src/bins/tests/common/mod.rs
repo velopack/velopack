@@ -15,7 +15,7 @@ pub mod update;
 
 #[allow(dead_code)]
 pub fn find_fixtures() -> PathBuf {
-    let mut path = std::env::current_exe().unwrap();
+    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     while !path.join("Velopack.slnx").exists() {
         path.pop();
     }
@@ -57,6 +57,7 @@ pub fn manifest_of(app_id: &str, version: &str) -> String {
 }
 
 /// Puts the update binary where the app at `root` has its updater, so that it finds the manifest of the app.
+/// It may be a link to the built binary, so a test does not write to it.
 #[allow(dead_code)]
 pub fn install_updater(tmp: &std::path::Path, root: &std::path::Path, app_id: &str) -> PathBuf {
     let updater = if cfg!(windows) {
