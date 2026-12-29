@@ -4,8 +4,8 @@ use velopack::wide_strings::wide_to_os_string;
 use windows::{
     core::GUID,
     Win32::UI::Shell::{
-        FOLDERID_Desktop, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Profile, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86,
-        FOLDERID_RoamingAppData, FOLDERID_StartMenu, FOLDERID_Startup, SHGetKnownFolderPath,
+        FOLDERID_Desktop, FOLDERID_LocalAppData, FOLDERID_Profile, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86, FOLDERID_RoamingAppData,
+        FOLDERID_StartMenu, FOLDERID_Startup, SHGetKnownFolderPath,
     },
 };
 
@@ -47,10 +47,6 @@ pub fn get_start_menu() -> Result<PathBuf> {
 
 pub fn get_startup() -> Result<PathBuf> {
     get_known_folder(&FOLDERID_Startup)
-}
-
-pub fn get_downloads() -> Result<PathBuf> {
-    get_known_folder(&FOLDERID_Downloads)
 }
 
 pub fn get_program_files_x64() -> Result<PathBuf> {

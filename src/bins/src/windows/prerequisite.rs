@@ -1,7 +1,7 @@
 use super::runtimes;
 use crate::dialogs;
 use anyhow::Result;
-use velopack::download;
+use velopack::{download, scratch::ScratchDir, store};
 
 pub fn prompt_and_install_all_missing(
     app_name: &str,
@@ -40,26 +40,22 @@ pub fn prompt_and_install_all_missing(
             }
         }
 
-        let downloads = super::known_path::get_downloads()?;
+        let downloads = ScratchDir::create_in(&store::default_store_dir()?.join("tmp"))?;
 
         info!("Downloading {} missing pre-requisites...", missing.len());
         let quiet = dialogs::get_silent();
 
         for dep in &missing {
             let url = dep.get_download_url()?;
-            let exe_path = downloads.join(dep.get_exe_name());
+            let exe_path = downloads.path().join(dep.get_exe_name());
 
-            if !exe_path.exists() {
-                info!("    Downloading {}...", dep.display_name());
-
-                let reporter = dialogs::progress::show_deps_download_progress(dep.display_name(), updating_from.is_some());
-                let result = download::download_url_to_file(&url, &exe_path, None, |p| {
-                    reporter.set_progress(p);
-                });
-
-                reporter.close();
-                result?;
-            }
+            info!("    Downloading {}...", dep.display_name());
+            let reporter = dialogs::progress::show_deps_download_progress(dep.display_name(), updating_from.is_some());
+            let result = download::download_url_to_file(&url, &exe_path, None, |p| {
+                reporter.set_progress(p);
+            });
+            reporter.close();
+            result?;
 
             info!("    Installing {}...", dep.display_name());
             let result = dep.install(&exe_path, quiet)?;
