@@ -109,8 +109,8 @@ libraries in the field call newer binaries.
 
 **Format** (byte-exact, little-endian, SHA-256 everywhere). vpk writes it with `Velopack.Packaging/Chunking/ChunkIndex.cs`,
 which shares nothing with the readers in `src/lib-csharp/Chunks/` and `src/lib-rust/src/chunks/`. A third reader,
-`src/bins/src/delta/` (with a port of vpk's FastCDC), will replace those two and is not used by a command yet; it follows the
-path rules of the package's OS (`PathRules`) and is tested by `src/bins/tests/delta_index.rs`:
+`src/bins/src/delta/` (with a port of vpk's FastCDC), will replace those two and is the one that `stage` uses (see below); it
+follows the path rules of the package's OS (`PathRules`) and is tested by `src/bins/tests/delta_index.rs`:
 - Section A (content map: paths, dispositions AppFile/Updater/Stub, FastCDC chunk lengths + hashes) is `lib/app/sq.chunks`
   in a Windows nupkg, so every Windows install has `current/sq.chunks`. Section B (transport map: zip method, entry data offset, the byte
   range of every chunk in the nupkg) follows A in the trailer `package/velopack/chunks.idx`, the **last, stored** zip entry.
@@ -202,7 +202,7 @@ update is pending** (a download put the target's newer updater there on purpose;
 ### Store, records and prepared directories
 
 The replacement for the packages directory, built beside the engine described above. The store, the records, the guarded delete,
-recovery and `sweep` exist; `stage` and `apply-prepared` are stubs in `update.rs`, and no library uses any of it yet.
+recovery, `sweep` and `stage` exist; `apply-prepared` is a stub in `update.rs`, and no library uses any of it yet.
 
 - **Store** (`src/lib-rust/src/store.rs`): Windows `%LocalAppData%\velopack`, macOS `~/Library/Application Support/velopack`, Linux
   `${XDG_STATE_HOME:-~/.local/state}/velopack`, or `--storeDir`. It holds `updates/<id>.json` (records), `areas/` (prepared directories
@@ -236,10 +236,44 @@ recovery and `sweep` exist; `stage` and `apply-prepared` are stubs in `update.rs
   elevated process handles only the records of its own root (including their `areas` directory) and no directory without a record in
   `areas`. `sweep.stamp` gets the current time set explicitly at the end. `sweep --elevatedChild --rootDir R` only recovers inside `R`
   and opens no store.
-- **Tests**: `src/bins/tests/sweep.rs`. `elevated` and the current time are arguments of the `prepared` functions, so tests need neither
-  privileges nor old files. Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code
-  99), and `VELOPACK_TEST_STORE` replaces the default store. A test that runs the binary passes `--rootDir`: where tests run elevated
-  or as root, a sweep handles only the records of its own root.
+- **`stage --rootDir R --storeDir S --parentPid P [--whole]`** (`commands/stage.rs`, `delta/stage.rs`) builds the update to the feed
+  asset that it reads as JSON from stdin, in a prepared directory. The library holds the app lock, runs the command in rounds and only
+  downloads; `stage` takes no lock, ends when its parent is gone, and starts every run from what is on disk, so a run after a kill is
+  like any other. Only stdout lines that start with `VPK:` count: `VPK:STAGE 1` (always the first, whatever is wrong: an updater
+  without it has no `stage`), `VPK:AREA <dir>`, `VPK:PROGRESS <0-100>`, `VPK:NEED <offset> <length>`, `VPK:NEED-PACKAGE`,
+  `VPK:ERROR <text>`. Exit code 0: ready; 3: download what was asked for and run again; 2: the package or what the feed says of it
+  cannot be used (`delta::stage::Invalid`; the directory is deleted, and the library goes on with `--whole`); 4: a disk operation
+  failed; 1: anything else. The lines, the exit codes and `ranges.bin` are a contract like the record: library and updater versions
+  differ.
+  - **Find or create**: the record of this root for the same asset (SHA256, else SHA1; an asset with neither is refused). `Ready` and
+    pending: exit 0. `Downloading`: continued, and the record is written again, so its time is that of the last run. An elevated
+    process discards one whose directory is in `areas` instead. Without one, the other `Downloading` records of the root are
+    discarded and a new record and directory are made; its `AppId` is the id in the installed manifest, the one whose lock the
+    library holds. A `Ready` update stays until another one is `Ready` (#1167).
+  - **By ranges** (the default): for each `VPK:NEED` line the library appends one record to `<dir>/ranges.bin`: `VRNG`, offset (u64),
+    length (u32), bytes, little-endian (`delta/ranges.rs`, golden file `test/fixtures/store-v1/ranges.bin`). A range counts only when
+    one record holds all of it, and every run first cuts a torn record off the end. The first need is the chunk index (the pointer
+    of the feed; its SHA256 must be `ChunkIndexSHA256`). Then the installed files that the index also lists by path are chunked with
+    the CDC parameters of the index (a file that cannot be read is skipped), and every file that is not in the tree yet is written
+    to `part/` from installed or downloaded chunks, each verified by its hash, then verified as a whole, flushed and renamed into the
+    tree. What is in the tree is therefore complete. Content that the index has more than once is downloaded once. Needed ranges
+    that are closer than 32 KiB become one request of at most 1 MiB; a single index or chunk can be larger. `files.txt` gets the
+    hashes of the index, not of the disk.
+  - **`--whole`**: `<dir>/package.nupkg` missing or short gives `VPK:NEED-PACKAGE`. Its size and checksum are checked, and every entry
+    name, then `bundle.rs` extracts it into `part/`, the parts are renamed into place and hashed for `files.txt`. The index is not read.
+  - **Finish**: the tree must have its manifest, `files.txt` is written, the record becomes `Ready` with `FilesSHA256` and the
+    `BaseStamp` of the installed app, and only then `ranges.bin`, `package.nupkg` and `part/` are deleted and the other records of
+    the root are discarded. A run that finds the update `Ready` does these two as well, so a kill before them changes nothing.
+  - **Tree**: Windows `current/`, `updater/Update.exe`, `stubs/<name>.exe`; macOS `current/` is the bundle; Linux `current` is the
+    AppImage file, so an index with more than one file is unusable there. Files get mode 0755 on Linux and macOS.
+- **Tests**: `src/bins/tests/sweep.rs` and `src/bins/tests/stage.rs`. `elevated` is an argument of the `prepared` functions and of
+  `commands::stage`, and the current time one of the sweep, so tests need neither privileges nor old files. `stage.rs` plays the
+  library (it downloads what a run asks for) against packages that `tests/common/package.rs` makes as vpk does, in the layout of the
+  OS that the tests run on.
+  Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code 99; `record-written`,
+  `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`), and `VELOPACK_TEST_STORE` replaces the default
+  store. A test that runs the binary passes `--rootDir`: where tests run elevated or as root, a sweep handles only the records of
+  its own root. On Linux the binary finds the manifest of the app beside itself, so `stage.rs` runs it from a `usr/bin` folder.
 
 ### Update Flow
 
