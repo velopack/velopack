@@ -1040,16 +1040,6 @@ fn a_sweep_that_was_killed_while_deleting_is_finished_by_the_next_one() {
     assert!(recover::is_complete(&root));
 }
 
-/// Kill points and the test store exist in debug builds only.
-#[test]
-fn only_a_debug_build_reads_the_test_variables() {
-    let binary = fs::read(env!("CARGO_BIN_EXE_update")).unwrap();
-    for variable in ["VELOPACK_FAILPOINT", "VELOPACK_TEST_STORE"] {
-        let found = binary.windows(variable.len()).any(|window| window == variable.as_bytes());
-        assert_eq!(found, cfg!(debug_assertions), "{variable}");
-    }
-}
-
 #[cfg(debug_assertions)]
 #[test]
 fn the_default_store_of_a_debug_build_can_be_moved_for_tests() {

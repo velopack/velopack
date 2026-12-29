@@ -1,5 +1,6 @@
 #nullable enable
 using System.Diagnostics;
+using System.Text;
 using Velopack.Locators;
 using Velopack.Staging;
 using Velopack.Util;
@@ -168,4 +169,22 @@ public class StorePathsTests
     }
 
     private static void GiveToAnotherUser(string dir) => Process.Start("chown", ["12345", dir]).WaitForExit();
+
+    /// <summary> CI has these tests run with the released updater in a release build, and otherwise with a debug one. </summary>
+    [Fact]
+    public void OnlyADebugBuildOfTheUpdaterReadsTheTestVariables()
+    {
+#if DEBUG
+        const bool isDebug = true;
+#else
+        const bool isDebug = false;
+#endif
+        using var _1 = TempUtil.GetTempFileName(out var updater);
+        PathHelper.CopyUpdateTo(updater);
+        var binary = File.ReadAllBytes(updater);
+        // the kill points and the store of the tests
+        foreach (var variable in new[] { "VELOPACK_FAILPOINT", "VELOPACK_TEST_STORE" }) {
+            Assert.Equal(isDebug, binary.AsSpan().IndexOf(Encoding.ASCII.GetBytes(variable)) >= 0);
+        }
+    }
 }
