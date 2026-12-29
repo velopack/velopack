@@ -107,9 +107,9 @@ public class OsxPackTests
         var chk3check = TestHelper.RunNoCoverage(appExe, ["check", releaseDir], installDir, logger);
         Assert.EndsWith(Environment.NewLine + "update: 3.0.0", chk3check);
         // the feed has wrong checksums for the packages, so only ranges of them can be used
-        if (variant == "csharp") ReleaseFeedHelper.CorruptFullAssetChecksums(releaseDir, "osx");
+        ReleaseFeedHelper.CorruptFullAssetChecksums(releaseDir, "osx");
         TestHelper.RunNoCoverage(appExe, ["download", releaseDir], installDir, logger);
-        if (variant == "csharp") Assert.Single(Directory.GetDirectories(installDir, ".velopack-*"));
+        Assert.Single(Directory.GetDirectories(installDir, ".velopack-*"));
         TestHelper.RunNoCoverage(appExe, ["apply", releaseDir], installDir, logger, exitCode: null);
         logger.Info($"TEST ({variant}): v3 applied");
 
