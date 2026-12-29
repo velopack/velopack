@@ -182,8 +182,8 @@ public class CrossCompile
         host.Delete(appRoot);
         Assert.False(host.Exists(appExe));
 
-        // a feed whose Full assets fail their checksum: the classic full download can not succeed, so a successful
-        // `download` proves the chunk path (§12.5) ran on this host for a package packed on another OS
+        // a feed whose Full assets fail their checksum: a download of the whole package can not succeed, so a successful
+        // `download` proves that the update was made from parts of a package that was packed on another OS
         using var _ = TempUtil.GetTempDirectory(out var chunkOnlyFeed);
         FileUtil.CopyDirectoryContents(feedPath, chunkOnlyFeed);
         ReleaseFeedHelper.CorruptFullAssetChecksums(chunkOnlyFeed, requireChunkIndex: true);
