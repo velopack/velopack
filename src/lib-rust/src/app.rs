@@ -283,8 +283,6 @@ mod tests {
         )
     }
 
-    // POSIX record locks belong to the process, so the lock can only be "held by another process" on Windows here.
-    #[cfg(windows)]
     #[test]
     fn run_skips_cleanup_at_once_when_the_packages_lock_is_held() {
         let tmp_dir = tempfile::TempDir::new().unwrap();

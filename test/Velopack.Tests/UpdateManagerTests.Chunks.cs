@@ -625,8 +625,6 @@ public partial class UpdateManagerTests
     [Fact]
     public async Task VelopackAppSkipsCleanupWhilePackagesAreLocked()
     {
-        // POSIX record locks are per process, so another handle of this process cannot hold the lock off Windows
-        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "needs a lock held by another handle");
         using var _ = TempUtil.GetTempDirectory(out var root);
         var packages = Path.Combine(root, "packages");
         Directory.CreateDirectory(packages);

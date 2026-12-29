@@ -31,6 +31,27 @@ public class LockFileTests
     }
 
     [Fact]
+    public async Task HeldLockKeepsOtherHoldersOut()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var tempDir);
+        var path = Path.Combine(tempDir, "lock");
+        using var held = new LockFile(path);
+        await held.LockAsync();
+
+        // the second round checks that closing the failed attempt did not release the held lock
+        for (int i = 0; i < 2; i++) {
+            using var other = new LockFile(path);
+            Assert.False(other.TryLock());
+            Assert.False(other.IsLocked);
+        }
+
+        held.Dispose();
+        Assert.True(File.Exists(path));
+        using var next = new LockFile(path);
+        Assert.True(next.TryLock());
+    }
+
+    [Fact]
     public async Task LockFileDescriptorIsNotInheritedByChildProcess()
     {
         Assert.SkipWhen(VelopackRuntimeInfo.IsWindows, "Unix only");
