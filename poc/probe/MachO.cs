@@ -12,7 +12,8 @@ namespace OsxManaged;
 /// <summary>What a signature is made with. No certificate means ad-hoc.</summary>
 public record Identity(X509Certificate2? Certificate, X509Certificate2Collection Chain, string? TimestampUrl)
 {
-    public string? TeamId => Certificate?.SubjectName.EnumerateRelativeDistinguishedNames()
+    // macOS kills code that has a team id but no certificate from Apple, so codesign leaves it out as well
+    public string? TeamId => Certificate?.Issuer.Contains("O=Apple Inc.") != true ? null : Certificate.SubjectName.EnumerateRelativeDistinguishedNames()
         .FirstOrDefault(r => r.GetSingleElementType().Value == "2.5.4.11")?.GetSingleElementValue();
 
     /// <summary>A detached CMS signature over a code directory, or over the checksum of a xar.</summary>

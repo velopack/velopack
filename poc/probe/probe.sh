@@ -41,9 +41,10 @@ nest() { local c=$1/Contents v=$1/Contents/Frameworks/Test.framework/Versions; p
   mkdir -p $v/A/Resources $c/Frameworks/Helper.app/Contents/MacOS $c/MonoBundle $c/MacOS/data.v1/sub
   cp pub/libSystem.Native.dylib $v/A/Test; pl com.velopack.fw Test FMWK > $v/A/Resources/Info.plist; ln -s A $v/Current; ln -s Versions/Current/Test $v/../Test; ln -s Versions/Current/Resources $v/../Resources
   cp pub/createdump $c/Frameworks/Helper.app/Contents/MacOS/Helper; pl com.velopack.helper Helper APPL > $c/Frameworks/Helper.app/Contents/Info.plist
-  cp pub/libSystem.Native.dylib pub/Hello.dll $c/MonoBundle/; echo text > "$c/MacOS/data.v1/sub/a b.txt"; ln -s ../../../MacOS/Hello.dll $c/Resources/link; mkdir -p $c/Resources/de.lproj; echo x > $c/Resources/de.lproj/a.strings; }
+  cp pub/libSystem.Native.dylib pub/Hello.dll $c/MonoBundle/; echo text > "$c/MacOS/data.v1/sub/a b.txt"; ln -s ../MacOS/Hello.dll $c/Resources/link; mkdir -p $c/Resources/de.lproj; echo x > $c/Resources/de.lproj/a.strings; }
 for mode in adhoc cert; do id=(); [ $mode = cert ] && id=(certs/app.p12 certs/password.txt certs/ca.pem none)
   mk Nest.app; nest Nest.app; t "managed nested $mode: sign" $tool sign Nest.app $e $e "${id[@]}"; t "managed nested $mode: verify" codesign --verify --deep --strict -vv Nest.app
+  t "managed nested $mode: runs" Nest.app/Contents/MacOS/Hello
   t "managed nested $mode: re-sign" $tool sign Nest.app $e $e "${id[@]}"; t "managed nested $mode: verify again" codesign --verify --deep --strict -vv Nest.app
   t "tamper" bash -c 'echo x >> Nest.app/Contents/MacOS/Hello.dll'; t "tampered dll is noticed (want failure)" codesign --verify --deep --strict Nest.app
 done
