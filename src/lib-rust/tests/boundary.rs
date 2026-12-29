@@ -33,8 +33,7 @@ fn uses(text: &str, name: &str) -> bool {
 fn only_the_manager_and_the_app_use_the_staging_module() {
     let mut users: Vec<String> = sources()
         .into_iter()
-        // `chunks` has a file of the same name
-        .filter(|(path, _)| !path.starts_with("staging/") && !path.starts_with("chunks/"))
+        .filter(|(path, _)| !path.starts_with("staging/"))
         .filter(|(_, text)| uses(text, "staging"))
         .map(|(path, _)| path)
         .collect();
@@ -46,7 +45,7 @@ fn only_the_manager_and_the_app_use_the_staging_module() {
 fn the_locator_knows_neither_updates_nor_the_manager() {
     let sources = sources();
     let (_, locator) = sources.iter().find(|(path, _)| path == "locator.rs").unwrap();
-    for module in ["staging", "manager", "chunks", "sources"] {
+    for module in ["staging", "manager", "sources"] {
         assert!(!uses(locator, module), "locator.rs uses {module}");
     }
 }

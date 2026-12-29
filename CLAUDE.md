@@ -100,34 +100,27 @@ samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
 
 **Backwards compatibility**: Changes to the CLI/binaries must be backwards compatible, because older library versions shipped with apps in the field may call newer executables.
 
-### Delta updates (delta v2: chunk-based, any-to-any)
+### Updates by ranges of a package (chunk index)
 
-Every OS packs a chunk index, and every library updates with it on every OS, through the `stage` command (see "Store, records and
-prepared directories"). The legacy system (`-delta.nupkg`, zstd `.zsdiff`, `DeltasToTarget`, `vpk delta`, `--delta`) is gone; the
-bins still implement `patch` and feeds with `Delta` assets still parse (ignored by clients, kept by vpk merges), because old
-libraries in the field call newer binaries.
+Every OS packs a chunk index, and every library updates with it on every OS, from any version to any version, through the `stage`
+command (see "Store, records and prepared directories"). The old delta format (`-delta.nupkg`, zstd `.zsdiff`) is gone. What is left
+of it is for apps with a library before v2: the `patch` command (`commands/patch.rs`), and that feeds with `Delta` assets are read
+(ignored by the libraries, kept by vpk merges).
 
-**Format** (byte-exact, little-endian, SHA-256 everywhere). vpk writes it with `Velopack.Packaging/Chunking/ChunkIndex.cs`,
-which shares nothing with the reader in `src/lib-rust/src/chunks/`. A second reader,
-`src/bins/src/delta/` (with a port of vpk's FastCDC), will replace it and is the one that `stage` uses (see below); it
-follows the path rules of the package's OS (`PathRules`) and is tested by `src/bins/tests/delta_index.rs`:
-- Section A (content map: paths, dispositions AppFile/Updater/Stub, FastCDC chunk lengths + hashes) is `lib/app/sq.chunks`
-  in a Windows nupkg, so every Windows install has `current/sq.chunks`. Section B (transport map: zip method, entry data offset, the byte
-  range of every chunk in the nupkg) follows A in the trailer `package/velopack/chunks.idx`, the **last, stored** zip entry.
+**Format** (byte-exact, little-endian, SHA-256 everywhere). vpk writes it with `Velopack.Packaging/Chunking/ChunkIndex.cs`; the one reader
+is `src/bins/src/delta/` (with a port of vpk's FastCDC). It follows the path rules of the package's OS (`PathRules`) and is tested by
+`src/bins/tests/delta_index.rs`:
+- Section A (content map: paths, dispositions AppFile/Updater/Stub, FastCDC chunk lengths + hashes) and Section B (transport
+  map: zip method, entry data offset, the byte range of every chunk in the nupkg) are the trailer `package/velopack/chunks.idx`,
+  the **last, stored** zip entry. vpk writes no `sq.chunks` any more: `stage` chunks the installed files itself.
 - The feed carries `ChunkIndexOffset/ChunkIndexLength/ChunkIndexSHA256` on Full assets (`VelopackAsset` in both libs;
   filled by `FromZipPackageNoChecksum` via `Util/ZipCentralDirectory.cs`). Rust treats JSON `null` as absent (`macros.rs`).
-- What a reader has to accept and reject is in `test/fixtures/delta-v2/` (see its README): `src/lib-rust/tests/chunks_fixtures.rs` rejects
-  every `index_invalid_*.bin` and reproduces `plan_vectors.json`. The transport ceiling is the integer form `needed*10 >= size*9`.
-
-**The first engine**: the `assemble` and `apply-staged` commands, `src/lib-rust/src/chunks/` and `recover_current_dir*` in `start.rs`
-are what is left of it. No library uses it any more and it never shipped; it is about to be deleted.
+- What a reader has to accept and reject is in `test/fixtures/delta-v2/` (see its README) and in the table tests of `delta_index.rs`, which build
+  their indexes with the `IndexWriter` of `src/bins/tests/common/package.rs`.
 
 **Gotchas**
-- `update.exe` uses clap `ignore_errors(true)`: unknown args are silently dropped, so `assemble`/`apply-staged` validate
-  their own arguments.
-- Rust engine tests build indexes with
-  `src/lib-rust/tests/common/index_writer.rs` (shared with `src/bins/tests` via `#[path]`); run lib-rust tests with
-  `cargo test -p velopack --features public-utils`.
+- `update.exe` uses clap `ignore_errors(true)`: unknown args are silently dropped, so the commands validate their own arguments.
+- Run the lib-rust tests with `cargo test -p velopack --features public-utils`.
 - An upload by an **older** vpk re-serialises the whole channel feed and drops every pointer; clients take full
   downloads until two releases by a new vpk have shipped. Do not mix vpk versions on one channel.
 - Packed fixture regeneration is described under Packaging Flow.
@@ -136,10 +129,9 @@ are what is left of it. No library uses it any more and it never shipped; it is 
 
 ### Store, records and prepared directories
 
-The replacement for the packages directory, built beside the first engine. The store, the records, the guarded delete,
-recovery, `sweep`, `stage` and `apply-prepared` exist on every OS. Every library uses them: see "Rust library" below, which the C, C++,
-Node and Python bindings are built on, and "The C# library". The `apply` command of old libraries and Setup go through a prepared
-directory too.
+There is no packages directory. Every library updates through the commands of the update binary that are described here, on every OS: see
+"Rust library" below, which the C, C++, Node and Python bindings are built on, and "The C# library". The `apply` command of old
+libraries and Setup go through a prepared directory too.
 
 - **Store** (`src/lib-rust/src/store.rs`): Windows `%LocalAppData%\velopack`, macOS `~/Library/Application Support/velopack`, Linux
   `${XDG_STATE_HOME:-~/.local/state}/velopack`, or `--storeDir`. It holds `updates/<id>.json` (records), `areas/` (prepared directories
@@ -167,7 +159,7 @@ directory too.
   means gone: a root or directory that cannot be looked at keeps its record.
 - **`sweep --storeDir S [--rootDir R]`** (`commands/sweep.rs`, `prepared/sweep.rs`) never waits for a lock, and what fails is only
   logged. With a root it recovers the app and deletes what older versions left (the packages directory at its default places, legacy
-  folders, `Update.exe.old`, and `*.nupkg`/`staged`/`VelopackTemp` in the store), never a folder that is or holds the store in use
+  folders, `Update.exe.old`, and `*.nupkg`/`VelopackTemp` in the store), never a folder that is or holds the store in use
   (compared as canonical paths, so any spelling or link of a custom `PackagesDir` at `{Root}\packages` is recognised). Then,
   per record and under the app lock (held: skipped): `Garbage` goes; `Downloading` goes when untouched for 30 days; `Ready` goes when
   `BaseStamp` differs; a root that is gone while its folder exists makes any record garbage; with the folder gone too (disk not
@@ -203,8 +195,9 @@ directory too.
   - **`--whole`**: `<dir>/package.nupkg` missing or short gives `VPK:NEED-PACKAGE`. Its size and checksum are checked, and every entry
     name, then `bundle.rs` extracts it into `part/`, the parts are renamed into place and hashed for `files.txt`. The index is not read.
   - **Finish**: the tree must have its manifest, `files.txt` is written, the record becomes `Ready` with `FilesSHA256` and the
-    `BaseStamp` of the installed app, and only then `ranges.bin`, `package.nupkg` and `part/` are deleted and the other records of
-    the root are discarded. A run that finds the update `Ready` does these two as well, so a kill before them changes nothing.
+    `BaseStamp` of the installed app, and only then `ranges.bin`, `package.nupkg` (and the `.partial` of the C# library) and `part/`
+    are deleted and the other records of the root are discarded. A run that finds the update `Ready` does these two as well, so a
+    kill before them changes nothing.
   - **Tree**: Windows `current/`, `updater/Update.exe`, `stubs/<name>.exe`; macOS `current/` is the bundle; Linux `current` is the
     AppImage file, so an index with more than one file is unusable there. Files get mode 0755 on Linux and macOS.
 - **`apply-prepared --id I --rootDir R --storeDir S [--waitPid N] [--norestart] [-- args]`** (`commands/apply_prepared.rs`).
@@ -249,7 +242,7 @@ directory too.
     get the plain path. A handle that the user opened before the adoption keeps its rights; that is accepted.
   - **Recovery before dispatch**: `update.rs` runs `recover` before `start`, `apply`, `apply-prepared` and `uninstall` locate the
     app. When that needs a root which the user may not write, it runs `Root\Update.exe sweep --elevatedChild --rootDir R` with
-    `runas` (the only case in which starting an app prompts). `recover_current_dir*` in `start.rs` still serves `apply-staged`.
+    `runas` (the only case in which starting an app prompts).
 - **macOS and Linux swap** (`commands/apply_prepared_{macos,linux}.rs`):
   - **macOS**: the bundle and `current` are exchanged in one step (`renamex_np`, `RENAME_SWAP`). Only on a volume that cannot do
     that (`ENOTSUP`, `EINVAL`) there are two renames through `old/` (`rename_twice`), which the recovery repairs after a kill.
@@ -271,20 +264,21 @@ directory too.
   before the tree is built (`apply_prepared_windows.rs`), and the migration of Squirrel/Clowd installs in `start_windows_impl.rs`
   calls the same function.
 - **Setup** (`commands/install.rs`) is an update without a previous version: `recover` (the existing install may be one whose swap
-  was interrupted), both locks, `stage_bundle` from the embedded package into `Root\.velopack-<id>`, `swap_windows::replace` (a root
-  without `Update.exe` after it fails Setup), then markers of another install kind (`.msi-installed`, `.portable`, `.dead`),
-  `packages` and `app-*` deleted, channel override, shortcuts, install hook, registry, start. Nothing else in an existing root is
-  touched, the root is no longer renamed and no nupkg is kept. A failure before the swap leaves an existing install as it was.
+  was interrupted), both locks, `stage_bundle` from the embedded package into `Root\.velopack-<id>`, the app is stopped once more,
+  `swap_windows::replace` (a root without `Update.exe` after it fails Setup), then markers of another install kind
+  (`.msi-installed`, `.portable`, `.dead`), `packages` and `app-*` deleted, channel override, shortcuts, install hook, registry,
+  start. Nothing else in an existing root is touched, the root is no longer renamed and no nupkg is kept. A failure before the swap
+  leaves an existing install as it was.
 - **Uninstall**: `commands::remove_updates(store, root, app_id)` discards the records of the root with their directories and deletes
   `apps/<AppId>`; `Update.exe uninstall` and the MSI's impersonated `UserCleanupDeferred` both call it.
 - **Rust library** (`src/lib-rust/src/staging/`; only `manager.rs` and `app.rs` use it, and `tests/boundary.rs` holds that and that
   the locator knows only paths). `PackagesDir` of a locator is the store, empty for the default one (`get_packages_dir`); the id for
-  staged rollouts is `apps/<AppId>/.betaId` there, taken over once from where the packages were. On Windows the update binary's own
-  contexts (`IAmUpdateExe`, `FromSpecifiedRootDir`) still give `{root}\packages`, where apps with an older library have packages.
+  staged rollouts is `apps/<AppId>/.betaId` there, taken over once from where the packages were. Nothing is written to a store that
+  another user owns (`store::check_owner`): checking, downloading and applying are errors then, and the start of the app is not affected.
   - **Download** (`staging::download`): app lock (`store::lock_app`, about 2 s of tries), nothing to do when the pending record is
     for this asset, then `stage` in rounds (`runner.rs`). The library reads the first `VPK:` line before it writes the asset to
     stdin: log lines come before it, and an update binary without the command never reads stdin. `ranged` starts as
-    `MaximumDeltasBeforeFallback >= 0` and a 64-hex `ChunkIndexSHA256`, and only this loop sets it to false: the source says
+    whether the asset has an index with a 64-hex `ChunkIndexSHA256`, and only this loop sets it to false: the source says
     "not supported", no range arrived in the whole call before a request gave up, exit code 2, or 5 runs without a ready update.
     The next run is then `--whole` and the source downloads `<dir>/package.nupkg` (3 attempts, 2 s and 8 s apart; 3 whole runs at
     most). A request that gives up after a range arrived is the error of the call, and the next call continues (#1102).
@@ -298,12 +292,14 @@ directory too.
     asks its API once per asset: strict `206` with the exact `Content-Range`, redirects by hand with `Authorization` only to the
     first origin, the last URL asked directly until it answers 401/403/404 (then once more from the first URL), `Retry-After` of at
     most 60 s as a time before which no request is sent. `200`, `416`, another range, a compressed body and other 4xx are "not
-    supported"; 408, 429, 5xx and connection errors are failures. C: `vpkc_new_source_custom_callback_with_range` takes the
-    callback (`VPKC_RANGE_OK`/`FAILED`/`NOT_SUPPORTED`), the function without it stays; C++: the virtual
-    `IUpdateSource::DownloadReleaseEntryRange`, whose exceptions become `VPKC_RANGE_FAILED`. The contract is the doc comment of
-    the method, the same text in Rust, C and C++.
-  - **Apply and start**: `staging::apply` starts `apply-prepared --id` for the pending record of the root, whatever asset the caller
-    names. `get_update_pending_restart` and the auto-apply of `VelopackApp::run` need a version above the installed one.
+    supported"; 408, 429, 5xx and connection errors are failures. A package that is not there (no such file, not in any release) is
+    "not supported" too, because to try again does not help. C: `vpkc_new_source_custom_callback_with_range` takes the callback
+    (`VPKC_RANGE_OK`/`FAILED`/`NOT_SUPPORTED`), the function without it stays; C++: the virtual
+    `IUpdateSource::DownloadReleaseEntryRange`, whose exceptions become `VPKC_RANGE_FAILED`. The contract is the doc comment of the
+    method, the same text in Rust, C and C++.
+  - **Apply and start**: `staging::apply` starts `apply-prepared --id` for the pending record of the root if it is for the asset
+    that the caller names (`store::is_same_asset`), else `apply` for the downloaded package of legacy mode; without either it is an
+    error. `get_update_pending_restart` and the auto-apply of `VelopackApp::run` need a version above the installed one.
     `staging::clean_up` (every `run`) starts `sweep --storeDir S --rootDir R` in the background at the first run and when
     `sweep.stamp` is older than a day, with its output discarded.
   - **Legacy mode** (`legacy.rs`): an update binary that cannot be run or prints no `VPK:STAGE 1` gets the whole package, verified,
