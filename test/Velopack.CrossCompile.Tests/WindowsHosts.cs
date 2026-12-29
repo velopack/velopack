@@ -18,6 +18,7 @@ internal interface IWindowsHost
 
     (int ExitCode, string StdOutput) Run(string exe, params string[] args);
 
+    /// <summary> Whether a file or directory has this path, whose last part can have wildcards. </summary>
     bool Exists(string path);
 
     void Delete(string path);
@@ -51,7 +52,8 @@ internal sealed class LocalWindowsHost : IWindowsHost
         return (result.ExitCode, result.StdOutput);
     }
 
-    public bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+    public bool Exists(string path)
+        => new DirectoryInfo(Path.GetDirectoryName(path)!) is { Exists: true } folder && folder.EnumerateFileSystemInfos(Path.GetFileName(path)).Any();
 
     public void Delete(string path) => IoUtil.DeleteFileOrDirectoryHard(path);
 

@@ -97,15 +97,14 @@ public class CrossCompile
 
         var artifactsDir = PathHelper.GetTestRootPath("artifacts");
         var artifactPath = Path.Combine(artifactsDir, artifactId + ".AppImage");
-        var feedDir = Path.Combine(artifactsDir, artifactId + "-feed");
         Assert.True(File.Exists(artifactPath), $"Expected {artifactPath} to exist");
+        using var _1 = CopyFeed(Path.Combine(artifactsDir, artifactId + "-feed"), "linux", out var feedDir);
 
         // applying an update replaces the AppImage file, so work on a copy
-        using var _1 = TempUtil.GetTempDirectory(out var tempDir);
+        using var _2 = TempUtil.GetTempDirectory(out var tempDir);
         var appImage = Path.Combine(tempDir, artifactId + ".AppImage");
         File.Copy(artifactPath, appImage);
         Chmod.ChmodFileAsExecutable(appImage);
-        IoUtil.DeleteFileOrDirectoryHard($"/var/tmp/velopack/{artifactId}");
 
         string run(params string[] args)
         {
@@ -119,9 +118,22 @@ public class CrossCompile
         run("download", feedDir);
         Exe.InvokeProcess(appImage, ["apply", feedDir], tempDir);
 
-        // the update binary swaps the AppImage in a separate process; poll until the new version is live
-        TestHelper.WaitUntil(() => Assert.EndsWith("2.0.0", run("version")), timeoutMs: 60_000, pollDelayMs: 1000);
+        TestHelper.WaitUntilApplied(tempDir);
+        Assert.EndsWith("2.0.0", run("version"));
         Assert.EndsWith(artifactId + "-v2", run("test"));
+        TestHelper.DeleteAppState(artifactId);
+    }
+
+    /// <summary>
+    /// Copies a feed and gives its packages checksums that they do not have: the whole package is refused then, so an update that
+    /// gets ready was made from ranges of a package that was packed on another OS.
+    /// </summary>
+    private static IDisposable CopyFeed(string feedPath, string channel, out string copy)
+    {
+        var tempDir = TempUtil.GetTempDirectory(out copy);
+        FileUtil.CopyDirectoryContents(feedPath, copy);
+        ReleaseFeedHelper.CorruptFullAssetChecksums(copy, channel, requireChunkIndex: true);
+        return tempDir;
     }
 
     [Theory]
@@ -182,15 +194,11 @@ public class CrossCompile
         host.Delete(appRoot);
         Assert.False(host.Exists(appExe));
 
-        // a feed whose Full assets fail their checksum: a download of the whole package can not succeed, so a successful
-        // `download` proves that the update was made from parts of a package that was packed on another OS
-        using var _ = TempUtil.GetTempDirectory(out var chunkOnlyFeed);
-        FileUtil.CopyDirectoryContents(feedPath, chunkOnlyFeed);
-        ReleaseFeedHelper.CorruptFullAssetChecksums(chunkOnlyFeed, requireChunkIndex: true);
+        using var _ = CopyFeed(feedPath, "win", out var rangedFeed);
 
         // install v1
         var setup = host.Stage(artifactPath);
-        var feed = host.Stage(chunkOnlyFeed);
+        var feed = host.Stage(rangedFeed);
         host.RunAndThrowIfNonZero(setup, "--silent");
         Assert.True(host.Exists(appExe), $"Expected {appExe} to exist after install");
         Assert.EndsWith(artifactId, host.RunAndThrowIfNonZero(appExe, "test").Trim());
@@ -205,14 +213,15 @@ public class CrossCompile
         // update to v2
         Assert.EndsWith("update: 2.0.0", host.RunAndThrowIfNonZero(appExe, "check", feed).Trim());
         host.RunAndThrowIfNonZero(appExe, "download", feed);
+        var prepared = host.Combine(appRoot, ".velopack-*");
+        Assert.True(host.Exists(prepared), "The update was not prepared");
         // apply hands off to Update.exe and exits; its exit code is not meaningful
         host.Run(appExe, "apply", feed);
 
-        // Update.exe swaps the app in a separate process; poll until the new version is live
-        TestHelper.WaitUntil(
-            () => Assert.EndsWith("2.0.0", host.RunAndThrowIfNonZero(appExe, "version").Trim()),
-            timeoutMs: 60_000,
-            pollDelayMs: 1000);
+        // Update.exe deletes the prepared directory last. Before that it stops what runs from the root, so nothing is started
+        // there, not even to ask for the version.
+        TestHelper.WaitUntil(() => Assert.False(host.Exists(prepared)), timeoutMs: 60_000, pollDelayMs: 1000);
+        Assert.EndsWith("2.0.0", host.RunAndThrowIfNonZero(appExe, "version").Trim());
         Assert.EndsWith(artifactId + "-v2", host.RunAndThrowIfNonZero(appExe, "test").Trim());
         logger.Info($"TEST: {artifactId} updated to v2");
 
