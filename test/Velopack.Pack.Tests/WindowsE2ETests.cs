@@ -676,14 +676,23 @@ internal static class ChunkE2E
     }
 
     /// <summary> After an update nothing is left of it, and not of the previous version either. </summary>
-    public static void AssertAppliedAndCleanedUp(string installDir)
+    public static void AssertAppliedAndCleanedUp(string id, string installDir, ILogger logger)
     {
-        TestHelper.WaitUntil(
-            () => {
-                Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
-                Assert.Empty(Directory.GetDirectories(installDir, "current.*"));
-                Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
-            });
+        try {
+            TestHelper.WaitUntil(
+                () => {
+                    Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
+                    Assert.Empty(Directory.GetDirectories(installDir, "current.*"));
+                    Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
+                });
+        } catch {
+            // only the updater knows why something was left
+            var entries = Directory.GetFileSystemEntries(installDir, "*", SearchOption.AllDirectories);
+            var log = WindowsTestHelper.ReadFileWithRetry(WindowsTestHelper.GetLogFilePath(id), logger);
+            logger.Info("TEST: the install folder has" + Environment.NewLine + string.Join(Environment.NewLine, entries));
+            logger.Info("TEST: update log - " + Environment.NewLine + log);
+            throw;
+        }
     }
 
     /// <summary> Sum of the byte ranges requested for <c>.nupkg</c> files; asserts every such request was ranged. </summary>
@@ -784,7 +793,7 @@ public class WindowsChunkUpdateTests
             }
         });
 
-        ChunkE2E.AssertAppliedAndCleanedUp(installDir);
+        ChunkE2E.AssertAppliedAndCleanedUp(id, installDir, logger);
         Assert.EndsWith(Environment.NewLine + "no updates", run(["check", releaseDir]));
 
         logger.Info(
@@ -817,7 +826,7 @@ public class WindowsChunkUpdateTests
         WindowsTestHelper.RunNoCoverage(ChunkE2E.AppPath(variant, installDir), ["--autoupdate"], installDir, logger, exitCode: null);
         ChunkE2E.WaitForVersion(variant, installDir, "2.0.0", logger);
         Assert.EndsWith(Environment.NewLine + "version 2 test", ChunkE2E.Run(variant, installDir, ["test"], logger));
-        ChunkE2E.AssertAppliedAndCleanedUp(installDir);
+        ChunkE2E.AssertAppliedAndCleanedUp(id, installDir, logger);
         ChunkE2E.Uninstall(installDir, logger);
     }
 }
@@ -886,7 +895,7 @@ public class WindowsChunkUpdateHttpTests
         ChunkE2E.Run(variant, installDir, ["apply", server.BaseUrl], logger, exitCode: null);
         ChunkE2E.WaitForVersion(variant, installDir, "2.0.0", logger);
         Assert.EndsWith(Environment.NewLine + "version 2 test", ChunkE2E.Run(variant, installDir, ["test"], logger));
-        ChunkE2E.AssertAppliedAndCleanedUp(installDir);
+        ChunkE2E.AssertAppliedAndCleanedUp(id, installDir, logger);
         ChunkE2E.Uninstall(installDir, logger);
     }
 
@@ -931,7 +940,7 @@ public class WindowsChunkUpdateHttpTests
         Assert.Equal(
             SHA256.HashData(File.ReadAllBytes(expectedPayload)),
             SHA256.HashData(File.ReadAllBytes(Path.Combine(installDir, "current", payloadName))));
-        ChunkE2E.AssertAppliedAndCleanedUp(installDir);
+        ChunkE2E.AssertAppliedAndCleanedUp(id, installDir, logger);
         ChunkE2E.Uninstall(installDir, logger);
     }
 
@@ -978,7 +987,7 @@ public class WindowsChunkUpdateHttpTests
         ChunkE2E.WaitForVersion(variant, installDir, "2.0.0", logger);
         Assert.Equal(originalDll, File.ReadAllBytes(dll));
         Assert.Contains("<channel>win</channel>", File.ReadAllText(sqVersion));
-        ChunkE2E.AssertAppliedAndCleanedUp(installDir);
+        ChunkE2E.AssertAppliedAndCleanedUp(id, installDir, logger);
         ChunkE2E.Uninstall(installDir, logger);
     }
 
