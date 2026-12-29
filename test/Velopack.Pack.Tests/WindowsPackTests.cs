@@ -75,7 +75,7 @@ public class WindowsPackTests
         var releasesPath2 = Path.Combine(tmpReleaseDir, $"releases.asd123.json");
         Assert.True(File.Exists(releasesPath2));
 
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), nupkgPath, unzipDir);
+        ZipFile.ExtractToDirectory(nupkgPath, unzipDir);
 
         // does nuspec exist and is it valid
         var nuspecPath = Path.Combine(unzipDir, $"{id}.nuspec");
@@ -138,13 +138,13 @@ public class WindowsPackTests
         // nupkg, with the suffix stripped (mirrors Bundle.extract_stubs_to_dir in Rust).
         var nupkgPath = Path.Combine(tmpReleaseDir, $"{id}-{version}-full.nupkg");
         Assert.True(File.Exists(nupkgPath));
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), nupkgPath, nupkgDir);
+        ZipFile.ExtractToDirectory(nupkgPath, nupkgDir);
         var nupkgStub = Directory.EnumerateFiles(nupkgDir, "*_ExecutionStub.exe", SearchOption.AllDirectories).Single();
         var updaterLauncherName = Path.GetFileName(nupkgStub).Replace("_ExecutionStub.exe", ".exe");
 
         // The launcher created at pack time in the portable package root.
         var portablePath = Directory.EnumerateFiles(tmpReleaseDir, "*-Portable.zip").Single();
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), portablePath, portableDir);
+        ZipFile.ExtractToDirectory(portablePath, portableDir);
         var portableLauncherName = Directory.EnumerateFiles(portableDir, "*.exe")
             .Select(Path.GetFileName)
             .Single(n => !n.Equals("Update.exe", StringComparison.OrdinalIgnoreCase));
@@ -190,12 +190,12 @@ public class WindowsPackTests
 
         var nupkgPath = Path.Combine(tmpReleaseDir, $"{id}-{version}-full.nupkg");
         Assert.True(File.Exists(nupkgPath));
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), nupkgPath, nupkgDir);
+        ZipFile.ExtractToDirectory(nupkgPath, nupkgDir);
         Assert.Empty(Directory.EnumerateFiles(nupkgDir, "*_ExecutionStub.exe", SearchOption.AllDirectories));
 
         // The portable root keeps Update.exe and current/, and nothing else executable.
         var portablePath = Directory.EnumerateFiles(tmpReleaseDir, "*-Portable.zip").Single();
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), portablePath, portableDir);
+        ZipFile.ExtractToDirectory(portablePath, portableDir);
         var rootExes = Directory.EnumerateFiles(portableDir, "*.exe").Select(Path.GetFileName).ToArray();
         Assert.Equal(["Update.exe"], rootExes);
         Assert.True(File.Exists(Path.Combine(portableDir, "current", exe)));
@@ -468,7 +468,7 @@ public class WindowsPackTests
 
         var nupkgPath = Path.Combine(tmpReleaseDir, $"{id}-{version}-full.nupkg");
         Assert.True(File.Exists(nupkgPath));
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), nupkgPath, unzipDir);
+        ZipFile.ExtractToDirectory(nupkgPath, unzipDir);
 
         var squirrelExePath = Path.Combine(unzipDir, "lib", "app", "Squirrel.exe");
         Assert.True(File.Exists(squirrelExePath), "Expected Squirrel.exe (Update.exe) in the package");

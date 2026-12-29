@@ -57,9 +57,9 @@ public class ChunkedZipWriterTests
         Assert.Equal(File.ReadAllBytes(Path.Combine(packed.PackDir, "Squirrel.exe")), pkg.UpdateExeBytes);
         Assert.DoesNotContain(pkg.Files, f => f.Path.Contains("chunks.idx"));
 
-        // EasyZip (the legacy extraction path of lib-csharp) extracts the whole tree
+        // .NET extracts the whole tree
         using var _2 = TempUtil.GetTempDirectory(out var extractDir);
-        EasyZip.ExtractZipToDirectory(NullLogger.Instance.ToVelopackLogger(), packed.NupkgPath, extractDir);
+        ZipFile.ExtractToDirectory(packed.NupkgPath, extractDir);
         foreach (var file in packed.Index.Files) {
             var extracted = Path.Combine(extractDir, "lib", "app", file.Path);
             Assert.Equal(File.ReadAllBytes(Path.Combine(packed.PackDir, file.Path)), File.ReadAllBytes(extracted));
@@ -405,7 +405,7 @@ public class ChunkedZipWriterTests
 
         // the classic extractor skips "name/" entries, so an extracted tree has the file set of the index only
         using var _2 = TempUtil.GetTempDirectory(out var extractDir);
-        EasyZip.ExtractZipToDirectory(NullLogger.Instance.ToVelopackLogger(), packed.NupkgPath, extractDir);
+        ZipFile.ExtractToDirectory(packed.NupkgPath, extractDir);
         Assert.True(Directory.Exists(Path.Combine(extractDir, "lib", "app", "plugins")));
         Assert.True(Directory.Exists(Path.Combine(extractDir, "lib", "app", "data", "cache", "deeper")));
     }
@@ -661,7 +661,7 @@ public class ChunkedZipWriterTests
         Assert.True(index.IndexOf("émoji 🎉.bin") >= 0);
 
         using var _2 = TempUtil.GetTempDirectory(out var extractDir);
-        EasyZip.ExtractZipToDirectory(NullLogger.Instance.ToVelopackLogger(), packed.NupkgPath, extractDir);
+        ZipFile.ExtractToDirectory(packed.NupkgPath, extractDir);
         Assert.Equal(content, File.ReadAllBytes(Path.Combine(extractDir, "lib", "app", "Übersicht", "日本語.txt")));
     }
 }

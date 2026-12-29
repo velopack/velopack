@@ -51,7 +51,7 @@ public class WindowsInstallTests
         // verify the nupkg has correct nuspec mainExe and file layout
         var nupkgPath = Path.Combine(releaseDir, $"{id}-1.0.0-full.nupkg");
         Assert.True(File.Exists(nupkgPath));
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), nupkgPath, unzipDir);
+        ZipFile.ExtractToDirectory(nupkgPath, unzipDir);
 
         var nuspecPath = Path.Combine(unzipDir, $"{id}.nuspec");
         var xml = XDocument.Load(nuspecPath);

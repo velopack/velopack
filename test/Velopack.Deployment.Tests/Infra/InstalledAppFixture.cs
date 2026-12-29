@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 using Velopack.Locators;
 using Velopack.Logging;
@@ -114,7 +115,12 @@ public sealed class InstalledAppFixture
         var storeDir = Path.Combine(tempDir, "store");
         Directory.CreateDirectory(storeDir);
         var packageDir = Path.Combine(tempDir, "package");
-        EasyZip.ExtractZipToDirectory(NullVelopackLogger.Instance, FullNupkgPath(InstalledVersion), packageDir, expandSymlinks: true);
+        ZipFile.ExtractToDirectory(FullNupkgPath(InstalledVersion), packageDir);
+        foreach (var entry in Directory.GetFiles(packageDir, "*" + EasyZip.SYMLINK_EXT, SearchOption.AllDirectories)) {
+            File.CreateSymbolicLink(entry[..^EasyZip.SYMLINK_EXT.Length], File.ReadAllText(entry));
+            File.Delete(entry);
+        }
+
         var appDir = Path.Combine(packageDir, "lib", "app");
 
         if (OperatingSystem.IsWindows()) {

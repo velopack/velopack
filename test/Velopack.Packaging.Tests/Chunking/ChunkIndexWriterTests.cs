@@ -211,13 +211,19 @@ public class ChunkIndexWriterTests
     [Theory]
     [InlineData("Contents/MacOS/sq.version", "../Resources/sq.version", true)]
     [InlineData("Foo.framework/Versions/Current", "A/", true)]
+    [InlineData("Foo.framework/Foo", "Versions/Current/Foo", true)]
+    [InlineData("Foo.framework/Resources", "Versions/Current/Resources/", true)]
+    [InlineData("Foo.framework/Versions/3.12/lib/libfoo.dylib", "../Foo", true)]
     [InlineData("a/b", "./../c", true)]
+    [InlineData("a/b", "./b/../c", false)]
+    [InlineData("a/b", "../c/..", false)]
+    [InlineData("a/b", "", false)]
     [InlineData("a/b", "/etc/passwd", false)]
     [InlineData("a/b", "../../c", false)]
     [InlineData("a/b", "c//d", false)]
     public void SymlinkTargetRules(string link, string target, bool valid)
     {
-        Assert.Equal(valid, ChunkIndex.ValidateSymlinkTarget(link, target) == null);
+        Assert.Equal(valid, EasyZip.IsSymlinkTargetInPackage(link, target));
     }
 
     [Fact]
@@ -265,9 +271,20 @@ public class ChunkIndexWriterTests
         ChunkTestTree.WriteFile(packDir, "file", new byte[10]);
         Assert.NotNull(await indexer.Index(packDir));
 
-        // inside the package on disk, so it can be packed, but not when read as text
-        File.CreateSymbolicLink(Path.Combine(packDir, "link"), $"../{Path.GetFileName(packDir)}/file");
+        var link = Path.Combine(packDir, "link");
+        File.CreateSymbolicLink(link, string.Concat(Enumerable.Repeat("./", 510)) + "file");
+        Assert.NotNull(await indexer.Index(packDir));
+        File.Delete(link);
+
+        // longer than an index can hold
+        File.CreateSymbolicLink(link, string.Concat(Enumerable.Repeat("./", 511)) + "file");
         Assert.Null(await indexer.Index(packDir));
+        File.Delete(link);
+
+        // no client would install a package with this one
+        File.CreateSymbolicLink(link, $"../{Path.GetFileName(packDir)}/file");
+        var ex = await Assert.ThrowsAsync<IOException>(() => indexer.Index(packDir));
+        Assert.Contains("The symbolic link 'link' -> ", ex.Message);
     }
 
     [Fact]

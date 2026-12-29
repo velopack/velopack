@@ -413,7 +413,8 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
    - Windows. Rejected (`UserInfoException`): symlinks/junctions, any nested `*Squirrel.exe`, non-top-level
      `*_ExecutionStub.exe`, paths that differ only by case, and the NTFS path rules.
    - macOS: the signed bundle, with a symlink record per symlink. Linux: the AppImage, one file, indexed inside
-     `CreateReleasePackage`. An app that breaks a rule is packed with a warning and without an index.
+     `CreateReleasePackage`. An app that breaks a rule is packed with a warning and without an index. A link that leads out of the
+     package, or has a `..` after a name in its target, fails the pack instead (`EasyZip.GetSymlinkEntryTarget`): no client installs it.
 
 4. **Package creation** (parallel): Builds multiple outputs simultaneously:
    - **Release package** (`.nupkg`): ZIP with `lib/app/` containing all app files + update binary + `sq.version` manifest, plus a `.nuspec` with metadata. This is the canonical package format.

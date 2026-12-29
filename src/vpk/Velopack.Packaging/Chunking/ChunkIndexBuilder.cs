@@ -151,7 +151,7 @@ public static class ChunkIndexBuilder
                 }
 
                 string target = EasyZip.GetSymlinkEntryTarget(entry, rootPath);
-                string? error = ChunkIndex.ValidateSymlinkTarget(relative, target);
+                string? error = ChunkIndex.ValidateSymlinkTarget(target);
                 if (error != null) throw new UserInfoException($"The symbolic link '{relative}' -> '{target}' is not supported: {error}.");
                 sources.Add(new SourceFile(relative, entry, target));
             } else if (entry is DirectoryInfo subDir) {

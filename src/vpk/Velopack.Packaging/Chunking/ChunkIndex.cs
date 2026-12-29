@@ -158,28 +158,14 @@ public sealed class ChunkIndex
     }
 
     /// <summary>
-    /// Checks that a symlink target (macOS only) is relative and, joined to the link's directory as text, stays inside the
-    /// tree. Returns null when it does, otherwise a short description of the violation.
+    /// Checks the limits of the index for a symlink target (macOS only). Where it may lead is not a rule of the index but of
+    /// every package, see <see cref="EasyZip.GetSymlinkEntryTarget"/>. Returns null when the target is acceptable, otherwise a
+    /// short description of the violation.
     /// </summary>
-    public static string? ValidateSymlinkTarget(string linkPath, string target)
+    public static string? ValidateSymlinkTarget(string target)
     {
         if (Encoding.UTF8.GetByteCount(target) > MaxPathLength) return "symlink target too long";
-        int depth = linkPath.Count(c => c == '/');
-        if (target.EndsWith('/')) target = target.Substring(0, target.Length - 1); // a directory link
-        foreach (var segment in target.Split('/')) {
-            if (segment == "") return "absolute symlink target or empty segment";
-            if (segment == ".") continue;
-            if (segment == "..") {
-                if (--depth < 0) return "symlink target is outside the package";
-                continue;
-            }
-
-            string? error = ValidateSegment(segment, RuntimeOs.OSX);
-            if (error != null) return error;
-            depth++;
-        }
-
-        return null;
+        return target.Split('/').Select(segment => ValidateSegment(segment, RuntimeOs.OSX)).FirstOrDefault(error => error != null);
     }
 
     private static string? ValidateSegment(string segment, RuntimeOs os)
