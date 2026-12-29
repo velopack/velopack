@@ -308,10 +308,9 @@ impl VelopackLocator {
             return beta_id.trim().to_owned();
         }
         // versions before this one kept the id with their packages
-        let old_id = self
-            .old_packages_dirs()
-            .iter()
-            .find_map(|dir| std::fs::read_to_string(dir.join(".betaId")).ok());
+        let mut old_dirs = self.old_packages_dirs();
+        old_dirs.push(self.get_packages_dir());
+        let old_id = old_dirs.iter().find_map(|dir| std::fs::read_to_string(dir.join(".betaId")).ok());
         let beta_id = match old_id {
             Some(id) => id.trim().to_owned(),
             None => Uuid::new_v4().to_string(),
