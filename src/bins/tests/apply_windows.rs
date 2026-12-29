@@ -354,10 +354,10 @@ fn a_tree_that_was_moved_is_checked_in_the_root_before_it_is_applied() {
     assert!(!dir_in_root(&update).exists(), "an update that can never be applied is left in the root");
 }
 
-/// A file of the new version that is three folders deep in `current`, by its path there.
+/// A file of the new version that is two folders deep in `current`, by its path there. It is not empty.
 fn deep_file(update: &Update) -> PathBuf {
     let path = update.tree.keys().find(|path| path.matches('/').count() == 2);
-    path.expect("the new version has no file that is three folders deep").split('/').collect()
+    path.expect("the new version has no file that is two folders deep").split('/').collect()
 }
 
 /// Checks that an elevated apply gives a tree that a user prepared the owner and the access lists that it would
@@ -428,37 +428,39 @@ fn move_outside(update: &Update, outside: &Path, path: &str) -> (PathBuf, PathBu
     (inside, moved)
 }
 
-const CHANGES: [(&str, Change); 6] = [
-    ("a changed file of the same length", |update, _| {
-        let manifest = update.dir.join("current").join("sq.version");
-        let mut content = fs::read(&manifest).unwrap();
+/// The changes by their names, each with words of the error that refuses it.
+const CHANGES: [(&str, &str, Change); 6] = [
+    ("a changed file of the same length", "is not what the file list says", |update, _| {
+        // not the manifest: the dialog reads that one before anything is checked
+        let file = update.dir.join("current").join(deep_file(update));
+        let mut content = fs::read(&file).unwrap();
         content[0] ^= 1;
-        fs::write(manifest, content).unwrap();
+        fs::write(file, content).unwrap();
         None
     }),
-    ("a junction in the tree", |update, outside| {
+    ("a junction in the tree", "link", |update, outside| {
         let (inside, moved) = move_outside(update, outside, "data");
         link_dir(&inside, &moved);
         Some(moved)
     }),
-    ("a file with a second name outside the tree", |update, outside| {
+    ("a file with a second name outside the tree", "has a second name", |update, outside| {
         let second = outside.join("second name");
         fs::hard_link(update.dir.join("current").join("empty.txt"), &second).unwrap();
         Some(second)
     }),
-    ("a junction in the place of the tree", |update, outside| {
+    ("a junction in the place of the tree", "is behind a link", |update, outside| {
         let (tree, moved) = (update.dir.join("current"), outside.join("current"));
         fs::rename(&tree, &moved).unwrap();
         link_dir(&tree, &moved);
         Some(moved)
     }),
-    ("a junction in the place of the prepared directory", |update, outside| {
+    ("a junction in the place of the prepared directory", "is a link", |update, outside| {
         let moved = outside.join(dir::dir_name(&update.id));
         fs::rename(&update.dir, &moved).unwrap();
         link_dir(&update.dir, &moved);
         Some(moved)
     }),
-    ("a directory with another name", |update, _| {
+    ("a directory with another name", "is not the prepared directory", |update, _| {
         let renamed = update.dir.with_file_name(dir::dir_name(&"f".repeat(32)));
         fs::rename(&update.dir, &renamed).unwrap();
         update.dir = renamed;
@@ -466,9 +468,10 @@ const CHANGES: [(&str, Change); 6] = [
     }),
 ];
 
-/// Checks that the elevated child refuses the update after `change` was made to it, when it can move the tree or
-/// when it has to copy it, and that it leaves the app as it is, nothing in the root, and what is outside untouched.
-fn assert_refused(name: &str, change: Change, copied: bool) {
+/// Checks that the elevated child refuses the update after `change` was made to it, with an error that has the words
+/// `refusal`, when it can move the tree or when it has to copy it, and that it leaves the app as it is, nothing in
+/// the root, and what is outside untouched.
+fn assert_refused(name: &str, refusal: &str, change: Change, copied: bool) {
     let mut update = in_store(portable_update());
     let before = update.installed();
     let outside = update.tmp.path().join("outside");
@@ -477,8 +480,9 @@ fn assert_refused(name: &str, change: Change, copied: bool) {
     let outside_before = (read_tree(update.tmp.path(), &["outside"]), reached.as_deref().map(security_of));
 
     let held = copied.then(|| hold_tree(&update));
-    assert!(elevated_child(&update).is_err(), "{name}");
+    let error = elevated_child(&update).expect_err(name);
     drop(held);
+    assert!(format!("{error:#}").contains(refusal), "{name}: {error:#}");
     assert!(update.installed() == before, "{name}: the app was changed");
     assert!(!dir_in_root(&update).exists(), "{name}: a directory is left in the root");
     let outside_after = (read_tree(update.tmp.path(), &["outside"]), reached.as_deref().map(security_of));
@@ -494,8 +498,8 @@ fn the_elevated_child_moves_only_what_the_file_list_says_and_nothing_with_a_link
 
 #[test]
 fn the_elevated_child_copies_only_what_the_file_list_says_and_nothing_through_a_link() {
-    for (name, change) in CHANGES {
-        assert_refused(name, change, true);
+    for (name, refusal, change) in CHANGES {
+        assert_refused(name, refusal, change, true);
     }
 }
 
