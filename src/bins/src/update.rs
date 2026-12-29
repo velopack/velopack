@@ -203,9 +203,8 @@ fn main_inner() -> Result<()> {
     }
 
     let root_dir = matches.get_one::<PathBuf>("rootDir");
-    let package_dir = matches.get_one::<PathBuf>("packageDir").cloned();
     let location_context = if let Some(root) = root_dir {
-        LocationContext::FromSpecifiedRootDir(root.clone(), package_dir)
+        LocationContext::FromSpecifiedRootDir(root.clone(), None)
     } else {
         LocationContext::IAmUpdateExe
     };

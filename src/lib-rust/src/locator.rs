@@ -1,6 +1,5 @@
 use crate::{
     bundle::{self, Manifest},
-    lockfile::LockFile,
     misc, store, Error,
 };
 use semver::Version;
@@ -139,25 +138,6 @@ impl VelopackLocator {
         self.paths.PackagesDir.clone()
     }
 
-    /// Returns the path to the ideal local nupkg path.
-    #[deprecated(note = "Packages are no longer kept. A downloaded update is in a directory that only the update binary knows.")]
-    pub fn get_ideal_local_nupkg_path(&self, id: Option<&str>, version: Option<Version>) -> PathBuf {
-        let id = id.unwrap_or(&self.manifest.id);
-        let version = version.unwrap_or(self.manifest.version.clone());
-        self.get_packages_dir().join(format!("{}-{}-full.nupkg", id, version))
-    }
-
-    /// Returns the path to the current app temporary directory.
-    pub fn get_temp_dir_root(&self) -> PathBuf {
-        self.get_packages_dir().join("VelopackTemp")
-    }
-
-    /// Get the name of a new temporary directory inside get_temp_dir_root() with a random 16-character suffix.
-    #[deprecated(note = "Nothing is kept in this directory any more.")]
-    pub fn get_temp_dir_rand16(&self) -> PathBuf {
-        self.get_temp_dir_root().join("tmp_".to_string() + &misc::random_string(16))
-    }
-
     /// Returns the root directory of the current app.
     #[cfg(not(target_os = "linux"))]
     pub fn get_root_dir(&self) -> PathBuf {
@@ -290,17 +270,6 @@ impl VelopackLocator {
         self.paths.RootAppDir.join(".msi-installed").exists()
     }
 
-    /// Attemps to open / lock a file in the app's package directory for exclusive write access.
-    /// Fails immediately if the lock cannot be acquired.
-    pub fn try_get_exclusive_lock(&self) -> Result<LockFile, Error> {
-        info!("Attempting to acquire exclusive lock on packages directory (non-blocking)...");
-        let packages_dir = self.get_packages_dir();
-        std::fs::create_dir_all(&packages_dir)?;
-        let lock_file_path = packages_dir.join(".velopack_lock");
-        let lock_file = LockFile::try_acquire_lock(&lock_file_path)?;
-        Ok(lock_file)
-    }
-
     fn get_or_create_staged_user_id(&self) -> String {
         let folder = self.get_packages_dir().join("apps").join(&self.manifest.id);
         let beta_id_path = folder.join(".betaId");
@@ -357,7 +326,7 @@ pub fn create_config_from_root_dir<P: AsRef<std::path::Path>>(root_dir: P) -> Ve
     VelopackLocatorConfig {
         RootAppDir: root_dir.to_path_buf(),
         UpdateExePath: root_dir.join("Update.exe"),
-        PackagesDir: root_dir.join("packages"),
+        PackagesDir: PathBuf::new(),
         ManifestPath: root_dir.join("current").join("sq.version"),
         CurrentBinaryDir: root_dir.join("current"),
         IsPortable: root_dir.join(".portable").exists(),
@@ -374,7 +343,7 @@ pub enum LocationContext {
     /// Locates the app manifest by assuming the current process is inside the application current/binary directory.
     FromCurrentExe,
     /// Locates the app manifest by assuming the app is installed in the specified root directory,
-    /// with an optional packages directory override.
+    /// with an optional override of the directory where Velopack keeps the state of the updates.
     FromSpecifiedRootDir(PathBuf, Option<PathBuf>),
     /// Locates the app manifest by assuming the specified path is inside the application current/binary directory.
     FromSpecifiedAppExecutable(PathBuf),
@@ -411,7 +380,7 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
             if let Some(parent_dir) = exe_path.parent() {
                 if parent_dir.join("Update.exe").exists() {
                     info!("Found Update.exe in parent directory: {}", parent_dir.to_string_lossy());
-                    return locate_app_in_root_dir(parent_dir);
+                    return VelopackLocator::new(&create_config_from_root_dir(parent_dir));
                 }
             }
 
@@ -426,7 +395,7 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
                         "Found Update.exe by current path pattern search in directory: {}",
                         maybe_root.to_string_lossy()
                     );
-                    return locate_app_in_root_dir(&maybe_root);
+                    return VelopackLocator::new(&create_config_from_root_dir(&maybe_root));
                 }
             }
         }
@@ -441,16 +410,6 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
     };
 
     Err(Error::NotInstalled("Could not auto-locate app manifest".to_owned()))
-}
-
-/// Locates the app in `root_dir` for the app itself: it keeps the state of its updates in the default directory of the
-/// user. The update binary still looks in the `packages` directory of the root, where apps with an older library have
-/// their packages.
-#[cfg(target_os = "windows")]
-fn locate_app_in_root_dir(root_dir: &Path) -> Result<VelopackLocator, Error> {
-    let mut config = create_config_from_root_dir(root_dir);
-    config.PackagesDir = PathBuf::new();
-    VelopackLocator::new(&config)
 }
 
 #[cfg(target_os = "linux")]

@@ -1,5 +1,4 @@
 use crate::Error;
-use rand::distr::{Alphanumeric, SampleString};
 use sha2::Digest;
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
@@ -31,10 +30,6 @@ where
     thread::sleep(Duration::from_millis(1000));
 
     op()
-}
-
-pub fn random_string(len: usize) -> String {
-    Alphanumeric.sample_string(&mut rand::rng(), len)
 }
 
 /// The bytes as uppercase hex.
