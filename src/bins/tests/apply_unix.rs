@@ -304,6 +304,17 @@ fn the_apply_command_has_no_default_packages_folder_on_linux() {
     app.assert_nothing_is_left();
 }
 
+/// Linux: without `--log` the update binary logs to the per-user directory of Velopack.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_default_log_is_in_the_store() {
+    let app = download_package(|_| {});
+    let mut command = Command::new(&app.updater);
+    command.args(["apply", "--silent", "--norestart", "--rootDir"]).arg(&app.root);
+    let output = command.env("VELOPACK_TEST_STORE", app.store()).output().unwrap();
+    assert!(app.store().join(format!("velopack_{APP}.log")).exists(), "{output:?}");
+}
+
 // ---- the scripts
 
 const ID: &str = "0123456789abcdef0123456789abcdef";
