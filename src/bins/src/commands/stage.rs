@@ -229,8 +229,14 @@ impl Run<'_> {
     /// Writes the list of the tree in `dir`. Returns the record with the list and the stamp of the installed app.
     fn list(&self, dir: &Path, mut record: Record, entries: &[files::Entry]) -> Result<Record> {
         // an app counts as complete when its manifest is there, so a tree without one could never be applied
-        if !store::manifest_path(&dir.join("current")).exists() {
+        let manifest = store::manifest_path(&dir.join("current"));
+        if !manifest.exists() {
             return Err(Invalid("The package has no manifest where an app has it.".to_owned()).into());
+        }
+        // and it is found by what its manifest says, which on Linux is inside the AppImage
+        #[cfg(not(target_os = "linux"))]
+        if let Err(e) = read_manifest(&manifest) {
+            return Err(Invalid(format!("The manifest of the package cannot be used: {e}")).into());
         }
         record.FilesSHA256 = files::write(dir, entries)?;
         record.BaseStamp = store::base_stamp(&self.root);
@@ -257,6 +263,12 @@ impl Run<'_> {
             }
         }
     }
+}
+
+/// Reads the manifest file of an app.
+#[cfg(not(target_os = "linux"))]
+fn read_manifest(path: &Path) -> Result<Manifest, velopack::Error> {
+    velopack::bundle::read_manifest_from_string(&std::fs::read_to_string(path)?)
 }
 
 #[cfg(test)]

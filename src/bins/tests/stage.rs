@@ -1111,6 +1111,23 @@ fn a_package_with_a_name_that_windows_does_not_keep_is_refused() {
     }
 }
 
+/// An installed app is found by its manifest, and folders are named after the id in it.
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn a_package_whose_manifest_cannot_be_used_is_refused() {
+    let (old, mut new, _) = two_versions(80);
+    for id in ["../x", "..", "a/b"] {
+        new.insert(app_file("sq.version"), Item::File(manifest_of(id, "1.1.0").into_bytes()));
+        let package = pack(APP, "1.1.0", &new);
+        for whole in [true, false] {
+            let app = installed(&old);
+            let run = stage_to_the_end(&app, &package, whole);
+            assert_eq!(run.code, INVALID, "{id}, whole {whole}: {run:?}");
+            assert!(app.records().is_empty() && app.directories().is_empty(), "{id}");
+        }
+    }
+}
+
 /// The list of a tree that was built from ranges has the checksums of the index. What changes a file after it was
 /// built is therefore found when the update is applied. The tree of an AppImage is one file, which the last run builds.
 #[cfg(not(target_os = "linux"))]

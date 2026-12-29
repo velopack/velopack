@@ -1,7 +1,7 @@
 use crate::lockfile::LockFile;
-use crate::{misc, Error, VelopackAsset};
+use crate::{misc, names, Error, VelopackAsset};
 use serde::{Deserialize, Serialize};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 /// The default store: the per-user directory where Velopack keeps the small state of every app of this user.
@@ -100,7 +100,7 @@ impl Record {
         }
         let record: Record = serde_json::from_value(json)?;
         // the id becomes a folder name, and a record is not trusted
-        if !matches!(Path::new(&record.AppId).components().collect::<Vec<_>>()[..], [Component::Normal(_)]) {
+        if !names::is_plain_name(&record.AppId) {
             return Err(Error::Other(format!("The record '{}' has an invalid app id.", path.display())));
         }
         Ok(Some(record))
@@ -333,7 +333,7 @@ mod tests {
         valid.write(&record_path(&store, GOLDEN_ID)).unwrap();
 
         // an app id that would lead out of the folder of the app
-        for (id, app_id) in [("1", ".."), ("2", "a/b"), ("3", "")] {
+        for (id, app_id) in [("1", ".."), ("2", "a/b"), ("3", ""), ("6", "a\\b"), ("7", "C:a")] {
             let path = record_path(&store, &id.repeat(32));
             let invalid = Record {
                 AppId: app_id.to_owned(),

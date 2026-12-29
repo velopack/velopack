@@ -105,7 +105,7 @@ fn parse_cleanup_data(custom_data: &str) -> CleanupData {
     let per_machine = parts.next().map(|s| s == "1").unwrap_or(false);
     // app_id is joined onto profile paths and deleted recursively, so it must be a plain
     // single path component
-    if app_id == "." || app_id == ".." || app_id.contains(['/', '\\', ':']) {
+    if !velopack::names::is_plain_name(&app_id) {
         app_id = String::new();
     }
     CleanupData {

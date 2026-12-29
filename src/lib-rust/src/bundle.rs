@@ -449,6 +449,18 @@ pub fn read_manifest_from_string(xml: &str) -> Result<Manifest, Error> {
         return Err(Error::InvalidPackage("Missing required manifest property: id".into()));
     }
 
+    // directories are named after the id, and the main executable is a file of the app
+    if !names::is_plain_name(&obj.id) {
+        return Err(Error::InvalidPackage(format!("The id '{}' is not a plain name", obj.id)));
+    }
+
+    if !obj.main_exe.is_empty() && !obj.main_exe.split(['/', '\\']).all(names::is_plain_name) {
+        return Err(Error::InvalidPackage(format!(
+            "The main executable '{}' is not a file of the app",
+            obj.main_exe
+        )));
+    }
+
     if obj.version == Version::new(0, 0, 0) {
         return Err(Error::InvalidPackage("Missing required manifest property: version".into()));
     }
@@ -527,4 +539,30 @@ Notes with special chars: & < > " '
     assert_eq!(manifest.machine_architecture, "x64");
     assert_eq!(manifest.channel, "stable");
     assert!(manifest.release_notes.contains("& < > \" '"));
+}
+
+#[test]
+fn test_read_manifest_refuses_an_id_or_main_exe_that_is_a_path_elsewhere() {
+    let read = |id: &str, main_exe: &str| {
+        let xml = format!("<package><metadata><id>{id}</id><version>1.0.0</version><mainExe>{main_exe}</mainExe></metadata></package>");
+        read_manifest_from_string(&xml)
+    };
+    for (id, main_exe) in [("My.App-1", "app.exe"), ("com.example.app", "bin/app.exe"), ("App_2", "bin\\app.exe")] {
+        let manifest = read(id, main_exe).unwrap();
+        assert_eq!((manifest.id.as_str(), manifest.main_exe.as_str()), (id, main_exe));
+    }
+    for id in [".", "..", "a/b", "/a", "../../a", "a\\b", "..\\a", "C:a", "C:\\a"] {
+        assert!(matches!(read(id, "app.exe"), Err(Error::InvalidPackage(_))), "{id}");
+    }
+    for main_exe in [
+        "../app.exe",
+        "/bin/app.exe",
+        "a/../../app.exe",
+        "..\\app.exe",
+        "C:\\app.exe",
+        "a//app.exe",
+        ".",
+    ] {
+        assert!(matches!(read("App", main_exe), Err(Error::InvalidPackage(_))), "{main_exe}");
+    }
 }
