@@ -9,13 +9,10 @@
 //   { "source":  { "kind":"file|http|gitea|gitlab|github", "url":"...", "token":null, "prerelease":false },
 //     "locator": { PascalCase VelopackLocatorConfig fields },
 //     "channel": "stable",
-//     "action":  "check" | "download",
-//     "downloadDir": "..." }
-// Downloads always land in locator.PackagesDir (the binding ignores downloadDir); we report the real path.
+//     "action":  "check" | "download" }
+// After a download the result has the version of the update that waits to be applied.
 
-import { readFileSync, existsSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { FileSource, HttpSource, GithubSource, GitlabSource, GiteaSource, UpdateManager } from "velopack";
 
 function buildSource(s) {
@@ -35,12 +32,6 @@ function buildSource(s) {
         default:
             throw new Error(`unknown source kind: ${s.kind}`);
     }
-}
-
-function sha256Upper(file) {
-    const hash = createHash("sha256");
-    hash.update(readFileSync(file));
-    return hash.digest("hex").toUpperCase();
 }
 
 async function main() {
@@ -72,13 +63,7 @@ async function main() {
             throw new Error("no update available to download");
         }
         await um.downloadUpdateAsync(update, () => {});
-        const fileName = update.TargetFullRelease.FileName;
-        const downloadedFile = join(locator.PackagesDir, fileName);
-        if (!existsSync(downloadedFile)) {
-            throw new Error(`expected downloaded file not found: ${downloadedFile}`);
-        }
-        result.downloadedFile = downloadedFile;
-        result.sha256 = sha256Upper(downloadedFile);
+        result.pendingVersion = um.getUpdatePendingRestart()?.Version ?? null;
     }
 
     process.stdout.write(JSON.stringify(result) + "\n");

@@ -9,14 +9,10 @@
 //!   { "source":  { "kind": "file|http|gitea|gitlab|github", "url": "...", "token": null, "prerelease": false },
 //!     "locator": { PascalCase VelopackLocatorConfig fields },
 //!     "channel": "stable",
-//!     "action":  "check" | "download",
-//!     "downloadDir": "..." }
-//! Downloads always land in locator.PackagesDir (the core ignores downloadDir); we report the real path.
-
-use std::path::{Path, PathBuf};
+//!     "action":  "check" | "download" }
+//! After a download the result has the version of the update that waits to be applied.
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use velopack::locator::VelopackLocatorConfig;
 use velopack::sources::{FileSource, GiteaSource, GithubSource, GitlabSource, HttpSource, UpdateSource};
 use velopack::{UpdateCheck, UpdateManager, UpdateOptions};
@@ -39,9 +35,6 @@ struct Config {
     locator: VelopackLocatorConfig,
     channel: String,
     action: String,
-    #[serde(default)]
-    #[serde(rename = "downloadDir")]
-    _download_dir: Option<String>,
 }
 
 #[allow(non_snake_case)]
@@ -50,8 +43,7 @@ struct HarnessResult {
     ok: bool,
     updateAvailable: bool,
     targetVersion: Option<String>,
-    downloadedFile: Option<String>,
-    sha256: Option<String>,
+    pendingVersion: Option<String>,
     error: Option<String>,
 }
 
@@ -67,14 +59,6 @@ fn build_source(cfg: &SourceConfig) -> Result<Box<dyn UpdateSource>, String> {
     }
 }
 
-fn sha256_upper(path: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("failed to read '{:?}': {}", path, e))?;
-    let mut hasher = Sha256::new();
-    hasher.update(&bytes);
-    let hash = hasher.finalize();
-    Ok(hash.iter().map(|b| format!("{:02X}", b)).collect())
-}
-
 fn run() -> Result<HarnessResult, String> {
     let config_path = std::env::args()
         .nth(1)
@@ -82,10 +66,6 @@ fn run() -> Result<HarnessResult, String> {
 
     let json = std::fs::read_to_string(&config_path).map_err(|e| format!("failed to read config '{}': {}", config_path, e))?;
     let config: Config = serde_json::from_str(&json).map_err(|e| format!("failed to parse config: {}", e))?;
-
-    // Capture the packages dir before the locator config is moved into the manager, so the download
-    // action can locate the file the core wrote (downloads always go to the locator packages dir).
-    let packages_dir: PathBuf = config.locator.PackagesDir.clone();
 
     let source = build_source(&config.source)?;
     let options = UpdateOptions {
@@ -111,12 +91,7 @@ fn run() -> Result<HarnessResult, String> {
         let update = update.ok_or_else(|| "no update available to download".to_string())?;
         um.download_updates(&update, None)
             .map_err(|e| format!("download_updates failed: {}", e))?;
-        let downloaded = packages_dir.join(&update.TargetFullRelease.FileName);
-        if !downloaded.exists() {
-            return Err(format!("expected downloaded file not found: {:?}", downloaded));
-        }
-        result.sha256 = Some(sha256_upper(&downloaded)?);
-        result.downloadedFile = Some(downloaded.to_string_lossy().into_owned());
+        result.pendingVersion = um.get_update_pending_restart().map(|asset| asset.Version);
     }
 
     Ok(result)

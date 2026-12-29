@@ -1,9 +1,7 @@
-using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Velopack.Core;
 using Velopack.Deployment;
 using Velopack.Sources;
-using Velopack.Util;
 
 namespace Velopack.Deployment.Tests;
 
@@ -11,7 +9,7 @@ namespace Velopack.Deployment.Tests;
 /// Shared plumbing for the cross-language update-source tests. Every source kind is exercised through every
 /// client library (C# in-process for coverage; Rust/C++/Python/Node.js via the external harnesses run by
 /// <see cref="HarnessRunner"/>). All rows share the same expectations: an installed 1.0.0 app sees a 2.0.0
-/// update on the 'stable' channel, downloads it, and the SHA256 matches the packed nupkg. The source-kind
+/// update on the 'stable' channel, downloads it, and the update then waits to be applied. The source-kind
 /// classes below are split by target so different backing services parallelize; tests hitting the same
 /// service share a [Collection] and stay serial. The destination (gitea repo / gitlab release / static
 /// server / github repo) is arranged fresh per test row.
@@ -20,7 +18,7 @@ internal static class SourceTestHelpers
 {
     /// <summary>
     /// Runs one (source kind × language) cell: check for updates, assert the 2.0.0 target, download,
-    /// and assert the SHA256 of the downloaded full package.
+    /// and assert that the update waits to be applied.
     /// </summary>
     public static async Task RunRowAsync(
         HarnessLang lang, string kind, string url, string? token, bool prerelease, InstalledAppFixture fixture, ILogger logger)
@@ -30,37 +28,46 @@ internal static class SourceTestHelpers
             return;
         }
 
-        var spec = fixture.CreateInstalledLayout(out var rootDir);
-        using var _1 = TempUtil.GetTempDirectory(out var cfgDir);
+        var source = new JsonObject {
+            ["kind"] = kind,
+            ["url"] = url,
+            ["token"] = token,
+            ["prerelease"] = prerelease,
+        };
+        await RunHarnessAsync(lang, source, fixture, logger);
+    }
+
+    /// <summary>
+    /// Runs the harness of a language for a freshly installed app: it checks for updates with the given source
+    /// and downloads the 2.0.0 update, which must then wait to be applied.
+    /// </summary>
+    public static async Task<HarnessResult> RunHarnessAsync(HarnessLang lang, JsonObject source, InstalledAppFixture fixture, ILogger logger)
+    {
+        var spec = fixture.CreateInstalledLayout(out var tempDir);
         try {
             var config = new JsonObject {
-                ["source"] = new JsonObject {
-                    ["kind"] = kind,
-                    ["url"] = url,
-                    ["token"] = token,
-                    ["prerelease"] = prerelease,
-                },
+                ["source"] = source,
                 ["locator"] = JsonNode.Parse(spec.ToJson()),
                 ["channel"] = InstalledAppFixture.Channel,
                 ["action"] = "download",
-                ["downloadDir"] = spec.PackagesDir,
             };
-            var configPath = Path.Combine(cfgDir, "config.json");
+            var configPath = Path.Combine(tempDir, "config.json");
             File.WriteAllText(configPath, config.ToJsonString());
 
             var result = await HarnessRunner.RunAsync(lang, configPath, logger);
             Assert.True(result.Ok, $"{lang} harness reported a failure: {result.Error}");
             Assert.True(result.UpdateAvailable, $"{lang} harness did not report an available update.");
             Assert.Equal(InstalledAppFixture.LatestVersion, result.TargetVersion);
-            Assert.Equal(fixture.Sha256OfLatestFullPackage, result.Sha256);
+            Assert.Equal(InstalledAppFixture.LatestVersion, result.PendingVersion);
+            return result;
         } finally {
-            TryDelete(rootDir);
+            TryDelete(tempDir);
         }
     }
 
     private static async Task RunCSharpRowAsync(string kind, string url, string? token, bool prerelease, InstalledAppFixture fixture, ILogger logger)
     {
-        var locator = fixture.CreateCSharpLocator(out var rootDir, logger.ToVelopackLogger());
+        var locator = fixture.CreateCSharpLocator(out var tempDir, logger.ToVelopackLogger());
         try {
             var source = CreateCSharpSource(kind, url, token, prerelease);
             var options = new UpdateOptions { ExplicitChannel = InstalledAppFixture.Channel, AllowVersionDowngrade = false };
@@ -71,10 +78,9 @@ internal static class SourceTestHelpers
             Assert.Equal(InstalledAppFixture.LatestVersion, info.TargetFullRelease.Version?.ToString());
 
             await um.DownloadUpdatesAsync(info);
-            var downloaded = Assert.Single(Directory.GetFiles(rootDir, "*.nupkg", SearchOption.AllDirectories));
-            Assert.Equal(fixture.Sha256OfLatestFullPackage, Sha256Upper(downloaded));
+            Assert.Equal(InstalledAppFixture.LatestVersion, um.UpdatePendingRestart?.Version?.ToString());
         } finally {
-            TryDelete(rootDir);
+            TryDelete(tempDir);
         }
     }
 
@@ -88,13 +94,6 @@ internal static class SourceTestHelpers
             "github" => new GithubSource(url, token, prerelease),
             _ => throw new ArgumentException($"Unknown source kind '{kind}'."),
         };
-    }
-
-    public static string Sha256Upper(string filePath)
-    {
-        using var stream = File.OpenRead(filePath);
-        using var sha256 = SHA256.Create();
-        return BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", String.Empty);
     }
 
     public static void TryDelete(string dir)
@@ -125,7 +124,7 @@ public class FileSourceTests(ITestOutputHelper output)
         using var logger = _output.BuildLoggerFor<FileSourceTests>();
         await HarnessRunner.SkipUnlessAvailableAsync(lang, logger);
         var fixture = InstalledAppFixture.GetOrCreate(logger);
-        await SourceTestHelpers.RunRowAsync(lang, "file", fixture.FeedDir, token: null, prerelease: false, fixture, logger);
+        await SourceTestHelpers.RunRowAsync(lang, "file", fixture.RangedFeedDir, token: null, prerelease: false, fixture, logger);
     }
 }
 
@@ -149,8 +148,73 @@ public class HttpSourceTests(ITestOutputHelper output)
         using var logger = _output.BuildLoggerFor<HttpSourceTests>();
         await HarnessRunner.SkipUnlessAvailableAsync(lang, logger);
         var fixture = InstalledAppFixture.GetOrCreate(logger);
-        using var server = new StaticFileServer(fixture.FeedDir, logger);
+        using var server = new StaticFileServer(fixture.RangedFeedDir, logger);
         await SourceTestHelpers.RunRowAsync(lang, "http", server.BaseUrl, token: null, prerelease: false, fixture, logger);
+    }
+}
+
+/// <summary>
+/// What only the C++ library has: a custom source that is a subclass of <c>IUpdateSource</c>, here one over the
+/// folder of the fixture feed, and the HTTP source with options. The C++ harness counts the calls of the custom
+/// source.
+/// </summary>
+public class CppSourceTests(ITestOutputHelper output)
+{
+    private readonly ITestOutputHelper _output = output;
+
+    /// <summary>
+    /// A subclass with a range method gets an update ready from ranges alone, also when a call of it throws:
+    /// the exception counts as a failed download, which is tried again.
+    /// </summary>
+    [Theory]
+    [InlineData("ranges")]
+    [InlineData("throws-once")]
+    public async Task CustomSourceWithRangesNeverDownloadsTheWholePackage(string ranges)
+    {
+        using var logger = _output.BuildLoggerFor<CppSourceTests>();
+        await HarnessRunner.SkipUnlessAvailableAsync(HarnessLang.Cpp, logger);
+        var fixture = InstalledAppFixture.GetOrCreate(logger);
+        var source = new JsonObject { ["kind"] = "custom", ["url"] = fixture.RangedFeedDir, ["ranges"] = ranges };
+        var result = await SourceTestHelpers.RunHarnessAsync(HarnessLang.Cpp, source, fixture, logger);
+        Assert.Equal(0, result.WholeDownloads);
+        Assert.True(result.RangeCalls > 1, $"The range method was called {result.RangeCalls} times.");
+    }
+
+    /// <summary>
+    /// A subclass without a range method, as every subclass was before there was one, and a subclass whose range
+    /// method says "not supported" download the whole package, and nothing is tried twice.
+    /// </summary>
+    [Theory]
+    [InlineData("inherited", 0)]
+    [InlineData("unsupported", 1)]
+    public async Task CustomSourceWithoutRangesDownloadsTheWholePackageOnce(string ranges, int rangeCalls)
+    {
+        using var logger = _output.BuildLoggerFor<CppSourceTests>();
+        await HarnessRunner.SkipUnlessAvailableAsync(HarnessLang.Cpp, logger);
+        var fixture = InstalledAppFixture.GetOrCreate(logger);
+        var source = new JsonObject { ["kind"] = "custom", ["url"] = fixture.FeedDir, ["ranges"] = ranges };
+        var result = await SourceTestHelpers.RunHarnessAsync(HarnessLang.Cpp, source, fixture, logger);
+        Assert.Equal(1, result.WholeDownloads);
+        Assert.Equal(rangeCalls, result.RangeCalls);
+    }
+
+    /// <summary> The server refuses every request without the header, so it must be on every range request too. </summary>
+    [Fact]
+    public async Task HttpSourceSendsItsHeadersWithEveryRange()
+    {
+        using var logger = _output.BuildLoggerFor<CppSourceTests>();
+        await HarnessRunner.SkipUnlessAvailableAsync(HarnessLang.Cpp, logger);
+        var fixture = InstalledAppFixture.GetOrCreate(logger);
+        using var server = new StaticFileServer(fixture.RangedFeedDir, logger);
+        server.Faults.Filter = _ => true;
+        server.Faults.AddRule((request, _) => request.Headers.GetValueOrDefault("X-Api-Key") == "secret" ? null : Fault.Status(401));
+
+        var source = new JsonObject { ["kind"] = "http", ["url"] = server.BaseUrl, ["headers"] = new JsonObject { ["X-Api-Key"] = "secret" } };
+        await SourceTestHelpers.RunHarnessAsync(HarnessLang.Cpp, source, fixture, logger);
+
+        var packageRequests = server.Requests.Where(r => r.Path.EndsWith(".nupkg")).ToList();
+        Assert.NotEmpty(packageRequests);
+        Assert.All(packageRequests, r => Assert.True(r.IsRanged && r.Headers.GetValueOrDefault("X-Api-Key") == "secret"));
     }
 }
 

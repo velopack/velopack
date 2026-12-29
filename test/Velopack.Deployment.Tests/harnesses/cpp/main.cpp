@@ -6,13 +6,16 @@
 // Exit 0 on success, exit 1 on failure (still emitting {"ok":false,"error":...} as the last stdout line).
 //
 // Config schema:
-//   { "source":  { "kind":"file|http|gitea|gitlab|github", "url":"...", "token":null, "prerelease":false },
+//   { "source":  { "kind":"file|http|gitea|gitlab|github|custom", "url":"...", "token":null, "prerelease":false,
+//                  "headers": { "name": "value" },     (http: sent with every request)
+//                  "ranges": "ranges|throws-once|unsupported|inherited" },   (custom: see FolderSourceWithRanges)
 //     "locator": { PascalCase VelopackLocatorConfig fields },
 //     "channel": "stable",
-//     "action":  "check" | "download",
-//     "downloadDir": "..." }
-// Downloads always land in locator.PackagesDir (the binding ignores downloadDir); we report the real path.
+//     "action":  "check" | "download" }
+// After a download the result has the version of the update that waits to be applied, and for a custom source how
+// often its range method and its download of a whole package were called.
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -30,132 +33,62 @@
 
 using json = nlohmann::json;
 
-// ---- Minimal public-domain SHA-256 (so the harness has no crypto dependency) --------------------
-
 namespace {
 
-struct Sha256 {
-    uint32_t state[8];
-    uint64_t bitlen = 0;
-    uint8_t data[64];
-    size_t datalen = 0;
+// A custom source over a folder that holds a feed and its packages, as it was written before sources could download
+// ranges: it has no range method of its own.
+class FolderSource : public Velopack::IUpdateSource {
+public:
+    explicit FolderSource(std::filesystem::path folder) : m_folder(std::move(folder)) {}
 
-    Sha256() {
-        state[0] = 0x6a09e667;
-        state[1] = 0xbb67ae85;
-        state[2] = 0x3c6ef372;
-        state[3] = 0xa54ff53a;
-        state[4] = 0x510e527f;
-        state[5] = 0x9b05688c;
-        state[6] = 0x1f83d9ab;
-        state[7] = 0x5be0cd19;
+    std::atomic<int> rangeCalls{0};
+    std::atomic<int> wholeDownloads{0};
+
+    const std::string GetReleaseFeed(const std::string releasesName) override {
+        std::ifstream feed(m_folder / releasesName);
+        return std::string(std::istreambuf_iterator<char>(feed), std::istreambuf_iterator<char>());
     }
 
-    static uint32_t rotr(uint32_t x, uint32_t n) { return (x >> n) | (x << (32 - n)); }
-
-    void transform(const uint8_t* chunk) {
-        static const uint32_t k[64] = {
-            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
-
-        uint32_t m[64];
-        for (uint32_t i = 0, j = 0; i < 16; ++i, j += 4) {
-            m[i] = (uint32_t(chunk[j]) << 24) | (uint32_t(chunk[j + 1]) << 16) | (uint32_t(chunk[j + 2]) << 8) |
-                   (uint32_t(chunk[j + 3]));
-        }
-        for (uint32_t i = 16; i < 64; ++i) {
-            uint32_t s0 = rotr(m[i - 15], 7) ^ rotr(m[i - 15], 18) ^ (m[i - 15] >> 3);
-            uint32_t s1 = rotr(m[i - 2], 17) ^ rotr(m[i - 2], 19) ^ (m[i - 2] >> 10);
-            m[i] = m[i - 16] + s0 + m[i - 7] + s1;
-        }
-
-        uint32_t a = state[0], b = state[1], c = state[2], d = state[3];
-        uint32_t e = state[4], f = state[5], g = state[6], h = state[7];
-        for (uint32_t i = 0; i < 64; ++i) {
-            uint32_t s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-            uint32_t ch = (e & f) ^ (~e & g);
-            uint32_t t1 = h + s1 + ch + k[i] + m[i];
-            uint32_t s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-            uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
-            uint32_t t2 = s0 + maj;
-            h = g;
-            g = f;
-            f = e;
-            e = d + t1;
-            d = c;
-            c = b;
-            b = a;
-            a = t1 + t2;
-        }
-        state[0] += a;
-        state[1] += b;
-        state[2] += c;
-        state[3] += d;
-        state[4] += e;
-        state[5] += f;
-        state[6] += g;
-        state[7] += h;
+    bool DownloadReleaseEntry(const Velopack::VelopackAsset& asset, const std::string localFilePath,
+                              Velopack::vpkc_progress_send_t progress) override {
+        ++wholeDownloads;
+        std::filesystem::copy_file(m_folder / asset.FileName, localFilePath,
+                                   std::filesystem::copy_options::overwrite_existing);
+        progress(100);
+        return true;
     }
 
-    void update(const uint8_t* buf, size_t len) {
-        for (size_t i = 0; i < len; ++i) {
-            data[datalen++] = buf[i];
-            if (datalen == 64) {
-                transform(data);
-                bitlen += 512;
-                datalen = 0;
-            }
-        }
-    }
-
-    std::string final_hex() {
-        uint64_t total_bits = bitlen + uint64_t(datalen) * 8;
-        data[datalen++] = 0x80;
-        if (datalen > 56) {
-            while (datalen < 64) data[datalen++] = 0;
-            transform(data);
-            datalen = 0;
-        }
-        while (datalen < 56) data[datalen++] = 0;
-        for (int i = 7; i >= 0; --i) data[datalen++] = uint8_t((total_bits >> (i * 8)) & 0xff);
-        transform(data);
-
-        static const char* hex = "0123456789ABCDEF";
-        std::string out;
-        out.reserve(64);
-        for (int i = 0; i < 8; ++i) {
-            for (int j = 3; j >= 0; --j) {
-                uint8_t byte = uint8_t((state[i] >> (j * 8)) & 0xff);
-                out.push_back(hex[byte >> 4]);
-                out.push_back(hex[byte & 0xf]);
-            }
-        }
-        return out;
-    }
+protected:
+    std::filesystem::path m_folder;
 };
 
-std::string sha256_upper_of_file(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) {
-        throw std::runtime_error("could not open file for hashing: " + path);
-    }
-    Sha256 sha;
-    std::vector<char> buf(1 << 16);
-    while (f) {
-        f.read(buf.data(), static_cast<std::streamsize>(buf.size()));
-        std::streamsize got = f.gcount();
-        if (got > 0) {
-            sha.update(reinterpret_cast<const uint8_t*>(buf.data()), static_cast<size_t>(got));
+// The same source with a range method. `ranges` says what it does:
+//   "ranges"       it reads the bytes out of the package
+//   "throws-once"  the same, but the first call throws
+//   "unsupported"  it says that the source cannot download ranges
+class FolderSourceWithRanges : public FolderSource {
+public:
+    FolderSourceWithRanges(std::filesystem::path folder, std::string ranges)
+        : FolderSource(std::move(folder)), m_ranges(std::move(ranges)) {}
+
+    int32_t DownloadReleaseEntryRange(const Velopack::VelopackAsset& asset, uint64_t offset, uint8_t* buffer,
+                                      size_t length) override {
+        int call = ++rangeCalls;
+        if (m_ranges == "unsupported") {
+            return VPKC_RANGE_NOT_SUPPORTED;
         }
+        if (m_ranges == "throws-once" && call == 1) {
+            throw std::runtime_error("the first range fails");
+        }
+        std::ifstream package(m_folder / asset.FileName, std::ios::binary);
+        package.seekg(static_cast<std::streamoff>(offset));
+        package.read(reinterpret_cast<char*>(buffer), static_cast<std::streamsize>(length));
+        return static_cast<size_t>(package.gcount()) == length ? VPKC_RANGE_OK : VPKC_RANGE_FAILED;
     }
-    return sha.final_hex();
-}
+
+private:
+    std::string m_ranges;
+};
 
 std::unique_ptr<Velopack::IUpdateSourcePointer> build_source(const json& s) {
     const std::string kind = s.at("kind").get<std::string>();
@@ -169,7 +102,20 @@ std::unique_ptr<Velopack::IUpdateSourcePointer> build_source(const json& s) {
     if (kind == "file") {
         return std::make_unique<Velopack::FileSource>(url);
     } else if (kind == "http") {
-        return std::make_unique<Velopack::HttpSource>(url);
+        if (!s.contains("headers")) {
+            return std::make_unique<Velopack::HttpSource>(url);
+        }
+        Velopack::HttpOptions options{};
+        for (const auto& [name, value] : s.at("headers").items()) {
+            options.Headers.push_back({name, value.get<std::string>()});
+        }
+        return std::make_unique<Velopack::HttpSource>(url, options);
+    } else if (kind == "custom") {
+        const std::string ranges = s.at("ranges").get<std::string>();
+        if (ranges == "inherited") {
+            return std::make_unique<FolderSource>(url);
+        }
+        return std::make_unique<FolderSourceWithRanges>(url, ranges);
     } else if (kind == "github") {
         return std::make_unique<Velopack::GithubSource>(url, token, prerelease);
     } else if (kind == "gitlab") {
@@ -204,6 +150,8 @@ int run(const std::string& configPath) {
     options.MaximumDeltasBeforeFallback = 10;
 
     auto source = build_source(config.at("source"));
+    // the manager owns the source from here on and lives as long as this function
+    FolderSource* customSource = dynamic_cast<FolderSource*>(source.get());
     Velopack::UpdateManager manager(std::move(source), &options, &locator);
 
     std::optional<Velopack::UpdateInfo> update = manager.CheckForUpdates();
@@ -223,13 +171,16 @@ int run(const std::string& configPath) {
             throw std::runtime_error("no update available to download");
         }
         manager.DownloadUpdates(update.value());
-        std::filesystem::path downloaded =
-            std::filesystem::path(locator.PackagesDir) / update->TargetFullRelease.FileName;
-        if (!std::filesystem::exists(downloaded)) {
-            throw std::runtime_error("expected downloaded file not found: " + downloaded.string());
+        std::optional<Velopack::VelopackAsset> pending = manager.UpdatePendingRestart();
+        if (pending.has_value()) {
+            result["pendingVersion"] = pending->Version;
+        } else {
+            result["pendingVersion"] = nullptr;
         }
-        result["downloadedFile"] = downloaded.string();
-        result["sha256"] = sha256_upper_of_file(downloaded.string());
+        if (customSource != nullptr) {
+            result["rangeCalls"] = customSource->rangeCalls.load();
+            result["wholeDownloads"] = customSource->wholeDownloads.load();
+        }
     }
 
     std::cout << result.dump() << std::endl;
