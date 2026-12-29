@@ -132,6 +132,12 @@ public class LocalDeploymentTests(ITestOutputHelper output) : ObjectStoreDeploym
         Assert.Equal("inside", File.ReadAllText(inside));
         await client.DeleteObject("inside.nupkg");
         Assert.False(File.Exists(inside));
+
+        // only files are objects
+        var inFolder = Path.Combine(Directory.CreateDirectory(Path.Combine(dir, "target", "folder")).FullName, "keep.txt");
+        File.WriteAllText(inFolder, "keep");
+        await client.DeleteObject("folder");
+        Assert.True(File.Exists(inFolder));
     }
 
     [Fact]
