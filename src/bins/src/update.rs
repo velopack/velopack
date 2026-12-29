@@ -427,7 +427,10 @@ fn apply_prepared(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> 
         bail!("Missing required arguments. Please provide --rootDir and --id.")
     };
     if elevated_child {
-        bail!("The elevated child of apply-prepared is not available yet.");
+        #[cfg(windows)]
+        return apply_prepared_elevated_child(root, id, sub_matches);
+        #[cfg(unix)]
+        bail!("Only Windows has an elevated child of apply-prepared.");
     }
     let store = get_store_dir(matches)?;
     let root = store::resolve_root(root);
@@ -439,6 +442,25 @@ fn apply_prepared(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> 
     prepared::recover::recover(Some(&store), &root, prepared::recover::SWAP_LOCK_WAIT)?;
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root, None))?;
     commands::apply_prepared(&store, &locator, id, shared::is_elevated(), wait, restart, exe_args)
+}
+
+#[cfg(windows)]
+fn apply_prepared_elevated_child(root: &std::path::Path, id: &str, matches: &ArgMatches) -> Result<()> {
+    let from = matches.get_one::<PathBuf>("from");
+    let files_sha = matches.get_one::<String>("filesSha");
+    let base_stamp = matches.get_one::<String>("baseStamp");
+    let parent_pid = matches.try_get_one::<u32>("parentPid").unwrap_or(None);
+    let (Some(from), Some(files_sha), Some(base_stamp), Some(parent_pid)) = (from, files_sha, base_stamp, parent_pid) else {
+        bail!("Missing required arguments. Please provide --from, --filesSha, --baseStamp and --parentPid.")
+    };
+    let update = commands::apply_prepared_windows::Prepared {
+        root,
+        id,
+        from,
+        files_sha,
+        base_stamp,
+    };
+    commands::apply_prepared_windows::apply_elevated_child(&update, *parent_pid)
 }
 
 fn sweep(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {

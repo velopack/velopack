@@ -1,12 +1,201 @@
 //! Windows: replaces the `current` directory of an app with the one that an update prepared.
 
 use super::HookRunMode;
-use anyhow::{bail, Result};
+use crate::prepared::{dir, files, recover};
+use crate::shared::{self, swap_windows};
+use crate::{dialogs, windows};
+use anyhow::{bail, Context, Result};
+use std::ffi::OsString;
+use std::fs;
 use std::path::Path;
-use velopack::locator::VelopackLocator;
-use velopack::store::Record;
+use std::time::Duration;
+use velopack::bundle::{self, Manifest};
+use velopack::constants;
+use velopack::locator::{auto_locate_app_manifest, LocationContext, VelopackLocator};
+use velopack::lockfile::LockFile;
+use velopack::process::{self, WaitResult};
+use velopack::store::{self, Record};
+
+/// An update as the process that replaces the app gets it. An elevated process gets all of it by argument.
+pub struct Prepared<'a> {
+    /// The resolved root of the app.
+    pub root: &'a Path,
+    pub id: &'a str,
+    /// The prepared directory of the update: the one in the root, or the one in the store, which is copied.
+    pub from: &'a Path,
+    /// The SHA-256 of the file list of the update.
+    pub files_sha: &'a str,
+    /// The stamp of the version that the update was made for.
+    pub base_stamp: &'a str,
+}
 
 /// Replaces `current` of the app of `locator` with `current` of the prepared directory `dir`.
-pub fn apply_prepared_impl(_locator: &VelopackLocator, _id: &str, _dir: &Path, _record: &Record, _hook_mode: HookRunMode) -> Result<VelopackLocator> {
-    bail!("Applying a prepared update is not available on Windows yet.")
+pub fn apply_prepared_impl(locator: &VelopackLocator, id: &str, dir: &Path, record: &Record, hook_mode: HookRunMode) -> Result<VelopackLocator> {
+    let root = store::resolve_root(&locator.get_root_dir());
+    let elevated = shared::is_elevated();
+    let lock = lock_swap(&root, elevated)?;
+    replace_or_elevate(locator, &prepared(&root, id, dir, record), lock, hook_mode, elevated)
+}
+
+fn prepared<'a>(root: &'a Path, id: &'a str, dir: &'a Path, record: &'a Record) -> Prepared<'a> {
+    Prepared {
+        root,
+        id,
+        from: dir,
+        files_sha: &record.FilesSHA256,
+        base_stamp: &record.BaseStamp,
+    }
+}
+
+/// Takes the swap lock of the app at `root`. `None`: this user may not write the root, so an elevated process has to
+/// replace the app.
+fn lock_swap(root: &Path, elevated: bool) -> Result<Option<LockFile>> {
+    match recover::lock_swap(root, recover::SWAP_LOCK_WAIT) {
+        Err(e) if !elevated && shared::is_error_permission_denied(&e) => Ok(None),
+        result => result,
+    }
+}
+
+/// Replaces the app with the update: in this process when it has the swap lock of the root, else in an elevated one,
+/// after the consent of the user.
+fn replace_or_elevate(
+    locator: &VelopackLocator,
+    update: &Prepared,
+    lock: Option<LockFile>,
+    hook_mode: HookRunMode,
+    elevated: bool,
+) -> Result<VelopackLocator> {
+    let Some(lock) = lock else {
+        let manifest = manifest_of(update.from)?;
+        info!("Replacing the app in {:?} needs an administrator.", update.root);
+        run_elevated_child(update)?;
+        return Ok(locator.clone_self_with_new_manifest(&manifest));
+    };
+    let replaced = replace(locator, update, lock, hook_mode, elevated);
+    if replaced.is_err() {
+        // the app is started again next, so a previous version that could not be moved back in time is put back now
+        if let Err(e) = recover::recover(None, update.root, recover::SWAP_LOCK_WAIT) {
+            error!("Failed to put the previous version back: {:#}", e);
+        }
+    }
+    replaced
+}
+
+/// The `apply-prepared --elevatedChild` command: replaces the app for a process that may not write the root. That
+/// process holds the lock of the app and has checked the update. This one opens no store, and it takes everything
+/// that it installs from a copy that it makes itself by the file list, so the app gets exactly what was checked.
+pub fn apply_elevated_child(update: &Prepared, parent_pid: u32) -> Result<()> {
+    let root = update.root;
+    shared::keep_running(parent_pid);
+    recover::recover(None, root, recover::SWAP_LOCK_WAIT)?;
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf(), None))?;
+    let lock = lock_swap(root, true)?;
+    let dir = root.join(dir::dir_name(update.id));
+    if is_same_dir(update.from, &dir) {
+        // an elevated download left the update here: it is used where it is, once it is checked
+        files::verify(&dir, update.files_sha)?;
+    }
+    let replaced = replace_or_elevate(&locator, update, lock, HookRunMode::All, true);
+    // nobody but an elevated process can delete it; if the app is not whole, this puts the previous version back
+    if let Err(e) = dir::remove_dir(&dir, Some(root), true) {
+        warn!("Failed to remove {:?}: {:#}", dir, e);
+    }
+    replaced.map(|_| ())
+}
+
+fn is_same_dir(a: &Path, b: &Path) -> bool {
+    same_file::is_same_file(a, b).unwrap_or(false)
+}
+
+fn manifest_of(dir: &Path) -> Result<Manifest> {
+    let path = store::manifest_path(&dir.join("current"));
+    let text = fs::read_to_string(&path).with_context(|| format!("Failed to read {path:?}"))?;
+    Ok(bundle::read_manifest_from_string(&text)?)
+}
+
+/// Replaces the app with the update, in this process. `_lock` is the swap lock of the root.
+fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_mode: HookRunMode, elevated: bool) -> Result<VelopackLocator> {
+    let root = update.root;
+    let dir = root.join(dir::dir_name(update.id));
+    let entries = if is_same_dir(update.from, &dir) {
+        files::read(&dir, update.files_sha)?
+    } else {
+        // Files that are created in the root get its access rights, which a tree that is moved there would not. What
+        // a copy that was killed left goes first.
+        dir::remove_dir(&dir, Some(root), elevated)?;
+        info!("Copying the update from {:?} to {:?}.", update.from, dir);
+        files::copy(update.from, &dir, update.files_sha)?
+    };
+    let manifest = manifest_of(&dir)?;
+    let new_locator = locator.clone_self_with_new_manifest(&manifest);
+    let (old_version, new_version) = (locator.get_manifest_version(), new_locator.get_manifest_version());
+    info!("Applying version {} to the installed {}.", new_version, old_version);
+
+    if !windows::prerequisite::prompt_and_install_all_missing(
+        &manifest.title,
+        &new_version.to_string(),
+        &manifest.runtime_dependencies,
+        Some(&old_version),
+    )? {
+        bail!("Stopping apply. Pre-requisites are missing and user cancelled.");
+    }
+
+    let reporter = dialogs::progress::show_apply_progress(&new_locator.get_manifest_title(), &new_locator.get_manifest_version_full_string());
+    reporter.set_indeterminate();
+    let replaced = (|| -> Result<()> {
+        if hook_mode == HookRunMode::All {
+            windows::run_hook(locator, constants::HOOK_CLI_OBSOLETE, 15);
+        }
+        let _ = shared::force_stop_package(root);
+        let old_main_exe = locator.get_manifest().main_exe;
+        swap_windows::replace(root, update.id, update.base_stamp, &entries, &old_main_exe, elevated)?;
+
+        // the new version is installed: nothing fails the update from here on
+        if !locator.get_is_portable() {
+            if let Err(e) = windows::registry::update_uninstall_entry(locator, &new_locator) {
+                warn!("Failed to update uninstall entry ({}).", e);
+            }
+        }
+        if hook_mode != HookRunMode::None {
+            windows::run_hook(&new_locator, constants::HOOK_CLI_UPDATED, 15);
+        }
+        if !locator.get_is_portable() {
+            windows::create_or_update_manifest_lnks(&new_locator, Some(locator));
+        }
+        Ok(())
+    })();
+    reporter.close();
+    replaced?;
+    Ok(new_locator)
+}
+
+/// Starts the elevated process that replaces the app, which asks the user for consent, and waits for it.
+fn run_elevated_child(update: &Prepared) -> Result<()> {
+    let mut args: Vec<OsString> = vec!["apply-prepared".into(), "--elevatedChild".into(), "--norestart".into()];
+    let values: [(&str, OsString); 6] = [
+        ("--id", update.id.into()),
+        ("--from", update.from.into()),
+        ("--filesSha", update.files_sha.into()),
+        ("--baseStamp", update.base_stamp.into()),
+        ("--parentPid", std::process::id().to_string().into()),
+        ("--rootDir", update.root.into()),
+    ];
+    for (name, value) in values {
+        args.extend([name.into(), value]);
+    }
+    if dialogs::get_silent() {
+        args.push("--silent".into());
+    }
+    run_elevated(&std::env::current_exe()?, args)
+}
+
+fn run_elevated(exe: &Path, args: Vec<OsString>) -> Result<()> {
+    // the window is shown, because a process without one cannot show a dialog
+    let child = process::run_process_as_admin(exe, args, None::<&Path>, true)?;
+    info!("Waiting for the elevated process {} to exit...", child.pid());
+    match process::wait_for_process_to_exit(child, Some(Duration::from_secs(10 * 60)))? {
+        WaitResult::WaitTimeout => bail!("The elevated process has not exited within 10 minutes."),
+        WaitResult::ExitCode(code) if code != 0 => bail!("The elevated process has exited with the error code {code}."),
+        _ => Ok(()),
+    }
 }

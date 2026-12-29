@@ -4,6 +4,7 @@
 //! One line per file or link below `current`, `updater` and `stubs`, fields separated by a tab:
 //! `file`, SHA-256 (hex), length, path; or `link`, target, `0`, path. Paths are relative to the directory and use `/`.
 
+use crate::shared::failpoint;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
@@ -184,6 +185,7 @@ fn copy_entry(from: &Path, to: &Path, entry: &Entry) -> Result<()> {
             let copied = hash_file(&source, Some(&mut file))?;
             ensure!(copied == (*sha256, *length), "{source:?} is not what the file list says.");
             file.sync_all()?;
+            failpoint::hit("file-copied");
         }
         Kind::Link { .. } => bail!("{source:?} is a link, and only files are copied."),
     }

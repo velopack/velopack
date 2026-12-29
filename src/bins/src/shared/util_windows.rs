@@ -6,6 +6,7 @@ use std::{
     ffi::OsString,
     fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering},
 };
 use velopack::{locator::VelopackLocator, process, wide_strings::wide_to_os_string};
 use windows::{
@@ -78,6 +79,14 @@ unsafe fn get_processes_running_in_directory<P: AsRef<Path>>(dir: P) -> Result<V
     Ok(oup)
 }
 
+/// The process that started this one to work for it. It is not stopped with the app, though it may run from the root.
+static KEPT_RUNNING: AtomicU32 = AtomicU32::new(0);
+
+/// Keeps `force_stop_package` from stopping the process with the given id.
+pub fn keep_running(pid: u32) {
+    KEPT_RUNNING.store(pid, Ordering::Relaxed);
+}
+
 pub fn force_stop_package<P: AsRef<Path>>(root_dir: P) -> Result<()> {
     let root_dir = root_dir.as_ref();
     super::retry_io(|| _force_stop_package(root_dir))?;
@@ -90,8 +99,8 @@ fn _force_stop_package<P: AsRef<Path>>(root_dir: P) -> Result<()> {
     let processes = unsafe { get_processes_running_in_directory(dir)? };
     let my_pid = std::process::id();
     for (pid, path, handle) in processes.iter() {
-        if *pid == my_pid {
-            warn!("Skipping killing self: {} ({})", path.display(), pid);
+        if *pid == my_pid || *pid == KEPT_RUNNING.load(Ordering::Relaxed) {
+            warn!("Skipping killing self or parent: {} ({})", path.display(), pid);
             continue;
         }
         warn!("Killing process: {} ({})", path.display(), pid);
