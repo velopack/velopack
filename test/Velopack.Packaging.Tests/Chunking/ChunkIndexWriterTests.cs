@@ -101,8 +101,9 @@ public class ChunkIndexWriterTests
         using var _2 = TempUtil.GetTempDirectory(out var tmpReleaseDir);
         using var _3 = TempUtil.GetTempDirectory(out var unzipDir);
 
-        var exe = "testapp.exe";
-        PathHelper.CopyRustAssetTo(exe, tmpOutput);
+        // a checked-in x64 PE: testapp.exe only exists in the rust output dir on Windows
+        var exe = "PublishSingleFileAwareApp.exe";
+        PathHelper.CopyFixtureTo(exe, tmpOutput);
         var options = new Velopack.Packaging.Windows.Commands.WindowsPackOptions {
             EntryExecutableName = exe,
             ReleaseDir = new DirectoryInfo(tmpReleaseDir),
