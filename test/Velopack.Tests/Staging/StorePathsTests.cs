@@ -138,11 +138,33 @@ public class StorePathsTests
         // everybody but root finds one, and root can make one
         var foreign = "/usr";
         if (Environment.UserName == "root") {
-            Process.Start("chown", ["12345", dir]).WaitForExit();
+            GiveToAnotherUser(dir);
             foreign = dir;
         }
 
         var ex = Assert.Throws<InvalidOperationException>(() => StorePaths.CheckOwner(foreign));
         Assert.Contains("belongs to another user", ex.Message);
     }
+
+    [Fact]
+    public void OldPackagesDirectoryOfAnotherUserIsNotUsed()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsLinux, "Only on Linux it was in a folder that everybody can write");
+        var appId = "StorePathsTests-" + Guid.NewGuid().ToString("N");
+        var appDir = Path.Combine("/var/tmp/velopack", appId);
+        var packages = Path.Combine(appDir, "packages");
+        try {
+            Assert.Equal(["/store"], StorePaths.GetOldPackagesDirs("/store", appId, null));
+            Directory.CreateDirectory(packages);
+            Assert.Equal(["/store", packages], StorePaths.GetOldPackagesDirs("/store", appId, null));
+
+            Assert.SkipUnless(Environment.UserName == "root", "Only root can give a directory away");
+            GiveToAnotherUser(packages);
+            Assert.Equal(["/store"], StorePaths.GetOldPackagesDirs("/store", appId, null));
+        } finally {
+            Directory.Delete(appDir, true);
+        }
+    }
+
+    private static void GiveToAnotherUser(string dir) => Process.Start("chown", ["12345", dir]).WaitForExit();
 }

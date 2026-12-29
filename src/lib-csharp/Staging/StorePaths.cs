@@ -57,16 +57,20 @@ namespace Velopack.Staging
         /// </summary>
         public static void CheckOwner(string store)
         {
-            if (VelopackRuntimeInfo.IsWindows || !Directory.Exists(store)) return;
+            if (VelopackRuntimeInfo.IsWindows || !Directory.Exists(store) || IsOwnedByUser(store)) return;
+            throw new InvalidOperationException(
+                $"The Velopack directory '{store}' belongs to another user. Updates are not possible as this user.");
+        }
+
+        /// <summary> Whether <paramref name="dir"/> exists and belongs to this user. Linux and macOS only. </summary>
+        private static bool IsOwnedByUser(string dir)
+        {
             // .NET cannot tell the owner of a directory
             var psi = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
-            psi.AppendArgumentListSafe(new[] { "-c", "test -O \"$0\"", store }, out _);
+            psi.AppendArgumentListSafe(new[] { "-c", "test -O \"$0\"", dir }, out _);
             using var process = Process.Start(psi)!;
             process.WaitForExit();
-            if (process.ExitCode != 0) {
-                throw new InvalidOperationException(
-                    $"The Velopack directory '{store}' belongs to another user. Updates are not possible as this user.");
-            }
+            return process.ExitCode == 0;
         }
 
         /// <summary>
@@ -113,7 +117,9 @@ namespace Velopack.Staging
                 yield return Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", "velopack", appId, "packages");
             } else {
-                yield return Path.Combine("/var/tmp/velopack", appId, "packages");
+                // any user can create it there
+                var dir = Path.Combine("/var/tmp/velopack", appId, "packages");
+                if (Directory.Exists(dir) && IsOwnedByUser(dir)) yield return dir;
             }
         }
 
