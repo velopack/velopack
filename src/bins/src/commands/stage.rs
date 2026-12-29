@@ -143,6 +143,16 @@ pub fn stage_bundle(
     }
 }
 
+/// Makes every update of the app at `root` garbage and deletes it. The caller holds the lock of the app.
+pub fn discard_updates(store: &Path, root: &Path, elevated: bool) {
+    let run = Run {
+        store,
+        root: store::resolve_root(root),
+        elevated,
+    };
+    run.discard(|_, _| true);
+}
+
 fn is_same_asset(recorded: &VelopackAsset, asset: &VelopackAsset) -> bool {
     if asset.SHA256.is_empty() {
         recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)

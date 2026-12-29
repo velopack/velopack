@@ -228,9 +228,9 @@ pub extern "system" fn CleanupDeferred(h_install: MSIHANDLE) -> c_uint {
 
 /// Deferred, impersonated as the installing user. Runs on full uninstall only, and cleans up the
 /// per-user state which CleanupDeferred cannot reliably reach when it runs as SYSTEM on
-/// per-machine installs: shortcuts pointing into the install dir, the `%LocalAppData%\{AppId}`
-/// fallback dir (packages + Update.exe copied there when the install dir is not writable), the
-/// velopack temp dir, and the HKCU ARP key.
+/// per-machine installs: shortcuts pointing into the install dir, the updates that were prepared for
+/// the app, the `%LocalAppData%\{AppId}` fallback dir (packages + Update.exe copied there when the
+/// install dir is not writable), the velopack temp dir, and the HKCU ARP key.
 #[no_mangle]
 pub extern "system" fn UserCleanupDeferred(h_install: MSIHANDLE) -> c_uint {
     let custom_data = msi_get_property(h_install, "CustomActionData");
@@ -242,6 +242,7 @@ pub extern "system" fn UserCleanupDeferred(h_install: MSIHANDLE) -> c_uint {
         if !data.install_dir.is_empty() {
             velopack_bins::windows::remove_all_shortcuts_for_root_dir(&data.install_dir);
         }
+        remove_updates_of_user(&data);
 
         if !data.app_id.is_empty() {
             if !data.local_app_data.is_empty() {
@@ -265,6 +266,15 @@ pub extern "system" fn UserCleanupDeferred(h_install: MSIHANDLE) -> c_uint {
     }
 
     ERROR_SUCCESS.0
+}
+
+/// Removes the updates that the user prepared for the app, which are in the Velopack directory of that user.
+fn remove_updates_of_user(data: &CleanupData) {
+    if data.install_dir.is_empty() || data.app_id.is_empty() || data.local_app_data.is_empty() {
+        return;
+    }
+    let store = PathBuf::from(&data.local_app_data).join("velopack");
+    velopack_bins::commands::remove_updates(&store, Path::new(&data.install_dir), &data.app_id);
 }
 
 #[no_mangle]
@@ -496,6 +506,36 @@ mod tests {
         assert!(dir.join(".velopack_lock").exists());
         assert!(dir.join("VelopackTemp").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn user_cleanup_removes_the_updates_that_the_user_prepared() {
+        use velopack::store::{record_path, Record, RecordState, RECORD_FORMAT};
+
+        let tmp = tempfile::tempdir().unwrap();
+        let (install_dir, local_app_data) = (tmp.path().join("Program Files").join("App"), tmp.path().join("Local"));
+        std::fs::create_dir_all(&install_dir).unwrap();
+        // an update of a per-machine install waits in the directory of the user, who may not write the install directory
+        let store = local_app_data.join("velopack");
+        let id = "0123456789abcdef0123456789abcdef";
+        let prepared = store.join("areas").join(format!(".velopack-{id}"));
+        std::fs::create_dir_all(prepared.join("current")).unwrap();
+        let record = Record {
+            Format: RECORD_FORMAT,
+            AppId: "App".to_string(),
+            Root: install_dir.to_string_lossy().into_owned(),
+            State: RecordState::Ready,
+            BaseStamp: String::new(),
+            FilesSHA256: String::new(),
+            Asset: Default::default(),
+        };
+        record.write(&record_path(&store, id)).unwrap();
+
+        // the folders of an MSI end with a separator
+        let data = format!("{}\\\"App\"C:\\temp\"{}\\\"\"1", install_dir.display(), local_app_data.display());
+        remove_updates_of_user(&parse_cleanup_data(&data));
+        assert!(!prepared.exists());
+        assert!(!record_path(&store, id).exists());
     }
 
     #[test]

@@ -99,6 +99,7 @@ pub fn test_install_apply_uninstall() {
 
     commands::uninstall(&locator, false).unwrap();
     assert!(!tmp_buf.join("current").exists());
+    assert!(!store.path().join("apps").join(app_id).exists());
 
     assert!(!lnk_desktop_1.exists());
     assert!(!lnk_start_1.exists());

@@ -418,6 +418,26 @@ fn a_package_that_cannot_be_used_is_deleted_and_one_that_cannot_be_applied_is_ke
     );
 }
 
+// ---- uninstall
+
+#[test]
+fn an_uninstall_removes_the_updates_of_the_app_from_the_store() {
+    let update = in_store(portable_update());
+    let other_id = "e".repeat(32);
+    let mut other = update.record().unwrap();
+    other.Root = update.root.with_file_name("OtherApp").to_string_lossy().into_owned();
+    other.write(&store::record_path(&update.store, &other_id)).unwrap();
+    drop(store::try_lock_app(&update.store, APP).unwrap());
+
+    commands::remove_updates(&update.store, &update.root, APP);
+    update.assert_deleted();
+    assert!(!update.store.join("apps").join(APP).exists());
+    assert!(
+        store::record_path(&update.store, &other_id).exists(),
+        "the update of another app was removed"
+    );
+}
+
 // ---- locks
 
 /// While an apply or Setup replaces an app, it holds the lock of the app, so nothing that another app does then

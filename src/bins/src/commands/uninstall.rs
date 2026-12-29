@@ -1,4 +1,7 @@
+use crate::prepared::dir;
 use crate::{dialogs, shared, windows};
+use std::path::Path;
+use velopack::store;
 use velopack::{constants, locator::VelopackLocator};
 
 use anyhow::{bail, Result};
@@ -25,6 +28,11 @@ pub fn uninstall(locator: &VelopackLocator, delete_self: bool) -> Result<()> {
 
     // remove all shortcuts pointing to the app
     windows::remove_all_shortcuts_for_root_dir(&root_path);
+
+    match store::default_store_dir() {
+        Ok(store) => remove_updates(&store, &root_path, &locator.get_manifest_id()),
+        Err(e) => warn!("Unable to locate the updates of the app ({}).", e),
+    }
 
     info!("Removing directory '{:?}'", root_path);
     // Update.exe is usually running from here and cannot be deleted yet: skip it rather than log a failure. The
@@ -54,4 +62,21 @@ pub fn uninstall(locator: &VelopackLocator, delete_self: bool) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Removes what the store of a user holds for the app with the given id that is installed at `root`: the updates that
+/// were prepared for it, with their directories, and the folder of the app. A full uninstall of an MSI calls this too.
+pub fn remove_updates(store: &Path, root: &Path, app_id: &str) {
+    let elevated = shared::is_elevated();
+    let Ok(lock) = store::try_lock_app(store, app_id) else {
+        // a sweep removes them once the app is gone
+        warn!("The app {} is busy with an update, which is left alone.", app_id);
+        return;
+    };
+    super::discard_updates(store, root, elevated);
+    // an open lock file cannot be deleted
+    drop(lock);
+    if let Err(e) = dir::delete_tree(&store.join("apps").join(app_id), elevated) {
+        warn!("Failed to remove the folder of the app {} in {:?}: {}", app_id, store, e);
+    }
 }
