@@ -382,6 +382,7 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 
 - **Do not `cd` to the repo root** — you are already there. Never prefix commands with `cd /c/Source/velopack &&`. You may `cd` into a subdirectory only if genuinely needed.
 - **Test framework**: xunit v3. Test helpers are in `test/Velopack.TestCommon` — use `PathHelper.GetFixturesDir()` for test fixture paths and `PathHelper.IsCI` to detect CI.
+  Copy a program that a test starts with `PathHelper.CopyExecutable`: after `File.Copy` Linux can refuse to start it ("Text file busy").
 - **Versioning**: Nerdbank.GitVersioning (NBGV) — version derived from git height, not manually set.
 - **Assembly signing**: All assemblies signed with `src/Velopack.snk`.
 - **Build output**: Goes to `build/{Configuration}/{TargetFramework}/` (not default `bin/`).

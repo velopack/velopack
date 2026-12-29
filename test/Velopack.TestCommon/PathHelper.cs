@@ -71,7 +71,23 @@ public static class PathHelper
         };
         var built = names.Select(name => GetRustAsset(name)).FirstOrDefault(File.Exists)
             ?? throw new FileNotFoundException("The updater was not built. Run 'cargo build' (on Windows with '--features windows') first.");
-        File.Copy(built, path);
+        CopyExecutable(built, path);
+    }
+
+    /// <summary>
+    /// Copies a program that the test starts afterwards. Linux does not start a file that any process has open for writing, and a process
+    /// that another test starts during the copy inherits what this process has open. So this process never opens the copy.
+    /// </summary>
+    public static void CopyExecutable(string source, string path)
+    {
+        if (VelopackRuntimeInfo.IsWindows) {
+            File.Copy(source, path);
+            return;
+        }
+
+        using var cp = Process.Start("cp", [source, path]);
+        cp.WaitForExit();
+        if (cp.ExitCode != 0) throw new IOException($"Could not copy {source} to {path}.");
         Chmod.ChmodFileAsExecutable(path);
     }
 

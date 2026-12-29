@@ -152,8 +152,7 @@ internal sealed class InstalledTestApp : IDisposable
             // keeps the links and the modes of the bundle
             Exe.InvokeAndThrowIfNonZero("ditto", ["-xk", installer, InstallDir], null);
         } else {
-            File.Copy(installer, Root);
-            Chmod.ChmodFileAsExecutable(Root);
+            PathHelper.CopyExecutable(installer, Root);
         }
     }
 

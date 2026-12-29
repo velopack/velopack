@@ -83,8 +83,8 @@ public class OldUpdaterTests
             zip.Entries.Single(entry => entry.FullName.EndsWith("Contents/MacOS/UpdateMac")).ExtractToFile(path);
             Chmod.ChmodFileAsExecutable(path);
         } else {
-            var image = PathHelper.CopyFixtureTo("LegacyTestApp-Velopack1298-linux.AppImage", workDir);
-            Chmod.ChmodFileAsExecutable(image);
+            var image = Path.Combine(workDir, "old.AppImage");
+            PathHelper.CopyExecutable(PathHelper.GetFixture("LegacyTestApp-Velopack1298-linux.AppImage"), image);
             Process.Start(new ProcessStartInfo(image, "--appimage-extract usr/bin/UpdateNix") { WorkingDirectory = workDir })!.WaitForExit();
             File.Move(Path.Combine(workDir, "squashfs-root", "usr", "bin", "UpdateNix"), path);
         }

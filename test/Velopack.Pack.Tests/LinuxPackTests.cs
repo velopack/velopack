@@ -1,6 +1,5 @@
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
-using Velopack.Core;
 using Velopack.Packaging.Chunking;
 using Velopack.Util;
 
@@ -44,8 +43,7 @@ public class LinuxPackTests
         Assert.SkipUnless(VelopackRuntimeInfo.IsLinux, "Linux only");
         using var logger = _output.BuildLoggerFor<LinuxPackTests>();
         using var app = new InstalledTestApp("LegacyTestApp", InstalledTestApp.CSharp, ["2.0.0", "3.0.0"], logger);
-        File.Copy(PathHelper.GetFixture(fixture), app.Root);
-        Chmod.ChmodFileAsExecutable(app.Root);
+        PathHelper.CopyExecutable(PathHelper.GetFixture(fixture), app.Root);
         Assert.EndsWith("1.0.0", app.Run("version"));
 
         app.Publish(["2.0.0"], realChecksums: true);

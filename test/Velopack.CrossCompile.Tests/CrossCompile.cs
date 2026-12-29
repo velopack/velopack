@@ -103,8 +103,7 @@ public class CrossCompile
         // applying an update replaces the AppImage file, so work on a copy
         using var _2 = TempUtil.GetTempDirectory(out var tempDir);
         var appImage = Path.Combine(tempDir, artifactId + ".AppImage");
-        File.Copy(artifactPath, appImage);
-        Chmod.ChmodFileAsExecutable(appImage);
+        PathHelper.CopyExecutable(artifactPath, appImage);
 
         string run(params string[] args)
         {
