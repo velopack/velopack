@@ -510,8 +510,8 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Temporary files**: `TempUtil` (C#) and `scratch::ScratchDir` (Rust) name an entry `<32 hex>` and hold `<name>.lock` beside it while it
   is in use; an entry whose lock is free is a leftover and is swept. The C# root is `VELOPACK_TEMP`, else `<temp>\velopack` on Windows and
   `<temp>/velopack-<user>` on Linux/macOS.
-- **Deleting directories in Rust bins**: use `shared::remove_dir_all` / `remove_dir_contents` /
-  `remove_dir_contents_except_self` (`src/bins/src/shared/remove_dir.rs`): std first, then on Windows a best-effort
+- **Deleting directories in Rust bins**: use `shared::remove_dir_all` / `remove_dir_contents_except_self`
+  (`src/bins/src/shared/remove_dir.rs`): std first, then on Windows a best-effort
   walkdir pass that removes everything except what is locked (on Linux/macOS std's result stands). Do not bring back the `remove_dir_all` crate (it opens every file with
   read access, which makes antivirus scan it: #1129). The fallback walks by path, so code running as SYSTEM over a
   user-writable dir (wix-dll `CleanupDeferred`) uses plain `std::fs::remove_dir_all` instead.
