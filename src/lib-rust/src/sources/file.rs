@@ -6,10 +6,9 @@ use std::{
 };
 
 use crate::bundle::Manifest;
-use crate::chunks::{RangeError, RangeReader};
 use crate::*;
 
-use super::UpdateSource;
+use super::{RangeError, RangeReader, UpdateSource};
 
 #[derive(Clone)]
 /// Retrieves available updates from a local or network-attached disk. The directory

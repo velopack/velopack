@@ -1,14 +1,11 @@
-//! The ranged-read abstraction the chunk fetcher consumes (§8.2). Implementations live in
-//! `download.rs` (HTTP) and `sources::FileSource` (local file); this module holds only the trait.
-
 /// Why a ranged read failed.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RangeError {
-    /// Connect/read/timeout/IO errors and retryable statuses: the retry policy tries again.
+    /// Connect, read, timeout and IO errors, and retryable statuses: the read is tried again.
     #[error("transient range error: {0}")]
     Transient(String),
     /// Ranged access is not available for this asset (200 instead of 206, 416, bad Content-Range, ...):
-    /// the chunk path is abandoned in favour of the full download.
+    /// the full package is downloaded instead.
     #[error("ranged access unavailable: {0}")]
     Unavailable(String),
     /// The caller cancelled the update.

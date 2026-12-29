@@ -4,7 +4,6 @@
 //! download on a spotty link is never penalised for its age.
 
 use super::blob::ChunkBlob;
-use super::fetch::{RangeError, RangeReader};
 use super::inflate::{inflate_chunk, sha256, sha256_hex};
 use super::plan::{NeededChunk, RangeRequest};
 use super::*;

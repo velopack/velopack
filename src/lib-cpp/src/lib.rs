@@ -851,6 +851,24 @@ mod tests {
     }
 
     #[test]
+    fn source_handle_supports_ranged_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("app.nupkg"), b"0123456789").unwrap();
+        let p_source = UpdateSourceRawPtr::new(Box::new(sources::FileSource::new(dir.path())));
+        let source = UpdateSourceRawPtr::get_source_boxed(p_source).unwrap();
+        UpdateSourceRawPtr::free(p_source);
+
+        let asset = velopack::VelopackAsset {
+            FileName: "app.nupkg".to_string(),
+            ..Default::default()
+        };
+        let mut bytes = [0; 3];
+        let reader = source.open_range_reader(&asset).unwrap().expect("a ranged reader");
+        reader.read_exact_at(4, &mut bytes).unwrap();
+        assert_eq!(&bytes, b"456");
+    }
+
+    #[test]
     fn asset_without_chunk_index_checksum_is_accepted() {
         let c_asset = unsafe { allocate_VelopackAsset(&velopack::VelopackAsset::default()) };
         unsafe {

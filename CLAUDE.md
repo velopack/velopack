@@ -398,6 +398,8 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
 - Windows and Linux jobs use GitHub-hosted runners. Blacksmith is no longer used.
 - In `build-tests.yml` a failed test step must not hide the ones after it: gate later test steps on
   `!cancelled() && steps.<setup id>.outcome == 'success'`. nextest's `ci` profile has `fail-fast = false` for the same reason.
+- The `Check lib-rust` step compiles `tests/source_custom.rs` with the default features, so a custom source of another crate keeps
+  compiling without `public-utils`.
 - MSI tests belong in `Velopack.Packaging.Tests`: the `vpk-pack` job runs `Velopack.Pack.Tests` with only `velopack_bins` built, so
   there is no `velopack_wix.dll`.
 

@@ -7,10 +7,9 @@ use std::{
 use serde::Deserialize;
 
 use crate::bundle::Manifest;
-use crate::chunks::RangeReader;
 use crate::*;
 
-use super::UpdateSource;
+use super::{RangeReader, UpdateSource};
 
 #[derive(Deserialize)]
 struct FlowReleaseAsset {

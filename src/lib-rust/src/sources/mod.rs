@@ -3,8 +3,6 @@ use std::{
     sync::{mpsc::Sender, Arc},
 };
 
-use crate::bundle::Manifest;
-use crate::chunks::RangeReader;
 use crate::*;
 
 mod file;
@@ -13,6 +11,7 @@ mod gitea;
 mod github;
 mod gitlab;
 mod http;
+mod range;
 
 pub use file::FileSource;
 pub use flow::VelopackFlowSource;
@@ -20,6 +19,9 @@ pub use gitea::GiteaSource;
 pub use github::GithubSource;
 pub use gitlab::GitlabSource;
 pub use http::HttpSource;
+pub use range::{RangeError, RangeReader};
+
+pub use crate::bundle::Manifest;
 
 /// Abstraction for finding and downloading updates from a package source / repository.
 /// An implementation may copy a file from a local repository, download from a web address,
@@ -27,7 +29,7 @@ pub use http::HttpSource;
 pub trait UpdateSource: Send + Sync {
     /// Retrieve the list of available remote releases from the package source. These releases
     /// can subsequently be downloaded with download_release_entry.
-    fn get_release_feed(&self, channel: &str, app: &bundle::Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error>;
+    fn get_release_feed(&self, channel: &str, app: &Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error>;
     /// Download the specified VelopackAsset to the provided local file path.
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error>;
     /// Opens byte-range access to the specified VelopackAsset, used by chunk-based updates to fetch only
@@ -37,6 +39,27 @@ pub trait UpdateSource: Send + Sync {
         Ok(None)
     }
 }
+
+macro_rules! impl_update_source_for_pointer {
+    ($pointer:ident) => {
+        impl<T: UpdateSource + ?Sized> UpdateSource for $pointer<T> {
+            fn get_release_feed(&self, channel: &str, app: &Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error> {
+                (**self).get_release_feed(channel, app, staged_user_id)
+            }
+
+            fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error> {
+                (**self).download_release_entry(asset, local_file, progress_sender)
+            }
+
+            fn open_range_reader(&self, asset: &VelopackAsset) -> Result<Option<Box<dyn RangeReader>>, Error> {
+                (**self).open_range_reader(asset)
+            }
+        }
+    };
+}
+
+impl_update_source_for_pointer!(Box);
+impl_update_source_for_pointer!(Arc);
 
 /// A source that does not provide any update capability.
 #[derive(Clone)]
@@ -102,7 +125,7 @@ impl AutoSource {
 }
 
 impl UpdateSource for AutoSource {
-    fn get_release_feed(&self, channel: &str, app: &bundle::Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error> {
+    fn get_release_feed(&self, channel: &str, app: &Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error> {
         self.source.get_release_feed(channel, app, staged_user_id)
     }
 

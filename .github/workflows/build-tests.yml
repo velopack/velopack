@@ -40,9 +40,10 @@ jobs:
       - name: Install cargo-nextest
         uses: taiki-e/install-action@cargo-nextest
       ## RUST TESTS
+      # with default features only, as apps use it
       - name: Check lib-rust
         id: check-rust
-        run: cargo check --locked -p velopack
+        run: cargo check --locked -p velopack --lib --test source_custom
       - name: Test Rust
         run: >-
           cargo llvm-cov nextest --locked --profile ci

@@ -3,10 +3,9 @@ use std::{path::Path, sync::mpsc::Sender};
 use serde::Deserialize;
 
 use crate::bundle::Manifest;
-use crate::chunks::RangeReader;
 use crate::*;
 
-use super::{download_git_release_entry, get_git_release_feed, open_git_range_reader, UpdateSource};
+use super::{download_git_release_entry, get_git_release_feed, open_git_range_reader, RangeReader, UpdateSource};
 
 #[derive(Deserialize)]
 struct GitlabRelease {

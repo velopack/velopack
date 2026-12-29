@@ -1,11 +1,10 @@
 use std::{path::Path, sync::mpsc::Sender};
 
 use crate::bundle::Manifest;
-use crate::chunks::RangeReader;
 use crate::download::HttpOptions;
 use crate::*;
 
-use super::UpdateSource;
+use super::{RangeReader, UpdateSource};
 
 #[derive(Clone)]
 /// Retrieves updates from a static file host or other web server.
