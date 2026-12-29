@@ -396,10 +396,12 @@ fn assert_adopted(update: Update) {
         icacls(&entry, &["/inheritance:r", "/grant", everyone]);
     }
     assert!(security_of(&tree.join(&deep)).contains("D:P"), "the access list is not one of its own");
+    // the folder between them has no list of its own: it takes from the folder above, which is not what the root passes on
+    let inheriting = deep.parent().unwrap().to_path_buf();
 
     elevated_child(&update).unwrap();
     assert_new_version(&update);
-    for entry in &entries {
+    for entry in entries.iter().chain([&inheriting]) {
         let adopted = update.root.join("current").join(entry);
         let created = adopted.with_file_name("created beside it");
         if adopted.is_dir() {
@@ -501,8 +503,8 @@ fn assert_refused(name: &str, refusal: &str, change: Change, copied: bool) {
 
 #[test]
 fn the_elevated_child_moves_only_what_the_file_list_says_and_nothing_with_a_link_in_it() {
-    for (name, change) in CHANGES {
-        assert_refused(name, change, false);
+    for (name, refusal, change) in CHANGES {
+        assert_refused(name, refusal, change, false);
     }
 }
 
@@ -518,6 +520,7 @@ fn the_elevated_child_takes_nothing_through_a_file_symlink() {
     // only an administrator can make one, or anyone on a machine in developer mode
     let tmp = tempfile::tempdir().unwrap();
     if std::os::windows::fs::symlink_file(tmp.path().join("target"), tmp.path().join("link")).is_err() {
+        eprintln!("Nothing was tested: this user may not make a file symlink.");
         return;
     }
     for copied in [false, true] {
@@ -526,7 +529,7 @@ fn the_elevated_child_takes_nothing_through_a_file_symlink() {
             std::os::windows::fs::symlink_file(&moved, inside).unwrap();
             Some(moved)
         };
-        assert_refused("a file symlink in the tree", change, copied);
+        assert_refused("a file symlink in the tree", "is a link", change, copied);
     }
 }
 
