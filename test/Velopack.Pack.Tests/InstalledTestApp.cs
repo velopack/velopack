@@ -229,9 +229,11 @@ internal sealed class InstalledTestApp : IDisposable
         try {
             check();
         } catch {
-            // only the updater knows why
-            var log = TestHelper.GetUpdaterLogPath(Id);
-            if (File.Exists(log)) _logger.Info($"TEST: log of the updater: {Environment.NewLine}{TestHelper.ReadAllTextShared(log)}");
+            // only the updater knows why, and the one of 0.0.84 writes its log into the root
+            foreach (var log in new[] { TestHelper.GetUpdaterLogPath(Id), Path.Combine(Root, "Velopack.log") }) {
+                if (File.Exists(log)) _logger.Info($"TEST: log of the updater: {Environment.NewLine}{TestHelper.ReadAllTextShared(log)}");
+            }
+
             throw;
         }
     }
