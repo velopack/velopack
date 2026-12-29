@@ -307,9 +307,12 @@ directory too.
     `sweep.stamp` is older than a day, with its output discarded.
   - **Legacy mode** (`legacy.rs`): an update binary that cannot be run or prints no `VPK:STAGE 1` gets the whole package, verified,
     in a folder of its own: `{store}/apps/<AppId>/legacy`, on Windows `{root}\.velopack-legacy` and the store one only when that is
-    denied (an elevated process never looks at the store one). Windows extracts `Squirrel.exe` to `Update.exe` there and runs that
-    one; apply is `apply --package F --root R --packageDir <folder>`. The folder is deleted at the start of the app when it holds
-    nothing newer, and by every sweep.
+    denied (an elevated process never looks at the store one). Windows extracts `Squirrel.exe` of the package and runs that one:
+    over the installed `Update.exe` when the folder is in the root, to `Update.exe` in the store folder otherwise. Apply is
+    `apply --package F [--waitPid N] [--silent] [--norestart] --root R --packageDir <folder>`. An update binary before about
+    0.0.1440 does not know `--root`: it reads no argument after it, so the places come last, and it finds the app only from the
+    root. The folder is deleted at the start of the app when it holds nothing newer and the app lock is free (a download that is
+    running has only a `.partial` file there), and by every sweep.
   - **Tests**: `src/lib-rust/tests/{staging_fetch,source_ranges,manager_legacy,boundary}.rs` need no update binary (legacy mode is
     tested with a file that cannot run, a script and the 0.0.1298 updater out of the legacy fixtures).
     `src/bins/tests/library.rs` runs the library against the built update binary, with a custom source over a package in memory.
