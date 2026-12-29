@@ -10,4 +10,9 @@ has been released.
   it. The directory is never deleted while this is the only complete copy of the app, so the name `old` and the place
   of the manifest file in it are pinned: `old/sq.version` on Windows, `old/Contents/MacOS/sq.version` on macOS.
 
-The tests are `store::tests` in `src/lib-rust/src/store.rs` and `src/bins/tests/sweep.rs`.
+- `ranges.bin`: what a library writes into a prepared directory for the update binary to build the update from. One
+  record per downloaded range of the package: `VRNG`, the offset in the package (u64), the length (u32), the bytes,
+  little-endian. The file has two records: `hello` from offset 1000 and `big offset` from offset 4294967296.
+
+The tests are `store::tests` in `src/lib-rust/src/store.rs`, `src/bins/tests/sweep.rs` and `delta::ranges::tests` in
+`src/bins/src/delta/ranges.rs`.
