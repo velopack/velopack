@@ -344,9 +344,10 @@ The library only downloads: the updater builds, checks, applies and deletes upda
 
 - **`UpdateDownloader`** is the loop, under the lock of the app (`AcquireUpdateLock`): it runs `stage` (`StageRunner`) and downloads what
   `stage` asks for until it exits with 0. An updater whose first `VPK:` line is not `VPK:STAGE 1` does not have the command. Parts of the
-  package are used unless `MaximumDeltasBeforeFallback` is negative, the feed has no pointer to the index, or the app overrides
+  package are used unless the feed has no pointer to the index or the app overrides
   `VerifyPackageChecksumAsync` (its check has to see the package). Setting `ranged = false` in this loop is the only fallback to the whole
-  package: the source has no ranges, exit code 2, or five runs. A whole package gets 3 attempts (2 s and 8 s apart), checksum included.
+  package: the source has no ranges, exit code 2, or five runs. A whole package gets 3 attempts (2 s and 8 s apart), checksum included,
+  as `package.nupkg.partial`, which is renamed when it is right and deleted when the last attempt failed.
 - **`RangeFetcher`**: 4 workers append whole ranges to `ranges.bin`. Every failure but "not supported" is retried 8 times
   (`random(cap/2, cap)`, cap `min(30, 2^n)` s), and each range that arrives resets the count of all workers. Giving up is "no ranges" when
   none has arrived in this call, afterwards an error: the next call continues. A dropped link never ends in a silent full download (#1102).
@@ -354,13 +355,18 @@ The library only downloads: the updater builds, checks, applies and deletes upda
   contract is the doc comment of the former. `NotSupportedException`, `NotImplementedException` or another length mean "no ranges". The
   built-in HTTP requests are in `Sources/HttpRangeReader.cs`, on a client from the virtual `CreateHttpClient`, so authentication there
   applies to ranges too: strict `206`, identity encoding, redirects followed by hand (`Authorization` only to the original origin), the
-  final URL cached and resolved once more on 401/403/404, `Retry-After` (at most 60 s) for all requests. Body reads race against the token,
-  because the response stream of .NET Framework ignores it.
+  final URL cached and resolved once more on 401/403/404, `Retry-After` for all requests (stored at most 60 s ahead, and an earlier
+  time never replaces a later one). Body reads race against the token, because the response stream of .NET Framework ignores it.
+  `SimpleFileSource` answers "no ranges" for a file that is not there, so nothing is tried again.
 - **`PendingUpdate`** finds the `Ready` record whose `Root` and `BaseStamp` are those of the installed app; `UpdateExe.Apply` starts
   `apply-prepared` for it. `StorePaths` has the rules of `store.rs` that the library needs; tests read the same golden files.
 - **`LegacyUpdater`**: with an updater that is older than the library (no `stage`, or none at all as with most `TestVelopackLocator`s) the
   whole package goes to `Root\.velopack-legacy` (Windows), else `{store}/apps/<AppId>/legacy`, and the `apply` command installs it. An elevated
-  process never looks into the one in the store.
+  process never looks into the one in the store. The rules are those of `staging/legacy.rs`: a package that is there already is used
+  only when `VerifyPackageChecksumAsync` accepts it; on Windows the updater of the package is extracted over `Root\Update.exe` when the
+  folder is the one in the root (an updater that is too old to know `--rootDir` finds the app only from there), else beside the
+  package; `UpdateExe.Apply` passes the root, `--storeDir` and `--packageDir` last, because such an updater reads no argument
+  after one that it does not know, and names the root `--root` for the `apply` command: `--rootDir` exists only since 0.0.1440.
 - **Start** (`VelopackApp.Run`): applies a pending update that is newer, deletes the folders of legacy mode when nothing in them is, and on
   the first run and once a day starts `sweep` with its output redirected, so its log does not get into the output of a console app.
   `.betaId` is in `apps/<AppId>/`; it is taken over from the old packages directory before the first sweep deletes that.
@@ -373,7 +379,7 @@ The library only downloads: the updater builds, checks, applies and deletes upda
 
 1. **`VelopackApp.Run()`** executes at app startup. It handles fast-exit lifecycle hooks invoked by the update binary (`--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete`, `--veloapp-uninstall` — each with a version arg). These hooks have strict time limits (15-30s) and the process is killed if exceeded. It also auto-applies a downloaded update that is newer, fires `OnFirstRun`/`OnRestarted` callbacks based on environment variables (`VELOPACK_FIRSTRUN`, `VELOPACK_RESTART`), and cleans up (starts `sweep`).
 
-2. **`UpdateManager.CheckForUpdatesAsync()`** queries an `IUpdateSource` for the remote release feed, compares against the installed version, and returns `UpdateInfo` with `TargetFullRelease` (the latest `Full` asset) and `IsDowngrade`. Legacy `Delta` assets in the feed are ignored.
+2. **`UpdateManager.CheckForUpdatesAsync()`** queries an `IUpdateSource` for the remote release feed, compares against the installed version, and returns `UpdateInfo` with `TargetFullRelease` (the latest `Full` asset) and `IsDowngrade`, its only members. `Delta` assets in the feed, which are for apps with Velopack 1.x, are ignored.
 
 3. **`UpdateManager.DownloadUpdatesAsync()`** prepares the update, see "The C# library" and "Rust library". The file name of a package that is downloaded in legacy mode goes through `PathUtil.GetSafeFilename` (C#) / `misc::get_safe_filename` (Rust): only the last path segment of `FileName` is kept, so a feed may reference packages in sub-folders or at absolute URLs (#596) and can never write outside the legacy folder. The raw `FileName` is still what gets resolved against the source's base URL/directory for the download.
 
@@ -401,8 +407,7 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 3. **Content indexing** (`PackageBuilder.BuildChunkIndex`, after signing): `Velopack.Packaging/Chunking/ChunkIndexBuilder` reads
    every file that goes into the release package once (FastCDC-gear-v1 boundaries via `FastCdc`/`GearTable`, per-chunk + per-file
    SHA-256, CRC-32) and checks its path against the rules of the target OS. The index may not exceed 64 MiB.
-   - Windows: first rewrites `sq.version` so it is byte-identical to the `.nuspec`, then also writes the content map
-     `packDir/sq.chunks`. Rejected (`UserInfoException`): symlinks/junctions, any nested `*Squirrel.exe`, non-top-level
+   - Windows. Rejected (`UserInfoException`): symlinks/junctions, any nested `*Squirrel.exe`, non-top-level
      `*_ExecutionStub.exe`, paths that differ only by case, and the NTFS path rules.
    - macOS: the signed bundle, with a symlink record per symlink. Linux: the AppImage, one file, indexed inside
      `CreateReleasePackage`. An app that breaks a rule is packed with a warning and without an index.
@@ -419,9 +424,10 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
      acceptance criterion for old-reader compatibility of this writer.
    - **Portable package**: On Windows: ZIP with `Update.exe`, `current/` dir, execution stub, and `.portable` marker. On Linux: AppImage (squashfs appended to runtime binary). On macOS: ditto ZIP of `.app` bundle.
    - **Setup installer**: On Windows: `setup.exe` template with the `.nupkg` appended as a bundle (offset+length header + signature). Optional MSI via WiX 5 compilation from Handlebars templates. On macOS: `.pkg` via `pkgbuild`.
-   - **No delta packages**: vpk no longer creates legacy `-delta.nupkg` files (no `--delta` option, no `vpk delta`
-     commands, no vendored `zstd.exe`). Delta assets already in a `releases.{channel}.json`/`RELEASES` feed or a
-     release dir are still parsed and kept when vpk rewrites a feed (upload/download merges), never generated.
+   - **No delta packages**: vpk no longer creates `-delta.nupkg` files (no `--delta` option, no `vpk delta`
+     commands, no vendored `zstd.exe`). Delta assets already in a `releases.{channel}.json` feed or a
+     release dir (the `-delta` file name) are still parsed and kept when vpk rewrites a feed (upload/download merges), for apps
+     with Velopack 1.x. The `RELEASES` file, which Squirrel and Clowd apps read, never lists them.
 
 5. **Post-processing**: Writes `releases.<channel>.json` (asset feed for update clients) and legacy `RELEASES` file.
 
