@@ -36,11 +36,13 @@ public class UpdateOverHttpE2ETests(ITestOutputHelper output)
 
         // the TestApp binaries are identical across versions, so only a sliver of the package goes over the wire
         var size = app.GetAsset("2.0.0").Size;
-        logger.Info($"TEST: {GetRequestedBytes(server)} package bytes requested of {size}; {server.BodyBytesSent} body bytes sent");
+        var requested = GetRequestedBytes(server);
+        logger.Info($"TEST: {requested} package bytes requested of {size}; {server.BodyBytesSent} body bytes sent");
         Assert.True(server.BodyBytesSent < size / 10, $"{server.BodyBytesSent} bytes sent for a {size} byte package");
 
         app.Run(["apply", server.BaseUrl], exitCode: null);
         app.AssertUpdatedTo("2.0.0");
+        app.AssertNothingLeft();
     }
 
     /// <summary> Of a large file with a small insertion only what is around the insertion is needed. </summary>
@@ -68,7 +70,9 @@ public class UpdateOverHttpE2ETests(ITestOutputHelper output)
         app.Run(["apply", server.BaseUrl], exitCode: null);
         app.AssertUpdatedTo("2.0.0");
         WritePayload(app.FeedDir, "2.0.0");
-        Assert.True(File.ReadAllBytes(Path.Combine(app.FeedDir, payloadName)).SequenceEqual(File.ReadAllBytes(Path.Combine(app.ContentDir, payloadName))));
+        var expected = File.ReadAllBytes(Path.Combine(app.FeedDir, payloadName));
+        Assert.True(expected.SequenceEqual(File.ReadAllBytes(Path.Combine(app.ContentDir, payloadName))));
+        app.AssertNothingLeft();
     }
 
     [Fact]
@@ -98,13 +102,15 @@ public class UpdateOverHttpE2ETests(ITestOutputHelper output)
         using var server = new StaticFileServer(app.FeedDir, logger);
         app.Run("download", server.BaseUrl);
         app.AssertPrepared();
-        GetRequestedBytes(server);
+        var requested = GetRequestedBytes(server);
+        Assert.True(requested < app.GetAsset("2.0.0").Size, $"{requested} package bytes were requested");
         Assert.Contains(server.Requests, r => r.Path.EndsWith("releases.beta.json", StringComparison.Ordinal));
 
         app.Run(["apply", server.BaseUrl], exitCode: null);
         app.AssertUpdatedTo("2.0.0");
         Assert.Equal(original, File.ReadAllBytes(dll));
         Assert.Contains("<channel>win</channel>", File.ReadAllText(sqVersion));
+        app.AssertNothingLeft();
     }
 
     [Fact]

@@ -53,7 +53,10 @@ internal sealed class LocalWindowsHost : IWindowsHost
     }
 
     public bool Exists(string path)
-        => new DirectoryInfo(Path.GetDirectoryName(path)!) is { Exists: true } folder && folder.EnumerateFileSystemInfos(Path.GetFileName(path)).Any();
+    {
+        var folder = new DirectoryInfo(Path.GetDirectoryName(path)!);
+        return folder.Exists && folder.EnumerateFileSystemInfos(Path.GetFileName(path)).Any();
+    }
 
     public void Delete(string path) => IoUtil.DeleteFileOrDirectoryHard(path);
 

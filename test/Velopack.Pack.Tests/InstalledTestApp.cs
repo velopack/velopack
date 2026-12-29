@@ -56,7 +56,7 @@ internal sealed class InstalledTestApp : IDisposable
         _ => Root,
     };
 
-    /// <param name="id">The id of the app.</param>
+    /// <param name="id">The id of the app. All tests that use an id get the packages that the first of them made.</param>
     /// <param name="variant">Which of the test apps it is.</param>
     /// <param name="versions">The versions to pack, in ascending order. The first is the one that can be installed.</param>
     /// <param name="logger">The log of the test.</param>
@@ -69,6 +69,8 @@ internal sealed class InstalledTestApp : IDisposable
         Id = id;
         _variant = variant;
         _logger = logger;
+        // of a run that was killed
+        foreach (var record in TestHelper.GetUpdateRecords(id)) File.Delete(record);
         _releaseDir = Releases.GetOrAdd(id, _ => new(() => PackAll(versions, preparePublishDir))).Value.Dir;
         _tempDir = TempUtil.GetTempDirectory(out var tempDir);
         _ownsInstallDir = installDir == null;
@@ -184,7 +186,10 @@ internal sealed class InstalledTestApp : IDisposable
 
     /// <summary> Runs the app as at its first run, at which the library has the updater sweep in the background. </summary>
     public void RunForTheFirstTime()
-        => TestHelper.RunNoCoverage(ExePath, ["version"], InstallDir, _logger, envVars: new Dictionary<string, string> { ["VELOPACK_FIRSTRUN"] = "true" });
+    {
+        var envVars = new Dictionary<string, string> { ["VELOPACK_FIRSTRUN"] = "true" };
+        TestHelper.RunNoCoverage(ExePath, ["version"], InstallDir, _logger, envVars: envVars);
+    }
 
     /// <summary> Finds, downloads and applies the update to a version, which has to be the newest one of the channel. </summary>
     public void Update(string version, string? channel = null)
