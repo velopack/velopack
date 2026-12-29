@@ -9,6 +9,7 @@ use std::{
     rc::Rc,
 };
 
+#[cfg(not(target_os = "linux"))]
 use regex::Regex;
 use semver::Version;
 use xml::reader::XmlEvent;
@@ -30,9 +31,6 @@ impl<T: Read + Seek> ReadSeek for T {}
 #[derive(Clone)]
 pub struct BundleZip<'a> {
     zip: Rc<RefCell<ZipArchive<Box<dyn ReadSeek + 'a>>>>,
-    zip_from_file: bool,
-    zip_range: Option<&'a [u8]>,
-    file_path: Option<PathBuf>,
     manifest: Option<Manifest>,
 }
 
@@ -44,9 +42,6 @@ pub fn load_bundle_from_file<'a, P: AsRef<Path>>(file_name: P) -> Result<BundleZ
     let zip = ZipArchive::new(cursor)?;
     Ok(BundleZip {
         zip: Rc::new(RefCell::new(zip)),
-        zip_from_file: true,
-        file_path: Some(file_name.to_owned()),
-        zip_range: None,
         manifest: None,
     })
 }
@@ -57,25 +52,12 @@ pub fn load_bundle_from_memory<'a>(zip_range: &'a [u8]) -> Result<BundleZip<'a>,
     let zip = ZipArchive::new(cursor)?;
     Ok(BundleZip {
         zip: Rc::new(RefCell::new(zip)),
-        zip_from_file: false,
-        zip_range: Some(zip_range),
-        file_path: None,
         manifest: None,
     })
 }
 
 #[allow(dead_code)]
 impl BundleZip<'_> {
-    pub fn copy_bundle_to_file<T: AsRef<Path>>(&self, output_file_path: T) -> Result<(), Error> {
-        let nupkg_path = output_file_path.as_ref();
-        if self.zip_from_file {
-            misc::retry_io(|| fs::copy(self.file_path.clone().unwrap(), nupkg_path))?;
-        } else {
-            misc::retry_io(|| fs::write(nupkg_path, self.zip_range.unwrap()))?;
-        }
-        Ok(())
-    }
-
     pub fn calculate_size(&self) -> (u64, u64) {
         let mut total_uncompressed_size = 0u64;
         let mut total_compressed_size = 0u64;
@@ -522,109 +504,6 @@ pub fn read_manifest_from_string(xml: &str) -> Result<Manifest, Error> {
     }
 
     Ok(obj)
-}
-
-#[derive(Debug, Clone)]
-pub struct EntryNameInfo {
-    pub name: String,
-    pub version: Version,
-    pub is_delta: bool,
-    pub file_path: String,
-}
-
-impl Default for EntryNameInfo {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            version: Version::new(0, 0, 0),
-            is_delta: false,
-            file_path: String::new(),
-        }
-    }
-}
-
-impl EntryNameInfo {
-    pub fn load_manifest(&self) -> Result<Manifest, Error> {
-        let path = Path::new(&self.file_path).to_path_buf();
-        let mut bundle = load_bundle_from_file(&path)?;
-        bundle.read_manifest()
-    }
-}
-
-lazy_static::lazy_static! {
-    static ref ENTRY_SUFFIX_FULL: Regex = Regex::new(r"(?i)-full.nupkg$").unwrap();
-    static ref ENTRY_SUFFIX_DELTA: Regex = Regex::new(r"(?i)-delta.nupkg$").unwrap();
-    static ref ENTRY_VERSION_START: Regex = Regex::new(r"[\.-](0|[1-9]\d*)\.(0|[1-9]\d*)($|[^\d])").unwrap();
-}
-
-/// Parse a package file path into an EntryNameInfo object. Returns None if couldn't be parsed.
-pub fn parse_package_file_path<P: AsRef<Path>>(path: P) -> Option<EntryNameInfo> {
-    let path = path.as_ref();
-    let name = path.file_name()?.to_string_lossy().to_string();
-    if let Some(mut m) = parse_package_file_name(name) {
-        m.file_path = path.to_string_lossy().to_string();
-        return Some(m);
-    }
-    None
-}
-
-fn parse_package_file_name<T: AsRef<str>>(name: T) -> Option<EntryNameInfo> {
-    let name = name.as_ref();
-    let full = ENTRY_SUFFIX_FULL.is_match(name);
-    let delta = ENTRY_SUFFIX_DELTA.is_match(name);
-    if !full && !delta {
-        return None;
-    }
-
-    let mut entry = EntryNameInfo {
-        is_delta: delta,
-        ..Default::default()
-    };
-
-    let name_and_ver = if full {
-        ENTRY_SUFFIX_FULL.replace(name, "")
-    } else {
-        ENTRY_SUFFIX_DELTA.replace(name, "")
-    };
-    let ver_idx = ENTRY_VERSION_START.find(&name_and_ver)?;
-
-    let ver_start = ver_idx.start();
-    entry.name = name_and_ver[0..ver_start].to_string();
-    let ver_start = ver_start + 1;
-    let version = name_and_ver[ver_start..].to_string();
-
-    let sv = Version::parse(&version);
-    if sv.is_err() {
-        return None;
-    }
-
-    entry.version = sv.unwrap();
-    Some(entry)
-}
-
-#[test]
-fn test_parse_package_file_name() {
-    // test no rid
-    let entry = parse_package_file_name("Velopack-1.0.0-full.nupkg").unwrap();
-    assert_eq!(entry.name, "Velopack");
-    assert_eq!(entry.version, Version::parse("1.0.0").unwrap());
-    assert_eq!(entry.is_delta, false);
-
-    let entry = parse_package_file_name("Velopack-1.0.0-delta.nupkg").unwrap();
-    assert_eq!(entry.name, "Velopack");
-    assert_eq!(entry.version, Version::parse("1.0.0").unwrap());
-    assert_eq!(entry.is_delta, true);
-
-    let entry = parse_package_file_name("My.Cool-App-1.1.0-full.nupkg").unwrap();
-    assert_eq!(entry.name, "My.Cool-App");
-    assert_eq!(entry.version, Version::parse("1.1.0").unwrap());
-    assert_eq!(entry.is_delta, false);
-
-    // test invalid names
-    assert!(parse_package_file_name("MyCoolApp-1.2.3-beta1-win7-x64-full.nupkg.zip").is_none());
-    assert!(parse_package_file_name("MyCoolApp-1.2.3-beta1-win7-x64-full.zip").is_none());
-    assert!(parse_package_file_name("MyCoolApp-1.2.3.nupkg").is_none());
-    assert!(parse_package_file_name("MyCoolApp-1.2-full.nupkg").is_none());
 }
 
 #[test]
