@@ -11,6 +11,7 @@ using Microsoft.Security.Extensions;
 using Neovolve.Logging.Xunit;
 using Velopack.Core;
 using Velopack.Packaging.Windows;
+using Velopack.Packaging.Signing;
 using Velopack.Packaging.Windows.Signing;
 using Velopack.Util;
 

@@ -6,6 +6,7 @@ using AzureSign.Core;
 using Microsoft.Extensions.Logging;
 using Microsoft.Security.Extensions;
 using Velopack.Core;
+using Velopack.Packaging.Signing;
 
 namespace Velopack.Packaging.Windows.Signing;
 

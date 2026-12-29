@@ -1,3 +1,4 @@
+#nullable enable
 using System.Formats.Asn1;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -5,7 +6,7 @@ using System.Security.Cryptography.Pkcs;
 using Microsoft.Extensions.Logging;
 using Velopack.Core;
 
-namespace Velopack.Packaging.Windows.Signing;
+namespace Velopack.Packaging.Signing;
 
 /// <summary>Thrown when every attempt to get an RFC 3161 timestamp failed.</summary>
 public sealed class TimestampException(string message, bool isConnectivityFailure, Exception innerException)
@@ -19,12 +20,15 @@ public sealed class TimestampException(string message, bool isConnectivityFailur
 }
 
 /// <summary>
-/// A minimal RFC 3161 timestamp client used to counter-sign Authenticode signatures.
+/// A minimal RFC 3161 timestamp client used to counter-sign Authenticode and Apple code signatures.
 /// </summary>
 public sealed class Rfc3161Timestamper
 {
     /// <summary>The timestamp authority Microsoft recommends for Azure Trusted Signing.</summary>
     public const string AzureTimestampUrl = "http://timestamp.acs.microsoft.com";
+
+    /// <summary>Apple's own authority, which codesign uses. Notarization requires a timestamp.</summary>
+    public const string AppleTimestampUrl = "http://timestamp.apple.com/ts01";
 
     private static readonly TimeSpan[] DefaultRetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
 

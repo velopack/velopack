@@ -3,6 +3,7 @@ using System.Security.Cryptography.X509Certificates;
 using Azure.CodeSigning;
 using Microsoft.Extensions.Logging;
 using Velopack.Core;
+using Velopack.Packaging.Signing;
 using Velopack.Util;
 
 namespace Velopack.Packaging.Windows.Signing;
