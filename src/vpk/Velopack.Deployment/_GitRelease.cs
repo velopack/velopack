@@ -231,8 +231,7 @@ public abstract class GitReleaseUploadCommandRunner<TOpt, TValidator>(ILogger lo
         // convert draft to full release
         if (options.Publish) {
             if (release.Draft) {
-                Log.Info("Converting draft to full published release.");
-                await client.PublishReleaseAsync(release);
+                await Retry.RetryAsync(Log, () => client.PublishReleaseAsync(release), "Converting draft to full published release.");
             } else {
                 Log.Info("Skipping publish, release is already not a draft.");
             }
