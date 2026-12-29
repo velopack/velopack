@@ -1,10 +1,10 @@
 use std::{path::Path, sync::mpsc::Sender};
 
 use crate::bundle::Manifest;
-use crate::download::HttpOptions;
+use crate::download::{HttpOptions, RangeClient};
 use crate::*;
 
-use super::{RangeReader, UpdateSource};
+use super::UpdateSource;
 
 #[derive(Clone)]
 /// Retrieves updates from a static file host or other web server.
@@ -13,6 +13,7 @@ use super::{RangeReader, UpdateSource};
 pub struct HttpSource {
     url: String,
     options: Option<HttpOptions>,
+    ranges: RangeClient,
 }
 
 impl HttpSource {
@@ -21,6 +22,7 @@ impl HttpSource {
         HttpSource {
             url: url.as_ref().to_owned(),
             options: None,
+            ranges: RangeClient::default(),
         }
     }
 
@@ -30,7 +32,13 @@ impl HttpSource {
         HttpSource {
             url: url.as_ref().to_owned(),
             options: Some(options),
+            ranges: RangeClient::default(),
         }
+    }
+
+    fn get_asset_url(&self, asset: &VelopackAsset) -> Result<url::Url, Error> {
+        let path = self.url.trim_end_matches('/').to_owned() + "/";
+        Ok(url::Url::parse(&path)?.join(&asset.FileName)?)
     }
 }
 
@@ -52,10 +60,7 @@ impl UpdateSource for HttpSource {
     }
 
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error> {
-        let path = self.url.trim_end_matches('/').to_owned() + "/";
-        let url = url::Url::parse(&path)?;
-        let asset_url = url.join(&asset.FileName)?;
-
+        let asset_url = self.get_asset_url(asset)?;
         info!("About to download from URL '{}' to file '{:?}'", asset_url, local_file);
         download::download_url_to_file(asset_url.as_str(), local_file, self.options.as_ref(), move |p| {
             if let Some(progress_sender) = &progress_sender {
@@ -65,14 +70,8 @@ impl UpdateSource for HttpSource {
         Ok(())
     }
 
-    fn open_range_reader(&self, asset: &VelopackAsset) -> Result<Option<Box<dyn RangeReader>>, Error> {
-        let path = self.url.trim_end_matches('/').to_owned() + "/";
-        let url = url::Url::parse(&path)?;
-        let asset_url = url.join(&asset.FileName)?;
-        let headers: Vec<HttpHeader> = self.options.as_ref().map(|o| o.Headers.clone()).unwrap_or_default();
-        info!("Opening ranged access to URL '{}'", asset_url);
-        let reader =
-            download::HttpRangeReader::open(download::create_range_agent(), asset_url.as_str(), &headers).map_err(|e| Error::Other(e.to_string()))?;
-        Ok(Some(Box::new(reader)))
+    fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        let locate = || Ok((self.get_asset_url(asset)?.into(), self.options.clone().unwrap_or_default()));
+        self.ranges.download(asset, offset, length, locate)
     }
 }

@@ -2,13 +2,13 @@ use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
-    sync::{mpsc::Sender, Mutex},
+    sync::mpsc::Sender,
 };
 
 use crate::bundle::Manifest;
 use crate::*;
 
-use super::{RangeError, RangeReader, UpdateSource};
+use super::UpdateSource;
 
 #[derive(Clone)]
 /// Retrieves available updates from a local or network-attached disk. The directory
@@ -49,44 +49,15 @@ impl UpdateSource for FileSource {
         Ok(())
     }
 
-    fn open_range_reader(&self, asset: &VelopackAsset) -> Result<Option<Box<dyn RangeReader>>, Error> {
+    fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
         let asset_path = self.path.join(&asset.FileName);
-        info!("Opening ranged access to file '{:?}'", asset_path);
-        Ok(Some(Box::new(FileRangeReader::open(&asset_path)?)))
-    }
-}
-
-/// Byte-range access to a package on disk (seek + read_exact on one file handle).
-pub struct FileRangeReader {
-    file: Mutex<File>,
-    len: u64,
-}
-
-impl FileRangeReader {
-    /// Opens the file for ranged reads.
-    pub fn open(path: &Path) -> Result<FileRangeReader, Error> {
-        let file = File::open(path)?;
-        let len = file.metadata()?.len();
-        Ok(FileRangeReader { file: Mutex::new(file), len })
-    }
-}
-
-impl RangeReader for FileRangeReader {
-    fn len(&self) -> Option<u64> {
-        Some(self.len)
-    }
-
-    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), RangeError> {
-        if offset.checked_add(buf.len() as u64).map(|end| end > self.len).unwrap_or(true) {
-            return Err(RangeError::Unavailable(format!(
-                "range {}+{} lies outside the {} byte file",
-                offset,
-                buf.len(),
-                self.len
-            )));
+        let mut file = File::open(&asset_path)?;
+        if offset.saturating_add(length as u64) > file.metadata()?.len() {
+            return Err(Error::NotSupported(format!("The range is outside of the file '{:?}'.", asset_path)));
         }
-        let mut file = self.file.lock().unwrap();
-        file.seek(SeekFrom::Start(offset)).map_err(|e| RangeError::Transient(e.to_string()))?;
-        file.read_exact(buf).map_err(|e| RangeError::Transient(e.to_string()))
+        let mut bytes = vec![0; length];
+        file.seek(SeekFrom::Start(offset))?;
+        file.read_exact(&mut bytes)?;
+        Ok(bytes)
     }
 }

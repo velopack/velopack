@@ -2,11 +2,7 @@ use semver::Version;
 use std::env;
 use std::process::exit;
 
-use crate::{
-    constants::*,
-    locator::{self, VelopackLocatorConfig},
-    manager, sources,
-};
+use crate::{constants::*, locator::VelopackLocatorConfig, manager, sources, staging};
 
 /// VelopackApp helps you to handle app activation events correctly.
 /// This should be used as early as possible in your application startup code.
@@ -159,10 +155,6 @@ impl<'a> VelopackApp<'a> {
         }
 
         let my_version = manager.get_current_version();
-        let packages_dir = manager.get_locator().get_packages_dir();
-
-        // The highest pending update: a ready staged (chunk) tree or a downloaded full package.
-        let pending = manager::find_pending_update(&packages_dir, &my_version);
 
         let firstrun = env::var(HOOK_ENV_FIRSTRUN).is_ok();
         env::remove_var(HOOK_ENV_FIRSTRUN);
@@ -171,31 +163,17 @@ impl<'a> VelopackApp<'a> {
         env::remove_var(HOOK_ENV_RESTART);
 
         // if auto apply is true and we haven't just been restarted via Velopack apply,
-        // we should check for a local update with a version greater than ours.
+        // we should check for a downloaded update with a version greater than ours.
         // If it exists, we should quit and apply it now.
-        let pending_version = if let Some((pending_ver, asset)) = pending {
-            if self.auto_apply && !restarted {
+        if self.auto_apply && !restarted {
+            if let Some(asset) = manager.get_update_pending_restart() {
                 if let Err(e) = manager.apply_updates_and_restart_with_args(&asset, &args) {
                     error!("VelopackApp: Error applying pending updates on startup: {:?}", e);
                 }
             }
-            Some(pending_ver)
-        } else {
-            None
-        };
-
-        // clean up old packages and staged trees, but only when no other process is downloading
-        // (taking the lock would create the packages directory, so skip when there is nothing to clean)
-        if packages_dir.is_dir() {
-            match manager.get_locator().try_get_exclusive_lock_once() {
-                Ok(_lock) => {
-                    let local_packages = locator::find_local_full_packages(&packages_dir);
-                    cleanup_old_packages_from_list(local_packages, &my_version, pending_version.as_ref());
-                    crate::chunks::gc_staged_for_run(&packages_dir, &my_version);
-                }
-                Err(e) => info!("VelopackApp: Skipping package cleanup, the packages directory is locked: {}", e),
-            }
         }
+
+        staging::clean_up(manager.get_locator(), firstrun);
 
         if firstrun {
             Self::call_hook(&mut self.firstrun_hook, &my_version);
@@ -226,158 +204,5 @@ impl<'a> VelopackApp<'a> {
         } else {
             exit(0);
         }
-    }
-}
-
-fn cleanup_old_packages_from_list(
-    packages: Vec<(std::path::PathBuf, crate::bundle::Manifest)>,
-    current_version: &Version,
-    pending_version: Option<&Version>,
-) {
-    for (path, manifest) in &packages {
-        if manifest.version == *current_version {
-            continue;
-        }
-        if let Some(pv) = pending_version {
-            if &manifest.version == pv {
-                continue;
-            }
-        }
-        info!("Removing old package: {:?}", path);
-        let _ = std::fs::remove_file(path);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-    use zip::write::SimpleFileOptions;
-
-    /// Creates a minimal .nupkg (zip with a .nuspec) in the given directory.
-    fn create_test_nupkg(dir: &std::path::Path, id: &str, version: &str) -> std::path::PathBuf {
-        let filename = format!("{}-{}-full.nupkg", id, version);
-        let path = dir.join(&filename);
-        let file = std::fs::File::create(&path).unwrap();
-        let mut zip = zip::ZipWriter::new(file);
-        zip.start_file(format!("{}.nuspec", id), SimpleFileOptions::default()).unwrap();
-        zip.write_all(test_nuspec(id, version).as_bytes()).unwrap();
-        zip.finish().unwrap();
-        path
-    }
-
-    fn test_nuspec(id: &str, version: &str) -> String {
-        format!(
-            r#"<?xml version="1.0" encoding="utf-8"?>
-<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
-  <metadata>
-    <id>{}</id>
-    <version>{}</version>
-    <title>{}</title>
-    <authors>test</authors>
-    <description>test</description>
-    <mainExe>test.exe</mainExe>
-  </metadata>
-</package>"#,
-            id, version, id
-        )
-    }
-
-    #[test]
-    fn run_skips_cleanup_at_once_when_the_packages_lock_is_held() {
-        let tmp_dir = tempfile::TempDir::new().unwrap();
-        let root = tmp_dir.path().join("app");
-        let current = root.join("current");
-        let packages = root.join("packages");
-        std::fs::create_dir_all(&current).unwrap();
-        std::fs::create_dir_all(&packages).unwrap();
-        std::fs::write(root.join("Update.exe"), b"updater").unwrap();
-        std::fs::write(current.join("sq.version"), test_nuspec("TestApp", "2.0.0")).unwrap();
-        let old_pkg = create_test_nupkg(&packages, "TestApp", "1.0.0");
-        // an abandoned in-progress staged tree (no data files): the cleanup would delete it
-        let staged = packages.join("staged").join("0123456789abcdef0123456789abcdef");
-        std::fs::create_dir_all(&staged).unwrap();
-        let config = VelopackLocatorConfig {
-            RootAppDir: root.clone(),
-            UpdateExePath: root.join("Update.exe"),
-            PackagesDir: packages.clone(),
-            ManifestPath: current.join("sq.version"),
-            CurrentBinaryDir: current.clone(),
-            IsPortable: true,
-        };
-        let run = || VelopackApp::build().set_args(Vec::new()).set_locator(config.clone()).run();
-
-        // another process (e.g. a download) holds the lock: run must not wait for it
-        let held = crate::lockfile::LockFile::try_acquire_lock_once(packages.join(".velopack_lock")).unwrap();
-        let started = std::time::Instant::now();
-        run();
-        let elapsed = started.elapsed();
-        assert!(elapsed < std::time::Duration::from_secs(1), "run waited {:?} for the lock", elapsed);
-        assert!(old_pkg.exists(), "cleanup is skipped while the lock is held");
-        assert!(staged.exists(), "staged trees are not collected while the lock is held");
-
-        drop(held);
-        run();
-        assert!(!old_pkg.exists(), "cleanup runs once the lock is free");
-        assert!(!staged.exists(), "staged trees are collected once the lock is free");
-    }
-
-    #[test]
-    fn test_cleanup_old_packages_removes_old_keeps_current_and_pending() {
-        let tmp_dir = tempfile::TempDir::new().unwrap();
-        let packages_dir = tmp_dir.path();
-
-        let current = Version::parse("2.0.0").unwrap();
-        let pending = Version::parse("3.0.0").unwrap();
-
-        // old version — should be deleted
-        let old_pkg = create_test_nupkg(packages_dir, "TestApp", "1.0.0");
-        // current version — should be kept
-        let current_pkg = create_test_nupkg(packages_dir, "TestApp", "2.0.0");
-        // pending version — should be kept
-        let pending_pkg = create_test_nupkg(packages_dir, "TestApp", "3.0.0");
-
-        let packages = locator::find_local_full_packages(&packages_dir.to_path_buf());
-        cleanup_old_packages_from_list(packages, &current, Some(&pending));
-
-        assert!(!old_pkg.exists(), "Old package should have been deleted");
-        assert!(current_pkg.exists(), "Current version package should be kept");
-        assert!(pending_pkg.exists(), "Pending version package should be kept");
-    }
-
-    #[test]
-    fn test_cleanup_old_packages_no_pending() {
-        let tmp_dir = tempfile::TempDir::new().unwrap();
-        let packages_dir = tmp_dir.path();
-
-        let current = Version::parse("2.0.0").unwrap();
-
-        let old_pkg = create_test_nupkg(packages_dir, "TestApp", "1.0.0");
-        let current_pkg = create_test_nupkg(packages_dir, "TestApp", "2.0.0");
-        let newer_pkg = create_test_nupkg(packages_dir, "TestApp", "3.0.0");
-
-        let packages = locator::find_local_full_packages(&packages_dir.to_path_buf());
-        cleanup_old_packages_from_list(packages, &current, None);
-
-        assert!(!old_pkg.exists(), "Old package should have been deleted");
-        assert!(current_pkg.exists(), "Current version package should be kept");
-        assert!(!newer_pkg.exists(), "Newer package with no pending should be deleted");
-    }
-
-    #[test]
-    fn test_cleanup_old_packages_invalid_nupkg_not_loaded() {
-        let tmp_dir = tempfile::TempDir::new().unwrap();
-        let packages_dir = tmp_dir.path();
-
-        // Write a corrupt nupkg (not a valid zip) — load_local_packages skips it
-        let bad_path = packages_dir.join("garbage-1.0.0-full.nupkg");
-        std::fs::write(&bad_path, b"not a zip file").unwrap();
-
-        let current_pkg = create_test_nupkg(packages_dir, "TestApp", "1.0.0");
-
-        let packages = locator::find_local_full_packages(&packages_dir.to_path_buf());
-        assert_eq!(packages.len(), 1, "Only valid packages should be loaded");
-        assert!(current_pkg.exists());
-        assert!(bad_path.exists(), "Invalid nupkg is not in the loaded list, so not touched by cleanup");
     }
 }

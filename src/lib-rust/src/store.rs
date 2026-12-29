@@ -170,6 +170,11 @@ pub fn try_lock_app(store: &Path, app_id: &str) -> std::io::Result<LockFile> {
     LockFile::try_acquire_lock_once(path)
 }
 
+/// Takes the lock of an app, trying again for about two seconds while it is held.
+pub fn lock_app(store: &Path, app_id: &str) -> std::io::Result<LockFile> {
+    misc::retry_io(|| try_lock_app(store, app_id))
+}
+
 /// The root of an install in the form that records hold and compare: without a trailing separator, and on Linux and
 /// macOS with links resolved, so an app started through a link is the same install.
 pub fn resolve_root(root: &Path) -> PathBuf {

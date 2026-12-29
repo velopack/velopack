@@ -11,7 +11,6 @@ mod gitea;
 mod github;
 mod gitlab;
 mod http;
-mod range;
 
 pub use file::FileSource;
 pub use flow::VelopackFlowSource;
@@ -19,7 +18,6 @@ pub use gitea::GiteaSource;
 pub use github::GithubSource;
 pub use gitlab::GitlabSource;
 pub use http::HttpSource;
-pub use range::{RangeError, RangeReader};
 
 pub use crate::bundle::Manifest;
 
@@ -32,11 +30,18 @@ pub trait UpdateSource: Send + Sync {
     fn get_release_feed(&self, channel: &str, app: &Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error>;
     /// Download the specified VelopackAsset to the provided local file path.
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error>;
-    /// Opens byte-range access to the specified VelopackAsset, used by chunk-based updates to fetch only
-    /// the parts of a package that are not already installed. Returns `None` when ranged access is not
-    /// available for this asset, in which case the full package is downloaded instead.
-    fn open_range_reader(&self, _asset: &VelopackAsset) -> Result<Option<Box<dyn RangeReader>>, Error> {
-        Ok(None)
+    /// Download `length` bytes of the specified VelopackAsset, starting at `offset`. An update downloads only the parts
+    /// of a package that the installed version does not have, if the source can do this.
+    /// - This is one plain request for exactly these bytes, without retry, resume or checksum: the caller tries again,
+    ///   and every byte is verified before it is used.
+    /// - It is called from up to 4 threads at once.
+    /// - A call asks for at most 1 MiB, or for one part of the package that is larger (at most 64 MiB).
+    /// - `Error::NotSupported` means that this source cannot download ranges, and so does a result that is not exactly
+    ///   `length` bytes: the whole package is then downloaded with `download_release_entry`. Any other error is a
+    ///   failure, after which the call is made again.
+    /// - A request that the server lets hang must fail by itself: no timeout is set around this method.
+    fn download_release_entry_range(&self, _asset: &VelopackAsset, _offset: u64, _length: usize) -> Result<Vec<u8>, Error> {
+        Err(Error::NotSupported("This source does not download ranges.".to_owned()))
     }
 }
 
@@ -51,8 +56,8 @@ macro_rules! impl_update_source_for_pointer {
                 (**self).download_release_entry(asset, local_file, progress_sender)
             }
 
-            fn open_range_reader(&self, asset: &VelopackAsset) -> Result<Option<Box<dyn RangeReader>>, Error> {
-                (**self).open_range_reader(asset)
+            fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+                (**self).download_release_entry_range(asset, offset, length)
             }
         }
     };
@@ -133,8 +138,8 @@ impl UpdateSource for AutoSource {
         self.source.download_release_entry(asset, local_file, progress_sender)
     }
 
-    fn open_range_reader(&self, asset: &VelopackAsset) -> Result<Option<Box<dyn RangeReader>>, Error> {
-        self.source.open_range_reader(asset)
+    fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        self.source.download_release_entry_range(asset, offset, length)
     }
 }
 
@@ -170,14 +175,6 @@ where
     }
 
     Ok(VelopackAssetFeed { Assets: all_assets })
-}
-
-/// Opens ranged access to an asset of a git release through the pooled range agent.
-fn open_git_range_reader(asset_url: &str, options: &download::HttpOptions) -> Result<Option<Box<dyn RangeReader>>, Error> {
-    info!("Opening ranged access to URL '{}'", asset_url);
-    let reader =
-        download::HttpRangeReader::open(download::create_range_agent(), asset_url, &options.Headers).map_err(|e| Error::Other(e.to_string()))?;
-    Ok(Some(Box::new(reader)))
 }
 
 /// Downloads an asset file from a git release.

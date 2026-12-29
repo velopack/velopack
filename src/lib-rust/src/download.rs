@@ -1,19 +1,15 @@
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use ureq::config::ConfigBuilder;
 use ureq::tls::{Certificate, RootCerts, TlsConfig};
 use ureq::typestate::AgentScope;
 
-use crate::chunks::fetcher::transient_with_retry_after;
-use crate::chunks::MAX_CONSECUTIVE_REFRESHES;
-use crate::sources::{RangeError, RangeReader};
-use crate::{misc, Error};
+use crate::{misc, Error, VelopackAsset};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const RESPONSE_HEADERS_TIMEOUT: Duration = Duration::from_secs(30);
@@ -21,6 +17,9 @@ const RESPONSE_HEADERS_TIMEOUT: Duration = Duration::from_secs(30);
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// The waits before the second and the third attempt of a small request (a release feed).
 const SMALL_REQUEST_RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
+/// The longest time that a server can make ranged requests wait with `Retry-After`.
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(60);
+const MAX_REDIRECTS: u32 = 10;
 
 /// A single HTTP header (name and value pair) to be sent with a web request.
 #[allow(non_snake_case)]
@@ -153,28 +152,26 @@ fn root_certs() -> Arc<Vec<Certificate<'static>>> {
         .clone()
 }
 
-/// The configuration shared by every agent: the TLS roots (see [`root_certs`]) and the timeouts.
-fn agent_config() -> ConfigBuilder<AgentScope> {
+/// The configuration shared by every agent: the TLS roots (see [`root_certs`]), the timeouts and the limit that the
+/// caller set for a whole request.
+fn agent_config(options: Option<&HttpOptions>) -> ConfigBuilder<AgentScope> {
+    let timeout_ms = options.map(|o| o.TimeoutMilliseconds).unwrap_or(0);
     ureq::Agent::config_builder()
         .tls_config(TlsConfig::builder().root_certs(RootCerts::Specific(root_certs())).build())
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_recv_response(Some(RESPONSE_HEADERS_TIMEOUT))
         .timeout_per_read(Some(STALL_TIMEOUT))
+        .timeout_global((timeout_ms > 0).then(|| Duration::from_millis(timeout_ms)))
 }
 
 fn get_download_agent(options: Option<&HttpOptions>) -> ureq::Agent {
-    let mut config = agent_config();
-    let timeout_ms = options.map(|o| o.TimeoutMilliseconds).unwrap_or(0);
-    if timeout_ms > 0 {
-        config = config.timeout_global(Some(Duration::from_millis(timeout_ms)));
-    }
-    config.build().into()
+    agent_config(options).build().into()
 }
 
-/// Builds the pooled agent for ranged requests. Statuses and redirects are returned as responses so the reader can
-/// classify them itself.
-pub fn create_range_agent() -> ureq::Agent {
-    agent_config()
+/// The agent for ranged requests, which keeps one connection per worker. Statuses and redirects come back as
+/// responses, so that the reader can tell them apart itself.
+fn get_range_agent(options: &HttpOptions) -> ureq::Agent {
+    agent_config(Some(options))
         .http_status_as_error(false)
         .max_redirects(0)
         .max_redirects_will_error(false)
@@ -184,27 +181,62 @@ pub fn create_range_agent() -> ureq::Agent {
         .into()
 }
 
-const MAX_REDIRECT_HOPS: u32 = 10;
-
-struct CachedUrl {
-    url: String,
-    /// Bumped whenever the cached URL is replaced, so concurrent workers can tell a refresh they
-    /// observed the failure of from one that already happened.
-    generation: u64,
-    /// False until the first resolution from the original URL completed.
-    resolved: bool,
+/// The ranged requests of one source. It keeps what it found out about the asset that was asked for last, so a source
+/// looks for the URL of an asset once, however many ranges of it are downloaded.
+#[derive(Clone, Default)]
+pub(crate) struct RangeClient {
+    reader: Arc<Mutex<Option<Arc<HttpRangeReader>>>>,
 }
 
-/// Byte-range access to one HTTP asset (§8.2): a pooled agent, manual redirects with the final URL cached,
-/// single-flight re-resolution when a cached (signed) URL stops working, and strict 206 validation.
-pub struct HttpRangeReader {
+impl RangeClient {
+    /// Downloads `length` bytes from `offset` of `asset` with one request. `locate` gives the URL of the asset and the
+    /// options for its requests; it is called only when the asset is not the one of the call before.
+    pub(crate) fn download(
+        &self,
+        asset: &VelopackAsset,
+        offset: u64,
+        length: usize,
+        locate: impl FnOnce() -> Result<(String, HttpOptions), Error>,
+    ) -> Result<Vec<u8>, Error> {
+        if length == 0 {
+            return Ok(Vec::new());
+        }
+        let reader = {
+            // held while the asset is located, so that requests which start together locate it once
+            let mut last = self.reader.lock().unwrap();
+            match last.clone().filter(|reader| reader.file_name == asset.FileName) {
+                Some(reader) => reader,
+                None => {
+                    let (url, options) = locate()?;
+                    info!("Downloading ranges of '{}' from '{}'.", asset.FileName, url);
+                    let reader = Arc::new(HttpRangeReader {
+                        file_name: asset.FileName.clone(),
+                        agent: get_range_agent(&options),
+                        final_url: Mutex::new(url.clone()),
+                        url,
+                        headers: options.Headers,
+                        not_before: Mutex::new(Instant::now()),
+                    });
+                    *last = Some(reader.clone());
+                    reader
+                }
+            }
+        };
+        reader.read(offset, length)
+    }
+}
+
+/// Ranged requests for one asset.
+struct HttpRangeReader {
+    file_name: String,
     agent: ureq::Agent,
-    original_url: String,
+    url: String,
     headers: Vec<HttpHeader>,
-    cached: Mutex<CachedUrl>,
-    refresh_lock: Mutex<()>,
-    len: Mutex<Option<u64>>,
-    consecutive_refreshes: AtomicU32,
+    /// Where the last request ended after its redirects. It is asked directly next time, until it stops answering:
+    /// such a URL is often signed and expires.
+    final_url: Mutex<String>,
+    /// The server asked for no further request before this time.
+    not_before: Mutex<Instant>,
 }
 
 /// Whether two URLs have the same origin (scheme, host and effective port). `Authorization` is only ever sent
@@ -219,272 +251,85 @@ fn same_origin(a: &str, b: &str) -> bool {
     }
 }
 
-fn map_ureq_error(e: ureq::Error) -> RangeError {
-    match e {
-        ureq::Error::BadUri(_) | ureq::Error::Http(_) | ureq::Error::InvalidProxyUrl => RangeError::Unavailable(e.to_string()),
-        other => RangeError::Transient(other.to_string()),
-    }
-}
-
-/// Parses `bytes start-end/total` (the total must be a number: `*` is not acceptable for a package).
-fn parse_content_range(value: &str) -> Option<(u64, u64, u64)> {
-    let rest = value.trim().strip_prefix("bytes")?.trim_start();
-    let (range, total) = rest.split_once('/')?;
-    let (start, end) = range.split_once('-')?;
-    Some((start.trim().parse().ok()?, end.trim().parse().ok()?, total.trim().parse().ok()?))
-}
-
-fn header_str<'a>(headers: &'a ureq::http::HeaderMap, name: &str) -> Option<&'a str> {
-    headers.get(name).and_then(|v| v.to_str().ok())
-}
-
 impl HttpRangeReader {
-    /// Creates a reader for `url`; no request is made until the first read. `headers` are sent with
-    /// every request (`Authorization` is dropped when a redirect leaves the original origin).
-    pub fn open(agent: ureq::Agent, url: &str, headers: &[HttpHeader]) -> Result<HttpRangeReader, RangeError> {
-        url::Url::parse(url).map_err(|e| RangeError::Unavailable(format!("invalid url '{}': {}", url, e)))?;
-        Ok(HttpRangeReader {
-            agent,
-            original_url: url.to_string(),
-            headers: headers.to_vec(),
-            cached: Mutex::new(CachedUrl {
-                url: url.to_string(),
-                generation: 0,
-                resolved: false,
-            }),
-            refresh_lock: Mutex::new(()),
-            len: Mutex::new(None),
-            consecutive_refreshes: AtomicU32::new(0),
-        })
-    }
+    fn read(&self, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        let not_before = *self.not_before.lock().unwrap();
+        std::thread::sleep(not_before.saturating_duration_since(Instant::now()));
 
-    fn snapshot(&self) -> (String, u64, bool) {
-        let c = self.cached.lock().unwrap();
-        (c.url.clone(), c.generation, c.resolved)
-    }
-
-    /// Caches the final URL of a resolution. The generation is bumped when the URL changed or when
-    /// `force` (a resolution from the original URL, whose waiters must retry rather than resolve again).
-    fn cache(&self, final_url: &str, force: bool) {
-        let mut c = self.cached.lock().unwrap();
-        if force || c.url != final_url {
-            c.url = final_url.to_string();
-            c.generation += 1;
+        let last_url = self.final_url.lock().unwrap().clone();
+        let mut response = self.request(&last_url, offset, length)?;
+        if last_url != self.url && matches!(response.status().as_u16(), 401 | 403 | 404) {
+            info!("The download URL of '{}' no longer works, asking for it again.", self.file_name);
+            response = self.request(&self.url, offset, length)?;
         }
-        c.resolved = true;
+        self.read_body(response, offset, length)
     }
 
-    /// One GET with a Range header, following up to 10 redirects by hand. Returns the final URL and the
-    /// first non-redirect response (its body unread).
-    fn request(&self, start_url: &str, offset: u64, len: usize) -> Result<(String, ureq::http::Response<ureq::Body>), RangeError> {
-        let mut url = start_url.to_string();
-        let mut hops = 0u32;
-        loop {
-            let same_origin = same_origin(&url, &self.original_url);
-            let mut req = self
+    /// One GET for the range, with redirects followed by hand. Returns the first response that is not a redirect.
+    fn request(&self, start_url: &str, offset: u64, length: usize) -> Result<ureq::http::Response<ureq::Body>, Error> {
+        let mut url = start_url.to_owned();
+        for _ in 0..=MAX_REDIRECTS {
+            let is_origin = same_origin(&url, &self.url);
+            let mut request = self
                 .agent
                 .get(&url)
-                .header("Range", format!("bytes={}-{}", offset, offset + len as u64 - 1))
-                .header("Accept-Encoding", "identity");
-            for h in &self.headers {
-                if !same_origin && h.Name.eq_ignore_ascii_case("authorization") {
-                    continue;
+                .header("Range", format!("bytes={}-{}", offset, offset + length as u64 - 1));
+            for header in &self.headers {
+                if is_origin || !header.Name.eq_ignore_ascii_case("Authorization") {
+                    request = request.header(&header.Name, &header.Value);
                 }
-                req = req.header(&h.Name, &h.Value);
             }
-            let response = req.call().map_err(map_ureq_error)?;
-            let status = response.status().as_u16();
-            if !matches!(status, 301 | 302 | 303 | 307 | 308) {
-                return Ok((url, response));
+            let response = request.call()?;
+            let location = response.headers().get("Location").and_then(|value| value.to_str().ok());
+            match location.filter(|_| response.status().is_redirection()) {
+                Some(location) => url = url::Url::parse(&url)?.join(location)?.to_string(),
+                None => {
+                    *self.final_url.lock().unwrap() = url;
+                    return Ok(response);
+                }
             }
-            hops += 1;
-            if hops > MAX_REDIRECT_HOPS {
-                return Err(RangeError::Unavailable(format!(
-                    "more than {} redirects from '{}'",
-                    MAX_REDIRECT_HOPS, start_url
-                )));
-            }
-            let location = match header_str(response.headers(), "Location") {
-                Some(l) => l.to_string(),
-                None => return Err(RangeError::Unavailable(format!("redirect {} without a Location header", status))),
-            };
-            let base = url::Url::parse(&url).map_err(|e| RangeError::Unavailable(e.to_string()))?;
-            url = base
-                .join(&location)
-                .map_err(|e| RangeError::Unavailable(format!("invalid redirect target '{}': {}", location, e)))?
-                .to_string();
-            debug!("Following redirect {} to '{}'", status, url);
         }
+        Err(Error::Other(format!("Too many redirects from '{}'.", start_url)))
     }
 
-    /// Validates a non-redirect response and reads its body into `buf`.
-    fn consume(&self, response: ureq::http::Response<ureq::Body>, offset: u64, buf: &mut [u8]) -> Result<(), RangeError> {
+    /// Reads the range from a response, if it holds exactly that.
+    fn read_body(&self, response: ureq::http::Response<ureq::Body>, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        let header = |name: &str| response.headers().get(name).and_then(|value| value.to_str().ok()).map(str::trim);
+        let not_supported = |reason: String| Error::NotSupported(format!("'{}' cannot be downloaded in ranges ({}).", self.file_name, reason));
+
         let status = response.status().as_u16();
-        let expected = buf.len() as u64;
-        let retry_after = header_str(response.headers(), "Retry-After").and_then(|v| v.trim().parse::<u64>().ok());
         match status {
             206 => {}
-            200 => return Err(RangeError::Unavailable("the server ignored the Range header (200)".into())),
-            416 => return Err(RangeError::Unavailable("the server rejected the range (416)".into())),
-            408 | 425 | 429 | 500 | 502 | 503 | 504 => {
-                let msg = format!("status {}", status);
-                return Err(match retry_after {
-                    Some(secs) => transient_with_retry_after(secs, &msg),
-                    None => RangeError::Transient(msg),
-                });
+            408 | 429 | 500..=599 => {
+                if let Some(seconds) = header("Retry-After").and_then(|value| value.parse().ok()) {
+                    *self.not_before.lock().unwrap() = Instant::now() + Duration::from_secs(seconds).min(MAX_RETRY_AFTER);
+                }
+                return Err(Error::Other(format!("The server answered with status {}.", status)));
             }
-            400..=499 => return Err(RangeError::Unavailable(format!("status {}", status))),
-            _ => return Err(RangeError::Transient(format!("status {}", status))),
+            _ => return Err(not_supported(format!("status {}", status))),
         }
-
-        let headers = response.headers();
-        if let Some(enc) = header_str(headers, "Content-Encoding") {
-            if !enc.trim().eq_ignore_ascii_case("identity") {
-                return Err(RangeError::Unavailable(format!("unexpected Content-Encoding '{}'", enc)));
-            }
+        let content_range = format!("bytes {}-{}/", offset, offset + length as u64 - 1);
+        if !header("Content-Range").is_some_and(|range| range.starts_with(&content_range)) {
+            return Err(not_supported("the answer is another range".to_owned()));
         }
-        let (start, end, total) = match header_str(headers, "Content-Range").and_then(parse_content_range) {
-            Some(r) => r,
-            None => return Err(RangeError::Unavailable("missing or malformed Content-Range".into())),
+        let has_right_length = match header("Content-Length") {
+            Some(content_length) => content_length.parse() == Ok(length),
+            // a compressed body arrives decoded, without its encoding and its length
+            None => header("Transfer-Encoding").is_some(),
         };
-        if start != offset || end != offset + expected - 1 {
-            return Err(RangeError::Unavailable(format!(
-                "Content-Range {}-{} does not match the requested {}-{}",
-                start,
-                end,
-                offset,
-                offset + expected - 1
-            )));
-        }
-        // ureq strips Content-Length together with Content-Encoding when it transparently decodes a compressed
-        // body, so a length-delimited response without Content-Length means the range was compressed. A chunked
-        // body has no Content-Length either; its length is enforced while reading (and every byte is hash-verified).
-        match header_str(headers, "Content-Length").and_then(|v| v.trim().parse::<u64>().ok()) {
-            Some(cl) if cl == expected => {}
-            Some(cl) => {
-                return Err(RangeError::Unavailable(format!(
-                    "Content-Length {} does not match the range length {}",
-                    cl, expected
-                )))
-            }
-            None if headers.contains_key("Transfer-Encoding") => {}
-            None => return Err(RangeError::Unavailable("missing Content-Length (or a content-encoded body)".into())),
-        }
-        {
-            let mut len = self.len.lock().unwrap();
-            match *len {
-                Some(known) if known != total => return Err(RangeError::Unavailable(format!("the origin size changed from {} to {}", known, total))),
-                _ => *len = Some(total),
-            }
+        if !has_right_length || header("Content-Encoding").is_some_and(|encoding| !encoding.eq_ignore_ascii_case("identity")) {
+            return Err(not_supported("the answer is compressed or has another length".to_owned()));
         }
 
-        let mut reader = response.into_body().into_reader();
-        reader.read_exact(buf).map_err(|e| RangeError::Transient(format!("short body: {}", e)))?;
-        let mut probe = [0u8; 1];
-        if let Ok(n) = reader.read(&mut probe) {
-            if n > 0 {
-                return Err(RangeError::Unavailable("the body is longer than the requested range".into()));
-            }
-        }
-        self.consecutive_refreshes.store(0, Ordering::Relaxed);
-        Ok(())
-    }
-
-    /// Resolves from the original URL (following redirects) and reads through the resulting response. The
-    /// caller holds the refresh lock, so this is the single resolution every other worker waits for. A
-    /// 401/403/404 from a freshly resolved redirect target counts as one failed refresh: the 3rd in a row
-    /// without a successful read is fatal, otherwise the caller retries (and refreshes again).
-    fn resolve_and_read(&self, offset: u64, buf: &mut [u8]) -> Result<(), RangeError> {
-        let (final_url, response) = self.request(&self.original_url, offset, buf.len())?;
-        self.cache(&final_url, true);
-        let status = response.status().as_u16();
-        if matches!(status, 401 | 403 | 404) && final_url != self.original_url {
-            drop(response);
-            let refreshes = self.consecutive_refreshes.fetch_add(1, Ordering::Relaxed) + 1;
-            if refreshes >= MAX_CONSECUTIVE_REFRESHES {
-                return Err(RangeError::Unavailable(format!(
-                    "{} consecutive download URL refreshes without progress (status {})",
-                    refreshes, status
-                )));
-            }
-            return Err(RangeError::Transient(format!("status {} from the freshly resolved download URL", status)));
-        }
-        self.consume(response, offset, buf)
-    }
-}
-
-/// How often one read may find that another worker replaced the cached URL under it before giving up
-/// with a transient error (the retry policy then takes over).
-const MAX_STALE_URL_RETRIES: u32 = 4;
-
-impl RangeReader for HttpRangeReader {
-    fn len(&self) -> Option<u64> {
-        *self.len.lock().unwrap()
-    }
-
-    fn read_exact_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), RangeError> {
-        if buf.is_empty() {
-            return Ok(());
-        }
-        for _ in 0..=MAX_STALE_URL_RETRIES {
-            let (url, generation, resolved) = self.snapshot();
-            if !resolved {
-                // The first resolution is single-flight too: one API/redirect resolution per update.
-                let _guard = self.refresh_lock.lock().unwrap();
-                if !self.snapshot().2 {
-                    return self.resolve_and_read(offset, buf);
-                }
-                continue;
-            }
-            let (final_url, response) = self.request(&url, offset, buf.len())?;
-            if final_url != url {
-                // Only a request that actually redirected may update the cache: a request made with a URL that
-                // another worker has meanwhile refreshed must not write the stale one back.
-                self.cache(&final_url, false);
-            }
-            let status = response.status().as_u16();
-            if matches!(status, 401 | 403 | 404) && url != self.original_url {
-                drop(response);
-                // Single-flight re-resolution: the resolving request doubles as the retry. A worker that finds
-                // the URL already refreshed by another one retries with the new URL at once, at no budget cost.
-                let _guard = self.refresh_lock.lock().unwrap();
-                if self.snapshot().1 != generation {
-                    continue;
-                }
-                info!("Re-resolving the download URL after status {} from the cached redirect target", status);
-                return self.resolve_and_read(offset, buf);
-            }
-            return self.consume(response, offset, buf);
-        }
-        Err(RangeError::Transient(
-            "the download URL kept changing while it was being read".to_string(),
-        ))
+        let mut bytes = vec![0; length];
+        response.into_body().into_reader().read_exact(&mut bytes)?;
+        Ok(bytes)
     }
 }
 
 #[cfg(test)]
 mod range_tests {
     use super::*;
-    use crate::chunks::fetcher::retry_after_of;
-
-    #[test]
-    fn content_range_parses_strictly() {
-        assert_eq!(parse_content_range("bytes 0-99/1000"), Some((0, 99, 1000)));
-        assert_eq!(parse_content_range(" bytes 5-9/10 "), Some((5, 9, 10)));
-        assert_eq!(parse_content_range("bytes 0-99/*"), None);
-        assert_eq!(parse_content_range("bytes */1000"), None);
-        assert_eq!(parse_content_range("0-99/1000"), None);
-    }
-
-    #[test]
-    fn retry_after_round_trips_through_the_message() {
-        let e = transient_with_retry_after(7, "status 503");
-        match e {
-            RangeError::Transient(m) => assert_eq!(retry_after_of(&m), Some(Duration::from_secs(7))),
-            _ => panic!(),
-        }
-        assert_eq!(retry_after_of("status 503"), None);
-    }
 
     #[test]
     fn authorization_only_stays_with_the_same_origin() {
@@ -504,6 +349,7 @@ mod range_tests {
 mod request_tests {
     use super::*;
     use std::net::TcpListener;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     /// Answers one connection per entry of `responses`; an empty response stalls. Returns the URL and the number of requests so far.
     fn serve(responses: &'static [&'static str]) -> (String, Arc<AtomicU32>) {
@@ -527,7 +373,7 @@ mod request_tests {
     }
 
     fn download(url: &str) -> (Result<String, Error>, Vec<u64>) {
-        let agent = agent_config().timeout_per_read(Some(Duration::from_millis(200))).build().into();
+        let agent = agent_config(None).timeout_per_read(Some(Duration::from_millis(200))).build().into();
         let mut sleeps = Vec::new();
         let result = download_string_with_retries(&agent, url, None, |delay| sleeps.push(delay.as_secs()));
         (result, sleeps)
@@ -569,8 +415,27 @@ mod request_tests {
     }
 
     #[test]
+    fn ranges_wait_as_long_as_the_server_asks_but_not_longer_than_a_minute() {
+        const SLOW_DOWN: &str = "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 20\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        const WAIT: &str = "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 3600\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        for (response, seconds) in [(SLOW_DOWN, 20), (WAIT, 60), (UNAVAILABLE, 0)] {
+            let (url, _) = serve(Box::leak(Box::new([response])));
+            let client = RangeClient::default();
+            let asset = VelopackAsset::default();
+            let before = Instant::now();
+            let result = client.download(&asset, 0, 10, || Ok((url, HttpOptions::default())));
+            assert!(matches!(result, Err(Error::Other(_))), "{result:?}");
+
+            let reader = client.reader.lock().unwrap().clone().unwrap();
+            let wait = reader.not_before.lock().unwrap().saturating_duration_since(before);
+            let longest = Duration::from_secs(seconds);
+            assert!(wait <= longest + before.elapsed() && wait + Duration::from_secs(1) > longest, "{wait:?}");
+        }
+    }
+
+    #[test]
     fn every_agent_limits_stalls_but_not_the_whole_request() {
-        for agent in [get_download_agent(None), create_range_agent()] {
+        for agent in [get_download_agent(None), get_range_agent(&HttpOptions::default())] {
             let timeouts = agent.config().timeouts();
             assert_eq!(timeouts.connect, Some(CONNECT_TIMEOUT));
             assert_eq!(timeouts.recv_response, Some(RESPONSE_HEADERS_TIMEOUT));

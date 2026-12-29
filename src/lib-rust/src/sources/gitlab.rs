@@ -3,9 +3,10 @@ use std::{path::Path, sync::mpsc::Sender};
 use serde::Deserialize;
 
 use crate::bundle::Manifest;
+use crate::download::RangeClient;
 use crate::*;
 
-use super::{download_git_release_entry, get_git_release_feed, open_git_range_reader, RangeReader, UpdateSource};
+use super::{download_git_release_entry, get_git_release_feed, UpdateSource};
 
 #[derive(Deserialize)]
 struct GitlabRelease {
@@ -34,6 +35,7 @@ pub struct GitlabSource {
     repo_url: url::Url,
     access_token: Option<String>,
     prerelease: bool,
+    ranges: RangeClient,
 }
 
 impl GitlabSource {
@@ -47,6 +49,7 @@ impl GitlabSource {
             repo_url: url,
             access_token,
             prerelease,
+            ranges: RangeClient::default(),
         }
     }
 
@@ -114,6 +117,16 @@ impl GitlabSource {
             asset_name, release_name
         )))
     }
+
+    /// Asks the API where the package of `asset` is. Returns its URL and the options for a download.
+    fn locate_asset(&self, asset: &VelopackAsset) -> Result<(String, HttpOptions), Error> {
+        let releases = self.get_releases()?;
+        let url = releases
+            .iter()
+            .find_map(|release| self.get_asset_url_from_name(release, &asset.FileName).ok());
+        let url = url.ok_or_else(|| Error::Other(format!("Could not find asset '{}' in any GitLab release.", asset.FileName)))?;
+        Ok((url, self.get_http_options("application/octet-stream")))
+    }
 }
 
 impl UpdateSource for GitlabSource {
@@ -126,24 +139,11 @@ impl UpdateSource for GitlabSource {
     }
 
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error> {
-        let releases = self.get_releases()?;
-        let options = self.get_http_options("application/octet-stream");
-        for release in &releases {
-            if let Ok(url) = self.get_asset_url_from_name(release, &asset.FileName) {
-                return download_git_release_entry(&url, &options, local_file, progress_sender);
-            }
-        }
-        Err(Error::Other(format!("Could not find asset '{}' in any GitLab release.", asset.FileName)))
+        let (url, options) = self.locate_asset(asset)?;
+        download_git_release_entry(&url, &options, local_file, progress_sender)
     }
 
-    fn open_range_reader(&self, asset: &VelopackAsset) -> Result<Option<Box<dyn RangeReader>>, Error> {
-        let releases = self.get_releases()?;
-        let options = self.get_http_options("application/octet-stream");
-        for release in &releases {
-            if let Ok(url) = self.get_asset_url_from_name(release, &asset.FileName) {
-                return open_git_range_reader(&url, &options);
-            }
-        }
-        Err(Error::Other(format!("Could not find asset '{}' in any GitLab release.", asset.FileName)))
+    fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        self.ranges.download(asset, offset, length, || self.locate_asset(asset))
     }
 }

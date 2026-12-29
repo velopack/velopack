@@ -6,9 +6,9 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use velopack::chunks::{self, coalesce, exceeds_transport_ceiling, plan_with, ChunkIndex, Disposition, FileKind};
-use velopack::{VelopackAsset, VelopackAssetFeed};
+use velopack::VelopackAssetFeed;
 
 fn fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -321,110 +321,4 @@ fn vpk_packages_carry_a_trailer_matching_the_feed() {
             assert_eq!(chunks::sha256(&expected), record.sha256, "{}", entry_name);
         }
     }
-}
-
-/// Every regular file under `dir`, as sorted relative `/` paths.
-fn tree(dir: &Path) -> Vec<String> {
-    fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
-        for entry in fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                walk(base, &path, out);
-            } else {
-                out.push(path.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"));
-            }
-        }
-    }
-    let mut out = Vec::new();
-    walk(dir, dir, &mut out);
-    out.sort();
-    out
-}
-
-#[cfg(windows)]
-fn classic_install(nupkg: &Path, root: &Path) {
-    let bundle = velopack::bundle::load_bundle_from_file(nupkg).unwrap();
-    bundle.extract_lib_contents_to_path(root.join("current"), |_| {}).unwrap();
-    bundle.extract_stubs_to_dir(root).unwrap();
-    let mut archive = zip::ZipArchive::new(fs::File::open(nupkg).unwrap()).unwrap();
-    fs::write(root.join("Update.exe"), zip_entry(&mut archive, "lib/app/Squirrel.exe")).unwrap();
-}
-
-/// 1.0.0 installed by the classic extractor, then UpdateManager over a FileSource (ranged reads through
-/// `FileRangeReader`) stages 1.1.0 through the chunk path. The feed's full-package checksums are corrupted, so a
-/// classic fallback could not succeed. The staged tree must equal the classic extraction of 1.1.0.
-#[cfg(windows)]
-#[test]
-fn vpk_packages_assemble_1_0_0_to_1_1_0_through_file_ranges() {
-    use std::sync::mpsc;
-    use velopack::locator::VelopackLocatorConfig;
-    use velopack::sources::FileSource;
-    use velopack::{UpdateCheck, UpdateManager};
-
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().join("app");
-    let packages = root.join("packages");
-    let feed_dir = dir.path().join("feed");
-    fs::create_dir_all(&packages).unwrap();
-    fs::create_dir_all(&feed_dir).unwrap();
-    classic_install(&fixture_dir().join("ChunkTestApp-1.0.0-win-full.nupkg"), &root);
-    assert!(root.join("current").join("sq.chunks").exists());
-    assert!(root.join("ChunkTestApp.exe").exists(), "the stub was installed at the root");
-
-    let mut feed = fixture_feed();
-    for asset in feed.Assets.iter_mut() {
-        fs::copy(fixture_dir().join(&asset.FileName), feed_dir.join(&asset.FileName)).unwrap();
-        asset.SHA1 = "0".repeat(40);
-        asset.SHA256 = "0".repeat(64);
-    }
-    fs::write(feed_dir.join("releases.win.json"), serde_json::to_vec(&feed).unwrap()).unwrap();
-
-    let config = VelopackLocatorConfig {
-        RootAppDir: root.clone(),
-        UpdateExePath: root.join("Update.exe"),
-        PackagesDir: packages.clone(),
-        ManifestPath: root.join("current").join("sq.version"),
-        CurrentBinaryDir: root.join("current"),
-        IsPortable: true,
-    };
-    let um = UpdateManager::new(FileSource::new(&feed_dir), None, Some(config)).unwrap();
-    let info = match um.check_for_updates().unwrap() {
-        UpdateCheck::UpdateAvailable(info) => *info,
-        _ => panic!("expected an update"),
-    };
-    let target: VelopackAsset = info.TargetFullRelease.clone();
-    assert_eq!(target.Version, "1.1.0");
-    assert!(target.ChunkIndexLength > 0);
-
-    let (tx, rx) = mpsc::channel();
-    um.download_updates(&info, Some(tx)).unwrap();
-    let progress: Vec<i16> = rx.iter().collect();
-    assert!(progress.windows(2).all(|w| w[0] < w[1]), "progress never decreases: {:?}", progress);
-    assert_eq!(progress.last(), Some(&100));
-
-    let (staged, marker) = chunks::find_ready_staged_for(&packages, &target).expect("a ready staged tree");
-    assert_eq!(Some(marker.StagedId), chunks::staged_id(&target.ChunkIndexSHA256));
-    let nupkgs: Vec<String> = tree(&packages).into_iter().filter(|p| p.ends_with(".nupkg")).collect();
-    assert!(nupkgs.is_empty(), "the chunk path downloads no package: {:?}", nupkgs);
-    let pending = um.get_update_pending_restart().expect("the staged tree is pending");
-    assert_eq!(pending.ChunkIndexSHA256, target.ChunkIndexSHA256);
-
-    let expected = dir.path().join("expected");
-    classic_install(&fixture_dir().join("ChunkTestApp-1.1.0-win-full.nupkg"), &expected);
-    let layout = chunks::StagedLayout::from_dir(&staged);
-    let want = tree(&expected.join("current"));
-    assert_eq!(tree(&layout.current_dir()), want);
-    for rel in &want {
-        assert_eq!(
-            fs::read(layout.current_dir().join(rel)).unwrap(),
-            fs::read(expected.join("current").join(rel)).unwrap(),
-            "{}",
-            rel
-        );
-    }
-    assert_eq!(fs::read(layout.updater()).unwrap(), fs::read(expected.join("Update.exe")).unwrap());
-    assert_eq!(
-        fs::read(layout.stubs_dir().join("ChunkTestApp.exe")).unwrap(),
-        fs::read(expected.join("ChunkTestApp.exe")).unwrap()
-    );
 }

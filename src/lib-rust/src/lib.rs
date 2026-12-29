@@ -107,6 +107,7 @@ maybe_pub!(
     logging,
     misc,
     scratch,
+    staging,
     store,
     windows_channel_tag
 );

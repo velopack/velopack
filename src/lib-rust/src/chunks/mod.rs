@@ -5,16 +5,13 @@
 
 pub mod assemble;
 pub mod blob;
-pub mod fetcher;
 pub mod index;
 pub mod inflate;
 pub mod plan;
 pub mod staging;
 
-pub use crate::sources::{RangeError, RangeReader};
 pub use assemble::{assemble, AssembleContext, AssembleError};
 pub use blob::ChunkBlob;
-pub use fetcher::{fetch_index, fetch_ranges, Budget, ErrorClass, FetchError, RetryPolicy};
 pub use index::{staged_id, ChunkIndex, ChunkRecord, Disposition, FileKind, FileRecord, IndexError};
 pub use inflate::{inflate_chunk, parse_sha256_hex, sha256, sha256_file, sha256_hex, InflateError};
 pub use plan::{
@@ -93,7 +90,6 @@ pub const BACKUP_DIR_PREFIX: &str = "current.old-";
 pub const COPY_DIR_PREFIX: &str = "current.new-";
 
 // Planning and fetch policy (§5).
-pub const FETCH_PARALLELISM: usize = 4;
 pub const REQUEST_CAP: u64 = 8 * 1024 * 1024;
 pub const COALESCE_GAP: u64 = 32 * 1024;
 pub const TRANSPORT_CEILING: f64 = 0.9;
@@ -104,17 +100,4 @@ pub const PLANNING_HASH_THRESHOLD: u64 = 64 * 1024;
 pub const BLOB_FLUSH_INTERVAL: u64 = 16 * 1024 * 1024;
 pub const FREE_SPACE_FACTOR: f64 = 1.1;
 pub const FREE_SPACE_MARGIN: u64 = 64 * 1024 * 1024;
-pub const BACKOFF_BASE_SECS: u64 = 1;
-pub const BACKOFF_MAX_SECS: u64 = 30;
-pub const RETRY_AFTER_MAX_SECS: u64 = 60;
-pub const MAX_ATTEMPTS_PER_REQUEST: u32 = 8;
-pub const MAX_HASH_MISMATCHES_PER_REQUEST: u32 = 3;
-pub const MAX_SECS_WITHOUT_PROGRESS: u64 = 10 * 60;
-pub const MAX_CONSECUTIVE_REFRESHES: u32 = 3;
-pub const MAX_MISSING_ROUNDS: u32 = 2;
 pub const ASSEMBLE_WORKERS: usize = 4;
-
-// Progress bands of the chunk path in download_updates (§8.4).
-pub const PROGRESS_INDEX_END: i16 = 3;
-pub const PROGRESS_FETCH_END: i16 = 70;
-pub const PROGRESS_ASSEMBLE_END: i16 = 97;

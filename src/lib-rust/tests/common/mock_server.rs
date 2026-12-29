@@ -89,6 +89,8 @@ struct State {
     signed: Option<SignedRedirect>,
     faults: VecDeque<Fault>,
     always_ignore_range: bool,
+    /// A file request without this header gets 401.
+    required_header: Option<(String, String)>,
     log: Vec<LoggedRequest>,
     /// Body bytes actually written for IgnoreRange responses before the client went away.
     ignore_range_bytes_sent: u64,
@@ -171,6 +173,11 @@ impl MockHttpServer {
         self.state.lock().unwrap().always_ignore_range = ignore;
     }
 
+    /// Answers every file request that does not carry this header with 401.
+    pub fn require_header(&self, name: &str, value: &str) {
+        self.state.lock().unwrap().required_header = Some((name.to_string(), value.to_string()));
+    }
+
     pub fn requests(&self) -> Vec<LoggedRequest> {
         self.state.lock().unwrap().log.clone()
     }
@@ -199,6 +206,7 @@ fn status_text(code: u16) -> &'static str {
         200 => "OK",
         206 => "Partial Content",
         302 => "Found",
+        401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
         408 => "Request Timeout",
@@ -330,8 +338,14 @@ fn handle_connection(mut stream: TcpStream, state: &Arc<Mutex<State>>) {
                     }
                 }
             }
+            let is_authorized = match &st.required_header {
+                Some((name, value)) => headers.iter().any(|(k, v)| k.eq_ignore_ascii_case(name) && v == value),
+                None => true,
+            };
             if rejected {
                 action = Action::Status(403, Vec::new());
+            } else if !is_authorized {
+                action = Action::Status(401, Vec::new());
             } else {
                 let fault = st.faults.pop_front();
                 let ignore = st.always_ignore_range;

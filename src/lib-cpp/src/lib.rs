@@ -851,7 +851,7 @@ mod tests {
     }
 
     #[test]
-    fn source_handle_supports_ranged_reads() {
+    fn source_handle_downloads_ranges() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("app.nupkg"), b"0123456789").unwrap();
         let p_source = UpdateSourceRawPtr::new(Box::new(sources::FileSource::new(dir.path())));
@@ -862,10 +862,7 @@ mod tests {
             FileName: "app.nupkg".to_string(),
             ..Default::default()
         };
-        let mut bytes = [0; 3];
-        let reader = source.open_range_reader(&asset).unwrap().expect("a ranged reader");
-        reader.read_exact_at(4, &mut bytes).unwrap();
-        assert_eq!(&bytes, b"456");
+        assert_eq!(source.download_release_entry_range(&asset, 4, 3).unwrap(), b"456");
     }
 
     #[test]
