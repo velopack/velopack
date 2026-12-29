@@ -220,7 +220,9 @@ libraries and Setup already go through a prepared directory.
   folder that contains it) or, only when creating it there is denied and the process is not elevated, in `{store}/areas`. The record is
   written before the directory is created (`dir::create`) and deleted after the directory is gone (`dir::remove`), so no kill leaves a
   directory without a record. `files.rs` is the `files.txt` list of a prepared tree (paths in `current`, `updater`, `stubs` only):
-  write, verify, copy by list. Only the Windows elevated apply copies, so `copy` takes files and refuses links.
+  write, verify, copy by list. Only the Windows elevated apply copies, so `copy` takes files and refuses links; its caller says
+  how a file to copy is opened. `dir::locate` takes the directory in `areas` first, but when there is one at home too, only while
+  the one in `areas` holds `current`.
 - **Deleting** goes through `dir::remove_dir` alone. It takes only an entry named exactly `.velopack-<32 hex>` that is a real directory
   (never a link or junction; on Linux also a plain file), and an elevated process deletes with plain `std::fs::remove_dir_all`. The
   guard: a directory that holds `old/` with its manifest while the app is not complete puts `old` back (`recover::restore`, on Windows
@@ -272,7 +274,7 @@ libraries and Setup already go through a prepared directory.
 - **`apply-prepared --id I --rootDir R --storeDir S [--waitPid N] [--norestart] [-- args]`** (`commands/apply_prepared.rs`).
   `update.rs` sets the working directory to the home of the app (on macOS/Linux the binary's own folder is inside the app), recovers
   and only then locates the app. `commands::apply_prepared` waits for `--waitPid` on a thread and meanwhile takes the app lock (up to a
-  minute), reads the record (it must be `Ready` for this root, else it is left as it is), locates the directory (`areas` first) and
+  minute), reads the record (it must be `Ready` for this root, else it is left as it is), locates the directory (`dir::locate`) and
   verifies it against `files.txt`. A missing directory, any mismatch, a directory in `areas` when the process is elevated, and a
   `BaseStamp` that is not the installed app's make the record `Garbage`. Then comes the swap of the OS,
   `apply_prepared_impl(locator, id, dir, record, hook_mode) -> Result<VelopackLocator>` in `apply_prepared_{windows,macos,linux}.rs`
@@ -289,11 +291,26 @@ libraries and Setup already go through a prepared directory.
   hook and shortcuts as before.
   - **Elevated child**: `apply-prepared --elevatedChild --id I --from D --filesSha H --baseStamp B --parentPid P --rootDir R
     --norestart [--silent]`, started with `runas` by the process that holds the app lock and has verified the update. It opens no
-    store and takes no app lock: it recovers, takes the swap lock, deletes what a killed copy left as `R\.velopack-<id>`, copies
-    exactly the listed files from `D` into newly created, flushed files there (`files::copy`, hashing while copying; they get the
-    access rights of the root), swaps as above and deletes its directory. If `D` already is that directory (an elevated download
-    made it), it is verified and used in place, and it stays when the apply fails. The parent then marks the record `Garbage` and
-    deletes the store directory. A process that can write the root does the same copy in-process when the directory is in `areas`.
+    store and takes no app lock: it recovers, takes the swap lock and, before the app is stopped, takes the update into
+    `R\.velopack-<id>` (`bring_in`). What a killed try left there is deleted and the directory is created new, so it has the
+    rights of the root. It gets the file list of `D`, which must have the SHA-256 `H`, and copies of the listed updater and
+    stubs. Then `D\current` is renamed into it (`adopt::move_dir`), adopted and verified there. When the rename fails (another
+    volume, or a file below it is open), the listed files of the tree are copied instead (`files::copy`, hashing while copying,
+    into new files that are flushed). Until the rename the update is whole in the store, from then on in the root: that is
+    the rule of `dir::locate`. If `D` already is that directory (an elevated download, or an apply that was stopped after its
+    rename), it is adopted, verified and used in place. `replace` deletes the directory when it could not be made ready, and a
+    copy whose swap failed; one that was moved or used in place stays for the next apply, because it is the only one. After the
+    swap the child deletes it, and the parent marks the record `Garbage` and deletes the store directory. A process that can
+    write the root does the same in-process when the directory is in `areas`, and every elevated process adopts and verifies a
+    directory that it applies in place.
+  - **Adopt** (`prepared/adopt.rs`, the only unsafe code of the swap): a rename keeps the owner and the access list that the
+    user gave, so `adopt` gives `current` and everything below it, parents first, those of a folder and a file that it creates in
+    the prepared directory for a moment (`SetKernelObjectSecurity` on the handle of each entry; on a volume without access lists
+    nothing is set). What it changes, what `move_dir` moves and what the copy reads is opened by itself
+    (`FILE_FLAG_OPEN_REPARSE_POINT`) and checked on that handle: it is no link or junction, a file has one name only, and it is
+    at its real path (`GetFinalPathNameByHandleW`), so no folder above it was exchanged for a junction. Never set security by
+    path instead: that follows links. A real path is in the `\\?\` form, where `/` is no separator, so the `files` functions
+    get the plain path. A handle that the user opened before the adoption keeps its rights; that is accepted.
   - **Recovery before dispatch**: `update.rs` runs `recover` before `start`, `apply`, `apply-prepared` and `uninstall` locate the
     app. When that needs a root which the user may not write, it runs `Root\Update.exe sweep --elevatedChild --rootDir R` with
     `runas` (the only case in which starting an app prompts). `recover_current_dir*` in `start.rs` still serves `apply-staged`.
@@ -331,11 +348,14 @@ libraries and Setup already go through a prepared directory.
   it holds whatever an OS does there. `apply_unix.rs` runs the text of both scripts with `sh` and hostile names on macOS and Linux;
   the real prompts (`pkexec`, `osascript` with administrator privileges) have no test. `apply_windows.rs` makes its app portable (no
   registry, no shortcuts) and runs the elevated child in-process (`apply_elevated_child`), since CI runs elevated and a test cannot
-  answer a consent prompt; the Setup kill test in `commands.rs` needs `--features windows`.
+  answer a consent prompt; the Setup kill test in `commands.rs` needs `--features windows`. The tree is moved in these tests
+  unless a test keeps a file of it open (`hold_tree`), which makes the child copy. Owners and access lists are read with
+  PowerShell (`security_of`); only on a machine like CI, where an elevated process creates files that its user does not own,
+  the owner of an adopted tree really changes. The file symlink test needs the right to make one and passes without it.
   Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code 99; `record-written`,
-  `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`, `file-copied` (elevated copy),
-  `between-renames`, `updater-moved`, and `swapped`: after the swap of `apply-prepared`, before its record is `Garbage`), and
-  `VELOPACK_TEST_STORE` replaces the default store, which Setup and `apply --package` always use: tests that call
+  `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`, `file-copied` (elevated copy), `tree-moved`,
+  `tree-adopted`, `between-renames`, `updater-moved`, and `swapped`: after the swap of `apply-prepared`, before its record is
+  `Garbage`), and `VELOPACK_TEST_STORE` replaces the default store, which Setup and `apply --package` always use: tests that call
   `commands::install`/`commands::apply` in-process set it for their process (`test_store` in `commands.rs`). A test that runs the
   binary passes `--rootDir`: where tests run elevated or as root, a sweep handles only the records of its own root. On Linux the
   binary finds the manifest of the app beside itself, so tests run it from a `usr/bin` folder (`common::install_updater`), and a
