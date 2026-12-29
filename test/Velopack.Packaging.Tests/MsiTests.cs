@@ -825,12 +825,11 @@ public class MsiTests
             // the user can write the install dir, so the update is prepared there
             logger.Info("TEST: update prepared in " + FindPreparedUpdate(installDir));
 
-            // apply update; update.exe swaps the app in a separate process, so poll for the new version
+            // apply update; update.exe swaps the app in a separate process
             WindowsTestHelper.RunCoveredDotnet(appPath, ["apply", releaseDir], installDir, logger, exitCode: null);
-            TestHelper.WaitUntil(() => {
-                var chk2version = WindowsTestHelper.RunCoveredDotnet(appPath, ["version"], installDir, logger);
-                Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
-            }, pollDelayMs: 1000);
+            TestHelper.WaitUntilApplied(installDir);
+            var chk2version = WindowsTestHelper.RunCoveredDotnet(appPath, ["version"], installDir, logger);
+            Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
             logger.Info("TEST: v2 update verified");
 
             // verify registry was updated to v2
@@ -1149,17 +1148,17 @@ public class MsiTests
             // download update as de-elevated user, who cannot write to Program Files, so it is prepared in the store of the user
             var areas = Path.Combine(StorePaths.GetDefaultStoreDir()!, "areas");
             RunCoveredDotnetDeelevated(appPath, ["download", releaseDir], installDir, logger);
-            logger.Info("TEST: update prepared in " + FindPreparedUpdate(areas));
+            var prepared = FindPreparedUpdate(areas);
+            logger.Info("TEST: update prepared in " + prepared);
             Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
 
             // apply update as de-elevated user (Update.exe should self-elevate via UAC); the UAC
-            // prompt + elevated apply + app restart happen in separate processes, so poll until the
-            // new version is observable (de-elevated to confirm the update was applied)
+            // prompt + elevated apply + app restart happen in separate processes, the last of which
+            // deletes the prepared directory (de-elevated to confirm the update was applied)
             RunCoveredDotnetDeelevated(appPath, ["apply", releaseDir], installDir, logger, exitCode: null);
-            TestHelper.WaitUntil(() => {
-                var chk2version = RunCoveredDotnetDeelevated(appPath, ["version"], installDir, logger);
-                Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
-            }, timeoutMs: 90_000, pollDelayMs: 2000);
+            TestHelper.WaitUntil(() => Assert.False(Directory.Exists(prepared)), timeoutMs: 90_000);
+            var chk2version = RunCoveredDotnetDeelevated(appPath, ["version"], installDir, logger);
+            Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
             logger.Info("TEST: v2 update verified");
 
             // verify registry was updated to v2
