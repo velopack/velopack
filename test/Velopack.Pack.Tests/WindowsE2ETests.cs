@@ -558,6 +558,81 @@ public class WindowsLegacyMigrationTests
         var chk3version = WindowsTestHelper.RunNoCoverage(appExe, ["version"], currentDir, logger);
         Assert.EndsWith(Environment.NewLine + "2.0.0", chk3version);
     }
+
+    /// <summary>
+    /// An app that was built with the 0.0.1298 library, but packed by this vpk and installed by this Setup: no package
+    /// is kept beside it, and its library downloads whole packages and has them applied by the apply command.
+    /// </summary>
+    [Fact]
+    public void AppBuiltWithOldLibraryUpdatesTwiceAfterInstallByNewSetup()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
+        using var logger = _output.BuildLoggerFor<WindowsPackTests>();
+
+        // the files of such an app come out of the install that its own Setup makes
+        var legacyRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LegacyTestApp");
+        if (Directory.Exists(legacyRoot)) {
+            IoUtil.Retry(() => IoUtil.DeleteFileOrDirectoryHard(legacyRoot), 10, 1000);
+        }
+
+        var setupPsi = new ProcessStartInfo(PathHelper.GetFixture("LegacyTestApp-Velopack1298-Setup.exe")) { UseShellExecute = false };
+        setupPsi.ArgumentList.Add("--silent");
+        setupPsi.Environment["__COMPAT_LAYER"] = "RunAsInvoker";
+        Process.Start(setupPsi)!.WaitForExit();
+        var legacyCurrent = Path.Combine(legacyRoot, "current");
+        IoUtil.Retry(() => Assert.True(File.Exists(Path.Combine(legacyCurrent, "TestApp.exe"))), retries: 10, retryDelay: 1000);
+
+        using var _1 = TempUtil.GetTempDirectory(out var packDir);
+        using var _2 = TempUtil.GetTempDirectory(out var releaseDir);
+        using var _3 = TempUtil.GetTempDirectory(out var installDir);
+        Velopack.Packaging.FileUtil.CopyDirectoryContents(legacyCurrent, packDir);
+        File.Delete(Path.Combine(packDir, "sq.version"));
+
+        const string id = "OldLibraryNewSetup";
+        void Pack(string version)
+        {
+            var options = new WindowsPackOptions {
+                EntryExecutableName = "TestApp.exe",
+                ReleaseDir = new DirectoryInfo(releaseDir),
+                PackId = id,
+                PackVersion = version,
+                TargetRuntime = RID.Parse("win-x64"),
+                PackDirectory = packDir,
+                NoPortable = true,
+            };
+            WindowsTestHelper.GetPackRunner(logger).Run(options).GetAwaiterResult();
+        }
+
+        Pack("1.0.0");
+        WindowsTestHelper.RunNoCoverage(
+            Path.Combine(releaseDir, $"{id}-win-Setup.exe"),
+            ["--silent", "--installto", installDir],
+            Environment.CurrentDirectory,
+            logger);
+        var appExe = Path.Combine(installDir, "current", "TestApp.exe");
+        var updateExe = Path.Combine(installDir, "Update.exe");
+        Assert.True(File.Exists(appExe));
+        Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
+
+        foreach (var version in new[] { "2.0.0", "3.0.0" }) {
+            Pack(version);
+            WindowsTestHelper.RunNoCoverage(appExe, ["download", releaseDir], installDir, logger, exitCode: 0);
+            WindowsTestHelper.RunNoCoverage(appExe, ["apply", releaseDir], installDir, logger, exitCode: null);
+
+            // update.exe swaps the app in a separate process; poll until the new version is live
+            var manifest = Path.Combine(installDir, "current", "sq.version");
+            TestHelper.WaitUntil(
+                () => Assert.Contains($"<version>{version}</version>", TestHelper.ReadAllTextShared(manifest)),
+                timeoutMs: 60_000,
+                pollDelayMs: 1000);
+            // it cleans up after it has started the app again, and the next download replaces it: wait until it has ended
+            TestHelper.WaitUntil(() => File.Open(updateExe, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose());
+            Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
+            logger.Info($"TEST: updated to {version}");
+        }
+
+        WindowsTestHelper.RunNoCoverage(updateExe, ["--silent", "--uninstall"], Environment.CurrentDirectory, logger);
+    }
 }
 
 // Shared helpers for the delta v2 (chunk update) end-to-end tests below (spec §12.5).
