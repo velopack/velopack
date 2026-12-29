@@ -1,7 +1,7 @@
 use crate::prepared::{self, dir, recover};
 use crate::shared;
 use anyhow::Result;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use velopack::locator::{auto_locate_app_manifest, LocationContext};
@@ -27,7 +27,8 @@ pub fn sweep(store: &Path, root: Option<&Path>) -> Result<()> {
     }
     prepared::sweep::sweep(store, root.as_deref(), elevated, SystemTime::now());
     scratch::sweep(&store.join("tmp"));
-    fs::write(store.join("sweep.stamp"), "")?;
+    // the time is set, because creating an empty file again need not change it
+    File::create(store.join("sweep.stamp"))?.set_modified(SystemTime::now())?;
     Ok(())
 }
 

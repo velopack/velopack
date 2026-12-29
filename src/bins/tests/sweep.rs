@@ -857,6 +857,10 @@ fn the_sweep_command_cleans_the_store_and_stamps_it() {
     let scratch = store.join("tmp").join(store::new_id());
     fs::create_dir_all(&scratch).unwrap();
     fs::write(scratch.with_extension("lock"), "").unwrap();
+    // the stamp of an earlier sweep
+    let stamp = fs::File::create(store.join("sweep.stamp")).unwrap();
+    stamp.set_modified(SystemTime::now() - 2 * DAY).unwrap();
+    drop(stamp);
 
     let log = tmp.path().join("update.log");
     let output = run_update(&["sweep"], &[("--storeDir", &store), ("--rootDir", &root), ("--log", &log)], &[]);
