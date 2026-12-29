@@ -137,8 +137,8 @@ namespace Velopack.Util
             if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(link.FullName, relative: false), rootDirectory)
                 || !IsSymlinkTargetInPackage(linkPath, target)) {
                 throw new IOException(
-                    $"The symbolic link '{linkPath}' -> '{target}' cannot be packaged. Its target must be in the package, and '..' can only be "
-                    + "at the start of the target.");
+                    $"The symbolic link '{linkPath}' -> '{target}' cannot be packaged. Its target must be in the package, "
+                    + "without a tab or line break, and '..' can only be at the start of the target.");
             }
 
             return target;
@@ -153,7 +153,8 @@ namespace Velopack.Util
             if (target.EndsWith("/")) target = target.Substring(0, target.Length - 1); // a directory link
             var segments = target.Split('/');
             var start = segments.TakeWhile(segment => segment is "." or "..").ToArray();
-            return start.Count(segment => segment == "..") <= linkPath.Count(c => c == '/')
+            return target.IndexOfAny(new[] { '\t', '\n' }) == -1
+                && start.Count(segment => segment == "..") <= linkPath.Count(c => c == '/')
                 && segments.Skip(start.Length).All(segment => segment is not ("" or ".."));
         }
 

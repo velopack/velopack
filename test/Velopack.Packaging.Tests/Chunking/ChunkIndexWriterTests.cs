@@ -221,6 +221,8 @@ public class ChunkIndexWriterTests
     [InlineData("a/b", "/etc/passwd", false)]
     [InlineData("a/b", "../../c", false)]
     [InlineData("a/b", "c//d", false)]
+    [InlineData("a/b", "c\td", false)]
+    [InlineData("a/b", "c\nd", false)]
     public void SymlinkTargetRules(string link, string target, bool valid)
     {
         Assert.Equal(valid, EasyZip.IsSymlinkTargetInPackage(link, target));
