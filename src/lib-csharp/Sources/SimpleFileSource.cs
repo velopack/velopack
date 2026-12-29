@@ -88,6 +88,9 @@ namespace Velopack.Sources
             CancellationToken cancelToken = default)
         {
             var releasePath = Path.Combine(BaseDirectory.FullName, releaseEntry.FileName);
+            // trying again would not find it either
+            if (!File.Exists(releasePath)) throw new NotSupportedException($"The file '{releasePath}' does not exist.");
+
             using var fs = new FileStream(releasePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
             if (offset < 0 || offset + length > fs.Length) {
                 throw new NotSupportedException($"The file '{releasePath}' does not have {length} bytes at {offset}.");

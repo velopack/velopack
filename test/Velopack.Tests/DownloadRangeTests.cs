@@ -230,5 +230,9 @@ public class DownloadRangeTests
         var asset = new VelopackAsset { FileName = "pkg.nupkg" };
         Assert.Equal("789"u8.ToArray(), await source.DownloadReleaseEntryRange(null!, asset, 7, 3));
         await Assert.ThrowsAsync<NotSupportedException>(() => source.DownloadReleaseEntryRange(null!, asset, 8, 3));
+
+        // a file that is not there is not asked for again and again
+        var missing = new VelopackAsset { FileName = "missing.nupkg" };
+        await Assert.ThrowsAsync<NotSupportedException>(() => source.DownloadReleaseEntryRange(null!, missing, 0, 3));
     }
 }
