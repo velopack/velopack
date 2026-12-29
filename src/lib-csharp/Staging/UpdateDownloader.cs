@@ -146,7 +146,7 @@ namespace Velopack.Staging
                 IoUtil.MoveFile(partial, path, overwrite: true);
             } finally {
                 // a download that failed starts again from nothing
-                File.Delete(partial);
+                IoUtil.DeleteFileOrDirectoryHard(partial, throwOnFailure: false, logger: _log);
             }
         }
     }
