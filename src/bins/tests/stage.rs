@@ -383,6 +383,17 @@ fn only_what_the_installed_app_does_not_have_is_downloaded() {
     );
 }
 
+/// The .NET library may have begun to download the whole package before the update was built from ranges.
+#[test]
+fn a_package_that_was_not_downloaded_completely_is_deleted_when_the_update_is_ready() {
+    let (old, new, package) = two_versions(20);
+    let app = installed(&old);
+    let run = stage(&app, &package.asset, true);
+    fs::write(run.dir().join("package.nupkg.partial"), &package.bytes[..1000]).unwrap();
+    update(&app, &package, false);
+    app.assert_ready(APP, &new);
+}
+
 #[test]
 fn files_that_cannot_be_read_are_just_not_used() {
     let (old, new, package) = two_versions(21);

@@ -20,6 +20,8 @@ use velopack::{store, VelopackAsset};
 
 /// The whole package in a prepared directory.
 pub const PACKAGE_NAME: &str = "package.nupkg";
+/// Where the .NET library keeps it until it is complete.
+const PARTIAL_PACKAGE_NAME: &str = "package.nupkg.partial";
 const PART: &str = "part";
 
 /// Needed ranges that are closer than this become one request.
@@ -146,9 +148,9 @@ fn delete(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Deletes what a tree was built from.
+/// Deletes what a tree was built from, and what is left of a download.
 pub fn clean_up(dir: &Path) {
-    for name in [ranges::FILE_NAME, PACKAGE_NAME, PART] {
+    for name in [ranges::FILE_NAME, PACKAGE_NAME, PARTIAL_PACKAGE_NAME, PART] {
         if let Err(e) = delete(&dir.join(name)) {
             warn!("Failed to delete '{}' in {:?}: {}", name, dir, e);
         }
