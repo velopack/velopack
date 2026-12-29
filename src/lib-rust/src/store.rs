@@ -236,6 +236,16 @@ pub fn find_pending(store: &Path, root: &Path) -> Option<(String, Record)> {
         .find(|(_, record)| record.State == RecordState::Ready && same_root(&record.Root, &root) && record.BaseStamp == stamp)
 }
 
+/// Whether a record with the asset `recorded` is an update to `asset`: the checksum of the package is the same, the
+/// SHA256 or, in a feed that has none, the SHA1.
+pub fn is_same_asset(recorded: &VelopackAsset, asset: &VelopackAsset) -> bool {
+    if asset.SHA256.is_empty() {
+        recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)
+    } else {
+        recorded.SHA256.eq_ignore_ascii_case(&asset.SHA256)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

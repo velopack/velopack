@@ -62,14 +62,6 @@ fn root_of(locator: &VelopackLocator) -> PathBuf {
     locator.get_root_dir()
 }
 
-fn is_same_asset(recorded: &VelopackAsset, asset: &VelopackAsset) -> bool {
-    if asset.SHA256.is_empty() {
-        recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)
-    } else {
-        recorded.SHA256.eq_ignore_ascii_case(&asset.SHA256)
-    }
-}
-
 /// Downloads the update to `asset` and has the update binary build it, so that it is ready to be applied. With
 /// `ranged`, only the parts of the package that the installed version does not have are downloaded, as long as
 /// the package and the source allow it; otherwise the whole package is. `sleep` waits before a retry.
@@ -90,7 +82,7 @@ pub fn download(
         sender: progress,
         last: Arc::new(Mutex::new(-1)),
     };
-    if store::find_pending(&store, &root).is_some_and(|(_, record)| is_same_asset(&record.Asset, asset)) {
+    if store::find_pending(&store, &root).is_some_and(|(_, record)| store::is_same_asset(&record.Asset, asset)) {
         info!("The update to {} is ready already.", asset.Version);
         progress.send(100);
         return Ok(());

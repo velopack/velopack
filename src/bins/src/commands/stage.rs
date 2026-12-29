@@ -161,14 +161,6 @@ pub fn discard_updates(store: &Path, root: &Path, elevated: bool) {
     run.discard(|_, _| true);
 }
 
-fn is_same_asset(recorded: &VelopackAsset, asset: &VelopackAsset) -> bool {
-    if asset.SHA256.is_empty() {
-        recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)
-    } else {
-        recorded.SHA256.eq_ignore_ascii_case(&asset.SHA256)
-    }
-}
-
 /// Where and as whom a run works.
 struct Run<'a> {
     store: &'a Path,
@@ -187,7 +179,7 @@ impl Run<'_> {
     /// its prepared directory.
     fn find_or_create(&self, app_id: &str, asset: &VelopackAsset) -> Result<(String, Record, PathBuf)> {
         let stamp = store::base_stamp(&self.root);
-        for (id, record) in self.records().filter(|(_, record)| is_same_asset(&record.Asset, asset)) {
+        for (id, record) in self.records().filter(|(_, record)| store::is_same_asset(&record.Asset, asset)) {
             let found = dir::locate(self.store, &id, &self.root);
             let is_usable = match record.State {
                 RecordState::Ready => found.is_some() && record.BaseStamp == stamp,
