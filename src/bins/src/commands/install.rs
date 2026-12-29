@@ -157,7 +157,7 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
         let _ = tx.send(((p as f32) / 100.0 * 90.0) as i16);
     });
     let replaced = staged.and_then(|(id, record, _)| {
-        let replaced = replace(&root, &app, &previous_main_exe, &id, &record, elevated);
+        let replaced = replace(&root, &app, &previous_main_exe, &id, &record);
         // replaced or not, the tree in the prepared directory is not used again
         discard(&store::record_path(&store, &id), record);
         replaced
@@ -197,7 +197,7 @@ fn format_disk_space(bytes: u64) -> String {
 
 /// Puts the new version, which is in the prepared directory with the given id, in the place of the previous one, if
 /// there is one.
-fn replace(root: &Path, app: &Manifest, previous_main_exe: &str, id: &str, record: &Record, elevated: bool) -> Result<()> {
+fn replace(root: &Path, app: &Manifest, previous_main_exe: &str, id: &str, record: &Record) -> Result<()> {
     let dir = root.join(dir::dir_name(id));
     if !dir.join("current").join(&app.main_exe).exists() {
         return Err(SetupError::MainExeMissing {
@@ -211,7 +211,7 @@ fn replace(root: &Path, app: &Manifest, previous_main_exe: &str, id: &str, recor
         // it may have been started again while the package was extracted
         let _ = shared::force_stop_package(root);
     }
-    swap_windows::replace(root, id, &record.BaseStamp, &entries, previous_main_exe, elevated).map_err(|e| {
+    swap_windows::replace(root, id, &record.BaseStamp, &entries, previous_main_exe).map_err(|e| {
         // only a version that is there can be in the way
         if had_previous {
             error!("Failed to replace the existing version: {:#}", e);

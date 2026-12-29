@@ -46,7 +46,7 @@ pub fn recover(store: Option<&Path>, root: &Path, lock_wait: Duration) -> Result
 }
 
 /// The prepared directories at home that belong to the app at `root`.
-fn dirs_of(store: Option<&Path>, root: &Path) -> Vec<PathBuf> {
+pub fn dirs_of(store: Option<&Path>, root: &Path) -> Vec<PathBuf> {
     if cfg!(windows) {
         let Ok(entries) = fs::read_dir(root) else { return Vec::new() };
         return entries

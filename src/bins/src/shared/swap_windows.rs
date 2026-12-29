@@ -1,8 +1,8 @@
 //! The one place where Windows replaces the `current` directory of an app, its stubs and its updater, with what a
 //! prepared directory in the root of the app holds.
 
-use crate::prepared::dir;
 use crate::prepared::files::{Entry, Kind};
+use crate::prepared::{dir, recover};
 use crate::shared::{self, failpoint};
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
@@ -16,10 +16,10 @@ use velopack::{misc, store};
 /// made. The previous version ends up as `old` in the prepared directory, without its manifest and its main
 /// executable `old_main_exe`. When this fails, the previous version is in its place, or it is still whole in the
 /// prepared directory, where a recovery finds it. The caller holds the swap lock of the root.
-pub fn replace(root: &Path, id: &str, base_stamp: &str, entries: &[Entry], old_main_exe: &str, elevated: bool) -> Result<()> {
+pub fn replace(root: &Path, id: &str, base_stamp: &str, entries: &[Entry], old_main_exe: &str) -> Result<()> {
     check_base(root, base_stamp)?;
     let dir = root.join(dir::dir_name(id));
-    discard_others(root, id, elevated);
+    discard_other_backups(root, &dir);
     swap(root, &dir, old_main_exe)?;
     move_stubs_and_updater(root, &dir, entries);
     Ok(())
@@ -34,23 +34,15 @@ pub fn check_base(root: &Path, base_stamp: &str) -> Result<()> {
     Ok(())
 }
 
-/// Makes sure that no prepared directory of `root` other than the one with the given id holds a previous version that
-/// a recovery could put back in the place of the next one. An elevated process deletes those directories: they are
-/// what elevated updates left there, and nobody else may delete them.
-fn discard_others(root: &Path, id: &str, elevated: bool) {
-    let Ok(entries) = fs::read_dir(root) else { return };
-    for entry in entries.flatten() {
-        if !dir::id_of(&entry.file_name()).is_some_and(|other| other != id) {
+/// Makes sure that no prepared directory of `root` other than `dir` holds a previous version that a recovery could put
+/// back in the place of the next one. The directories stay: one can be a download that is not finished.
+fn discard_other_backups(root: &Path, dir: &Path) {
+    for other in recover::dirs_of(None, root) {
+        if other == dir || !recover::has_backup(&other) {
             continue;
         }
-        let other = entry.path();
-        let discarded = if elevated {
-            dir::remove_dir(&other, Some(root), true)
-        } else {
-            remove_file(&store::manifest_path(&other.join("old")))
-        };
-        if let Err(e) = discarded {
-            warn!("Failed to discard what {:?} holds: {:#}", other, e);
+        if let Err(e) = remove_file(&store::manifest_path(&other.join("old"))) {
+            warn!("Failed to discard the previous version in {:?}: {:#}", other, e);
         }
     }
 }
@@ -205,13 +197,13 @@ mod tests {
         let entries = [file_entry(&dir, "updater/Update.exe", "updater 2")];
         let stamp = store::base_stamp(&root);
 
-        let error = replace(&root, ID, "1:1", &entries, "App.exe", false).unwrap_err();
+        let error = replace(&root, ID, "1:1", &entries, "App.exe").unwrap_err();
         assert!(format!("{error:#}").contains("prepared for another version"), "{error:#}");
         assert_eq!(read(root.join("current").join("sq.version")), "1");
         assert_eq!(read(root.join("Update.exe")), "updater 1");
         assert_eq!(read(dir.join("current").join("sq.version")), "2");
 
-        replace(&root, ID, &stamp, &entries, "App.exe", false).unwrap();
+        replace(&root, ID, &stamp, &entries, "App.exe").unwrap();
         assert_eq!(read(root.join("current").join("sq.version")), "2");
         assert_eq!(read(root.join("Update.exe")), "updater 2");
     }
@@ -248,27 +240,23 @@ mod tests {
     #[test]
     fn a_previous_version_in_another_directory_is_never_put_back() {
         let tmp = tempfile::tempdir().unwrap();
-        let (root, _) = app_with_update(tmp.path());
+        let (root, dir) = app_with_update(tmp.path());
         let others = ["a", "b"].map(|digit| root.join(dir::dir_name(&digit.repeat(32))));
         for other in &others {
             write(other.join("old").join("sq.version"), "0");
             write(other.join("old").join("App.exe"), "0");
         }
+        let download = root.join(dir::dir_name(&"c".repeat(32)));
+        write(download.join("ranges.bin"), "a download that is not finished");
         write(root.join(".velopack-other").join("old").join("sq.version"), "not a prepared directory");
 
-        discard_others(&root, ID, false);
+        discard_other_backups(&root, &dir);
         for other in &others {
             assert!(!other.join("old").join("sq.version").exists());
-            assert!(
-                other.join("old").join("App.exe").exists(),
-                "only an elevated process deletes the directory"
-            );
-            write(other.join("old").join("sq.version"), "0");
         }
-        discard_others(&root, ID, true);
-        assert!(others.iter().all(|other| !other.exists()));
 
-        assert_eq!(read(root.join(dir::dir_name(ID)).join("current").join("sq.version")), "2");
+        assert_eq!(read(download.join("ranges.bin")), "a download that is not finished");
+        assert_eq!(read(dir.join("current").join("sq.version")), "2");
         assert_eq!(
             read(root.join(".velopack-other").join("old").join("sq.version")),
             "not a prepared directory"

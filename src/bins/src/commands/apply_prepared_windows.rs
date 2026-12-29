@@ -121,10 +121,12 @@ pub fn apply_elevated_child(update: &Prepared, parent_pid: u32) -> Result<()> {
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf(), None))?;
     let lock = lock_swap(root, true)?;
     replace_or_elevate(&locator, update, lock, HookRunMode::All, true)?;
-    // nobody but an elevated process can delete the directory, which holds the previous version now
-    let dir = root.join(dir::dir_name(update.id));
-    if let Err(e) = dir::remove_dir(&dir, Some(root), true) {
-        warn!("Failed to remove {:?}: {:#}", dir, e);
+    // Nobody but an elevated process can delete the directory, which holds the previous version now, and what earlier
+    // elevated updates left.
+    for dir in recover::dirs_of(None, root) {
+        if let Err(e) = dir::remove_dir(&dir, Some(root), true) {
+            warn!("Failed to remove {:?}: {:#}", dir, e);
+        }
     }
     Ok(())
 }
@@ -158,7 +160,7 @@ fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_m
             return Err(e);
         }
     };
-    let replaced = swap(locator, update, &dir, &entries, hook_mode, elevated);
+    let replaced = swap(locator, update, &dir, &entries, hook_mode);
     if replaced.is_err() && copied {
         // the update is still whole where it was copied from
         remove();
@@ -222,14 +224,7 @@ fn move_or_copy(update: &Prepared, dir: &Path) -> Result<(Vec<Entry>, bool)> {
 }
 
 /// Replaces the app with the update in `dir`, its prepared directory in the root, which holds what `entries` lists.
-fn swap(
-    locator: &VelopackLocator,
-    update: &Prepared,
-    dir: &Path,
-    entries: &[Entry],
-    hook_mode: HookRunMode,
-    elevated: bool,
-) -> Result<VelopackLocator> {
+fn swap(locator: &VelopackLocator, update: &Prepared, dir: &Path, entries: &[Entry], hook_mode: HookRunMode) -> Result<VelopackLocator> {
     let root = update.root;
     let manifest = manifest_of(dir)?;
     let new_locator = locator.clone_self_with_new_manifest(&manifest);
@@ -252,7 +247,7 @@ fn swap(
         }
         let _ = shared::force_stop_package(root);
         let old_main_exe = locator.get_manifest().main_exe;
-        swap_windows::replace(root, update.id, update.base_stamp, entries, &old_main_exe, elevated)?;
+        swap_windows::replace(root, update.id, update.base_stamp, entries, &old_main_exe)?;
 
         // the new version is installed: nothing fails the update from here on
         if !locator.get_is_portable() {
