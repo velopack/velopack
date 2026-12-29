@@ -291,18 +291,18 @@ libraries and Setup already go through a prepared directory.
   hook and shortcuts as before.
   - **Elevated child**: `apply-prepared --elevatedChild --id I --from D --filesSha H --baseStamp B --parentPid P --rootDir R
     --norestart [--silent]`, started with `runas` by the process that holds the app lock and has verified the update. It opens no
-    store and takes no app lock: it recovers, takes the swap lock and, before the app is stopped, takes the update into
-    `R\.velopack-<id>` (`bring_in`). What a killed try left there is deleted and the directory is created new, so it has the
-    rights of the root. It gets the file list of `D`, which must have the SHA-256 `H`, and copies of the listed updater and
-    stubs. Then `D\current` is renamed into it (`adopt::move_dir`), adopted and verified there. When the rename fails (another
-    volume, or a file below it is open), the listed files of the tree are copied instead (`files::copy`, hashing while copying,
-    into new files that are flushed). Until the rename the update is whole in the store, from then on in the root: that is
-    the rule of `dir::locate`. If `D` already is that directory (an elevated download, or an apply that was stopped after its
-    rename), it is adopted, verified and used in place. `replace` deletes the directory when it could not be made ready, and a
-    copy whose swap failed; one that was moved or used in place stays for the next apply, because it is the only one. After the
-    swap the child deletes it, and the parent marks the record `Garbage` and deletes the store directory. A process that can
-    write the root does the same in-process when the directory is in `areas`, and every elevated process adopts and verifies a
-    directory that it applies in place.
+    store and takes no app lock: it recovers, takes the swap lock, requires the app to have the stamp `B` and, before the app is
+    stopped, takes the update into `R\.velopack-<id>` (`bring_in`). What a killed try left there is deleted and the directory is
+    created new, so it has the rights of the root. It gets the file list of `D`, which must have the SHA-256 `H`, and copies of
+    the listed updater and stubs. Then `D\current` is renamed into it (`adopt::move_dir`), adopted and verified there. When the
+    rename fails (another volume, or a file below it is open), the listed files of the tree are copied instead (`files::copy`,
+    hashing while copying, into new files that are flushed). Until the rename the update is whole in the store, from then on in
+    the root: that is the rule of `dir::locate`. If `D` already is that directory (an elevated download, or an apply that was
+    stopped after its rename), it is adopted, verified and used in place. `replace` deletes the directory when it could not be
+    made ready, and a copy whose swap failed; one that was moved or used in place stays for the next apply, because it is the only
+    one. After the swap the child deletes it, and the parent marks the record `Garbage` and deletes the store directory. A process
+    that can write the root does the same in-process when the directory is in `areas`, and every elevated process adopts and
+    verifies a directory that it applies in place.
   - **Adopt** (`prepared/adopt.rs`, the only unsafe code of the swap): a rename keeps the owner and the access list that the
     user gave, so `adopt` gives `current` and everything below it, parents first, those of a folder and a file that it creates in
     the prepared directory for a moment (`SetKernelObjectSecurity` on the handle of each entry; on a volume without access lists

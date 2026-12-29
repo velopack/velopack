@@ -148,6 +148,8 @@ fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_m
             warn!("Failed to remove {:?}: {:#}", dir, e);
         }
     };
+    // an elevated process starts after a prompt, and nothing is put into the root for an app that was replaced meanwhile
+    swap_windows::check_base(root, update.base_stamp)?;
     let (entries, copied) = match bring_in(update, &dir, elevated) {
         Ok(brought) => brought,
         Err(e) => {

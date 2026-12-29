@@ -17,14 +17,20 @@ use velopack::{misc, store};
 /// executable `old_main_exe`. When this fails, the previous version is in its place, or it is still whole in the
 /// prepared directory, where a recovery finds it. The caller holds the swap lock of the root.
 pub fn replace(root: &Path, id: &str, base_stamp: &str, entries: &[Entry], old_main_exe: &str, elevated: bool) -> Result<()> {
-    ensure!(
-        store::base_stamp(root) == base_stamp,
-        "The update was prepared for another version of the app than the one at {root:?}."
-    );
+    check_base(root, base_stamp)?;
     let dir = root.join(dir::dir_name(id));
     discard_others(root, id, elevated);
     swap(root, &dir, old_main_exe)?;
     move_stubs_and_updater(root, &dir, entries);
+    Ok(())
+}
+
+/// Fails unless the app at `root` has the stamp `base_stamp`: an update is only for the version that it was made for.
+pub fn check_base(root: &Path, base_stamp: &str) -> Result<()> {
+    ensure!(
+        store::base_stamp(root) == base_stamp,
+        "The update was prepared for another version of the app than the one at {root:?}."
+    );
     Ok(())
 }
 

@@ -344,6 +344,16 @@ fn the_elevated_child_installs_a_copy_of_a_tree_that_it_cannot_move() {
 }
 
 #[test]
+fn nothing_is_taken_into_the_root_of_an_app_that_the_update_was_not_made_for() {
+    let update = in_store(portable_update());
+    let record = update.record().unwrap();
+    let error = elevated_child_with(&update, &record.FilesSHA256, "1:1").unwrap_err();
+    assert!(format!("{error:#}").contains("prepared for another version"), "{error:#}");
+    assert!(!dir_in_root(&update).exists(), "a directory is left in the root");
+    assert!(update.dir.join("current").exists(), "the tree was moved");
+}
+
+#[test]
 fn a_tree_that_was_moved_is_checked_in_the_root_before_it_is_applied() {
     let update = in_store(portable_update());
     let before = update.installed();
