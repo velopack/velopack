@@ -1,5 +1,5 @@
 use crate::shared::{self, OperationWait};
-use anyhow::{bail, Result};
+use anyhow::{anyhow, Result};
 use std::{ffi::OsString, path::PathBuf};
 use velopack::{constants, locator, locator::VelopackLocator};
 
@@ -34,7 +34,7 @@ pub fn apply(
     let packages_dir = locator.get_packages_dir();
     let package = package.cloned().or_else(|| locator::find_latest_full_package(&packages_dir).map(|x| x.0));
 
-    match package {
+    let applied = match package {
         Some(package) => {
             info!(
                 "Getting ready to apply package to {} ver {}: {:?}",
@@ -42,31 +42,39 @@ pub fn apply(
                 locator.get_manifest_version_full_string(),
                 package
             );
-            match apply_package_impl(locator, &package, hook_mode) {
-                Ok(applied_locator) => {
-                    info!(
-                        "Package version {} applied successfully.",
-                        applied_locator.get_manifest_version_full_string()
-                    );
-                    // if successful, we want to restart the new version of the app, which could have different metadata
-                    if restart {
-                        shared::start_package(&applied_locator, exe_args, Some(constants::HOOK_ENV_RESTART))?;
-                    }
-                    Ok(applied_locator)
-                }
-                Err(e) => {
-                    if restart {
-                        shared::start_package(locator, exe_args, Some(constants::HOOK_ENV_RESTART))?;
-                    }
-                    bail!("Error applying package: {}", e);
-                }
-            }
+            apply_package_impl(locator, &package, hook_mode).map_err(|e| anyhow!("Error applying package: {}", e))
         }
-        None => {
-            if restart {
-                shared::start_package(locator, exe_args, Some(constants::HOOK_ENV_RESTART))?;
-            }
-            bail!("Failed to locate full package to apply. Please provide with the --package {{path}} argument");
+        None => Err(anyhow!(
+            "Failed to locate full package to apply. Please provide with the --package {{path}} argument"
+        )),
+    };
+    if let Ok(applied_locator) = &applied {
+        info!(
+            "Package version {} applied successfully.",
+            applied_locator.get_manifest_version_full_string()
+        );
+    }
+    restart_after(locator, restart, exe_args, applied)
+}
+
+/// The exit rule of every apply: when a restart was asked for, the app is started again whatever became of the update,
+/// as the new version if `applied` has one. An app that is started this way does not apply an update by itself, so an
+/// update that fails cannot loop.
+pub(super) fn restart_after(
+    locator: &VelopackLocator,
+    restart: bool,
+    exe_args: Option<Vec<OsString>>,
+    applied: Result<VelopackLocator>,
+) -> Result<VelopackLocator> {
+    if restart {
+        // the new version of the app can have other metadata
+        let installed = applied.as_ref().unwrap_or(locator);
+        let started = shared::start_package(installed, exe_args, Some(constants::HOOK_ENV_RESTART));
+        if applied.is_ok() {
+            started?;
+        } else if let Err(e) = started {
+            error!("Failed to start the app again: {}", e);
         }
     }
+    applied
 }
