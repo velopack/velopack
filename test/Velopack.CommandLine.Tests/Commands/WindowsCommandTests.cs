@@ -142,18 +142,21 @@ public class PackWindowsCommandTests : ReleaseCommandTests<WindowsPackCommand>
         Assert.False(Find("--packId").Required);
     }
 
-    [Fact]
-    public void PackId_WithInvalidNuGetId_FailsValidation()
+    [Theory]
+    [InlineData("$42@")]
+    [InlineData(".")]
+    [InlineData("..")]
+    public void PackId_WithInvalidNuGetId_FailsValidation(string packId)
     {
         DirectoryInfo packDir = CreateTempDirectory();
         CreateTempFile(packDir);
 
-        var options = ParseAndMap($"--packId $42@ -v 1.0.0 -p \"{packDir.FullName}\" -e main.exe");
+        var options = ParseAndMap($"--packId {packId} -v 1.0.0 -p \"{packDir.FullName}\" -e main.exe");
         var result = Validate(options);
 
         var error = Assert.Single(result.Errors, e => e.PropertyName == "PackId");
         Assert.StartsWith("packId is an invalid NuGet package id", error.ErrorMessage);
-        Assert.Contains("$42@", error.ErrorMessage);
+        Assert.Contains($"'{packId}'", error.ErrorMessage);
     }
 
     [Theory]

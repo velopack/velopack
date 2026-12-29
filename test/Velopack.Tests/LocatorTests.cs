@@ -1,6 +1,7 @@
 using System.Text;
 using Velopack.Core;
 using Velopack.Locators;
+using Velopack.NuGet;
 using Velopack.Staging;
 using Velopack.Util;
 
@@ -122,6 +123,26 @@ public class LocatorTests
         Assert.Equal(Path.Combine(rootDir, "Update.exe"), locator.UpdateExePath);
         Assert.Equal(StorePaths.GetDefaultStoreDir(), locator.PackagesDir);
         Assert.Equal([Path.Combine(rootDir, "current")], Directory.GetDirectories(rootDir));
+    }
+
+    [Theory]
+    [InlineData("My.App-1", true)]
+    [InlineData("My App", true)]
+    [InlineData("..App", true)]
+    [InlineData("", false)]
+    [InlineData(".", false)]
+    [InlineData("..", false)]
+    [InlineData("a/b", false)]
+    [InlineData("/a", false)]
+    [InlineData("a\\b", false)]
+    [InlineData("C:a", false)]
+    public void PackageIdIsAPlainName(string id, bool valid)
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var dir);
+        var file = Path.Combine(dir, CoreUtil.SpecVersionFileName);
+        File.WriteAllText(file, $"<package><metadata><id>{id}</id><version>1.0.0</version></metadata></package>");
+        Assert.Equal(valid, PackageManifest.TryParseFromFile(file, out var manifest));
+        if (valid) Assert.Equal(id, manifest!.Id);
     }
 
     [Fact]

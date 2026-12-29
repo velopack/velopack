@@ -60,7 +60,17 @@ namespace Velopack.Util
         }
 
         /// <summary>
-        /// Escapes file name such that the file name is safe for writing to disk in the packages folder
+        /// Whether <paramref name="name"/> is the name of one file or directory, so that what it is joined to contains the result.
+        /// Both separators count on every OS.
+        /// </summary>
+        public static bool IsPlainName(string name)
+        {
+            return name is not ("" or "." or "..") && name.IndexOfAny(new[] { '/', '\\', ':' }) == -1;
+        }
+
+        /// <summary>
+        /// The last segment of <paramref name="fileName"/>, without characters that a file name cannot have. The result is always
+        /// the name of a file in the folder that it is joined to.
         /// </summary>
         public static string GetSafeFilename(string fileName)
         {

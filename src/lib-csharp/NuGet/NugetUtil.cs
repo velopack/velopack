@@ -34,7 +34,7 @@ namespace Velopack.NuGet
         }
 
         public static bool IsValidNuGetId(string id)
-            => System.Text.RegularExpressions.Regex.IsMatch(id, @"^[\w\.-]*$");
+            => id is not ("." or "..") && System.Text.RegularExpressions.Regex.IsMatch(id, @"^[\w\.-]*$");
 
         public static void ThrowIfVersionNotSemverCompliant(string version)
         {

@@ -93,7 +93,7 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
         var mainSearchPaths = GetMainExeSearchPaths(packDirectory, mainExeName);
         string mainExePath = null;
         foreach (var path in mainSearchPaths) {
-            if (File.Exists(path)) {
+            if (File.Exists(path) && PathUtil.IsFileInDirectory(path, packDirectory)) {
                 mainExePath = path;
                 break;
             }
