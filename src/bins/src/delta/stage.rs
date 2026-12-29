@@ -7,7 +7,7 @@ use super::index::{stub_name, ChunkIndex, Disposition, IndexChunk, IndexFile, MA
 use super::inflate::decode_chunk;
 use super::ranges::{self, Ranges};
 use crate::prepared::files::{self, Entry, Kind};
-use crate::shared::failpoint;
+use crate::shared::{self, failpoint};
 use anyhow::Result;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -83,8 +83,8 @@ pub fn from_bundle(dir: &Path, bundle: &BundleZip, progress: &dyn Fn(i16)) -> Re
     extract(bundle, &part, progress)?;
     for name in files::LISTED {
         if part.join(name).exists() {
-            // on Windows the rename fails while another process reads a file that was just written
-            retry_io(|| fs::rename(part.join(name), dir.join(name)))?;
+            // on Windows the rename fails while antivirus reads any of the files that were just written
+            shared::retry_io_ex(|| fs::rename(part.join(name), dir.join(name)), 500, 30)?;
         }
     }
     files::list(dir)
