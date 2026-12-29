@@ -72,7 +72,7 @@ namespace Velopack.Staging
                 if (!run.IsSupported) {
                     _log.Info("The updater of this app is older than this version of the library, so it gets the whole package.");
                     await new LegacyUpdater(_locator)
-                        .DownloadAsync(asset, package => DownloadPackageAsync(asset, package, fetchProgress, cancelToken))
+                        .DownloadAsync(asset, VerifyPackage, package => DownloadPackageAsync(asset, package, fetchProgress, cancelToken))
                         .ConfigureAwait(false);
                     progress(100);
                     return;

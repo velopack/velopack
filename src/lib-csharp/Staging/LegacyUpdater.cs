@@ -22,6 +22,9 @@ namespace Velopack.Staging
         /// <summary> Where a package can be, the preferred place first. </summary>
         private readonly List<string> _folders = new();
 
+        /// <summary> The one of the folders that is in the root of the app, which only Windows has. </summary>
+        private readonly string? _folderInRoot;
+
         public LegacyUpdater(IVelopackLocator locator) : this(locator, IsElevated())
         {
         }
@@ -30,7 +33,7 @@ namespace Velopack.Staging
         {
             _locator = locator;
             var root = VelopackRuntimeInfo.IsWindows ? StorePaths.GetRoot(locator) : null;
-            if (root != null) _folders.Add(Path.Combine(root, ".velopack-legacy"));
+            if (root != null) _folders.Add(_folderInRoot = Path.Combine(root, ".velopack-legacy"));
             // an elevated process installs nothing from a place that the user can write
             if (root == null || !elevated) {
                 _folders.Add(Path.Combine(StorePaths.GetAppDir(StorePaths.GetStoreDir(locator), locator.AppId!), "legacy"));
@@ -47,39 +50,56 @@ namespace Velopack.Staging
         public VelopackAsset? FindPending()
         {
             return _folders.SelectMany(GetPackages)
-                .Where(asset => asset.Type == VelopackAssetType.Full && asset.Version > _locator.CurrentlyInstalledVersion)
+                .Where(asset => asset.Version > _locator.CurrentlyInstalledVersion)
                 .OrderByDescending(asset => asset.Version)
                 .FirstOrDefault();
         }
 
         /// <summary>
-        /// Downloads the package of <paramref name="asset"/> with <paramref name="download"/>, which gets the path to write. On
-        /// Windows its updater is extracted beside it, because that one has to install it.
+        /// Downloads the package of <paramref name="asset"/> with <paramref name="download"/>, which gets the path to write,
+        /// unless it is there already and <paramref name="verify"/> accepts it. On Windows its updater is extracted too, because
+        /// that one has to install it.
         /// </summary>
-        public async Task DownloadAsync(VelopackAsset asset, Func<string, Task> download)
+        public async Task DownloadAsync(VelopackAsset asset, Func<string, Task> verify, Func<string, Task> download)
         {
-            if (FindPackage(asset) is { } existing) {
-                _locator.Log.Info($"The package is already there: '{existing}'.");
-                return;
+            var package = FindPackage(asset) ?? GetPackagePath(MakeFolder(), asset);
+            if (!await IsPackageAsync(package, verify).ConfigureAwait(false)) {
+                await download(package).ConfigureAwait(false);
             }
 
-            var package = GetPackagePath(MakeFolder(), asset);
-            await download(package).ConfigureAwait(false);
             DeletePackagesExcept(package);
             if (VelopackRuntimeInfo.IsWindows) {
+                // In the root it takes the place of the installed updater, because one that is too old to know --rootDir
+                // finds the app only from there.
+                var folder = Path.GetDirectoryName(package)!;
+                bool inRoot = _folderInRoot != null && PathUtil.FullPathEquals(folder, _folderInRoot);
+                var updaterPath = inRoot ? StorePaths.OrNull(() => _locator.UpdateExePath) : Path.Combine(folder, "Update.exe");
                 try {
                     var updater = new ZipPackage(package, loadUpdateExe: true).UpdateExeBytes;
-                    if (updater != null) File.WriteAllBytes(GetUpdaterPath(package), updater);
+                    if (updater != null && updaterPath != null) File.WriteAllBytes(updaterPath, updater);
                 } catch (Exception ex) {
                     _locator.Log.Error(ex, "Failed to extract the updater of the package.");
                 }
             }
         }
 
-        /// <summary> The updater that installs <paramref name="package"/>: the one that was extracted from it, or the installed one. </summary>
+        /// <summary> Whether the file is there and is the package: a release can be published again under the same name. </summary>
+        private async Task<bool> IsPackageAsync(string package, Func<string, Task> verify)
+        {
+            if (!File.Exists(package)) return false;
+            try {
+                await verify(package).ConfigureAwait(false);
+                return true;
+            } catch (Exception ex) {
+                _locator.Log.Warn(ex, $"The package '{package}' is not the one of the feed, so it is downloaded again.");
+                return false;
+            }
+        }
+
+        /// <summary> The updater that installs <paramref name="package"/>: the one that was extracted beside it, or the installed one. </summary>
         public string? GetUpdater(string package)
         {
-            var extracted = GetUpdaterPath(package);
+            var extracted = Path.Combine(Path.GetDirectoryName(package)!, "Update.exe");
             return File.Exists(extracted) ? extracted : StorePaths.OrNull(() => _locator.UpdateExePath);
         }
 
@@ -141,8 +161,6 @@ namespace Velopack.Staging
 
         // the feed decides the file name, which must not lead out of the folder
         private static string GetPackagePath(string folder, VelopackAsset asset) => Path.Combine(folder, PathUtil.GetSafeFilename(asset.FileName));
-
-        private static string GetUpdaterPath(string package) => Path.Combine(Path.GetDirectoryName(package)!, "Update.exe");
 
         private static bool IsElevated()
         {

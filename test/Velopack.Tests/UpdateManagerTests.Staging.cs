@@ -346,10 +346,10 @@ public partial class UpdateManagerTests
         um.WaitExitThenApplyUpdates(null, silent: false, restart: false, ["ignored"]);
         Assert.All(app.Locator.Started, started => Assert.Equal(app.Locator.UpdateExePath, started.Exe));
         Assert.Equal(
-            ["--silent", "apply-prepared", "--id", id, "--storeDir", app.Store, "--rootDir", app.Root, "--", "--restarted", "x y"],
+            ["--silent", "apply-prepared", "--id", id, "--rootDir", app.Root, "--storeDir", app.Store, "--", "--restarted", "x y"],
             app.Locator.Started[0].Args);
         Assert.Equal(
-            ["apply-prepared", "--id", id, "--storeDir", app.Store, "--rootDir", app.Root, "--waitPid", "4242", "--norestart"],
+            ["apply-prepared", "--id", id, "--waitPid", "4242", "--norestart", "--rootDir", app.Root, "--storeDir", app.Store],
             app.Locator.Started[1].Args);
 
         // the updater reads them as they are meant. For another root it stops when it looks for the app.
@@ -376,7 +376,7 @@ public partial class UpdateManagerTests
 
         // without a name the app is only restarted
         um.ApplyUpdatesAndRestart(null);
-        Assert.Equal(["apply", "--rootDir", app.Root], Assert.Single(app.Locator.Started).Args);
+        Assert.Equal(["apply", "--root", app.Root], Assert.Single(app.Locator.Started).Args);
         Assert.Equal(0, app.Locator.ExitCode);
 
         // the same version, but published again since
@@ -456,7 +456,8 @@ public partial class UpdateManagerTests
     public async Task OldUpdaterGetsAWholePackage()
     {
         using var app = new InstalledApp(_output);
-        var locator = new RecordingLocator(app.Store, null, app.Root, null, app.Locator.Log);
+        var installedUpdater = Path.Combine(app.Dir, "Update.exe");
+        var locator = new RecordingLocator(app.Store, null, app.Root, installedUpdater, app.Locator.Log);
         var source = new ScriptedSource(app.Asset, app.Package);
         var um = app.Configure(new UpdateManager(source, null, locator));
         var folder = VelopackRuntimeInfo.IsWindows
@@ -467,21 +468,29 @@ public partial class UpdateManagerTests
         File.WriteAllText(Path.Combine(folder, "Other-0.9.5-full.nupkg"), "");
 
         await app.DownloadAsync(um);
-        Assert.Equal([package], Directory.GetFiles(folder, "*.nupkg"));
+        Assert.Equal([package], Directory.GetFiles(folder));
         Assert.Equal(0, source.RangeCalls);
         Assert.Equal(1, source.WholeDownloads);
         Assert.Equal(app.Asset.Version, um.UpdatePendingRestart?.Version);
+
+        // on Windows the updater of the package has to install it, so it has taken the place of the installed one
+        Assert.Equal(VelopackRuntimeInfo.IsWindows, File.Exists(installedUpdater));
+        File.Delete(installedUpdater);
+
+        // the package is downloaded again only when it is not the one of the feed
         await app.DownloadAsync(um);
         Assert.Equal(1, source.WholeDownloads);
+        File.WriteAllText(package, "the release was published again");
+        await app.DownloadAsync(um);
+        Assert.Equal(2, source.WholeDownloads);
+        Assert.Equal(app.Package, File.ReadAllBytes(package));
 
-        // the package is installed by its own updater on Windows, elsewhere by the installed one
-        var updater = Path.Combine(folder, "Update.exe");
-        Assert.Equal(VelopackRuntimeInfo.IsWindows, File.Exists(updater));
+        // the places come last, for the updaters that do not know them
         locator = new RecordingLocator(app.Store, null, app.Root, app.Locator.UpdateExePath, app.Locator.Log);
         RunVelopackApp(locator);
         var (exe, args) = Assert.Single(locator.Started);
-        Assert.Equal(VelopackRuntimeInfo.IsWindows ? updater : app.Locator.UpdateExePath, exe);
-        Assert.Equal(["apply", "--package", package, "--packageDir", folder, "--rootDir", app.Root], args);
+        Assert.Equal(app.Locator.UpdateExePath, exe);
+        Assert.Equal(["apply", "--package", package, "--root", app.Root, "--packageDir", folder], args);
         Assert.Equal(0, locator.ExitCode);
 
         // a download of another process is not disturbed
@@ -504,13 +513,20 @@ public partial class UpdateManagerTests
         var inStore = Directory.CreateDirectory(Path.Combine(app.Store, "apps", InstalledApp.AppId, "legacy")).FullName;
         File.WriteAllBytes(Path.Combine(inStore, app.Asset.FileName), app.Package);
 
-        Assert.NotNull(new LegacyUpdater(app.Locator, elevated: false).FindPending());
+        var normal = new LegacyUpdater(app.Locator, elevated: false);
+        Assert.NotNull(normal.FindPending());
         var elevated = new LegacyUpdater(app.Locator, elevated: true);
         Assert.Null(elevated.FindPending());
         Assert.Null(elevated.FindPackage(app.Asset));
 
+        // outside the root the updater of the package is beside it, and the installed one stays
+        var installedUpdater = File.ReadAllBytes(app.Locator.UpdateExePath!);
+        await normal.DownloadAsync(app.Asset, _ => Task.CompletedTask, _ => throw new InvalidOperationException("It is there."));
+        Assert.Equal(Path.Combine(inStore, "Update.exe"), normal.GetUpdater(Path.Combine(inStore, app.Asset.FileName)));
+        Assert.Equal(installedUpdater, File.ReadAllBytes(app.Locator.UpdateExePath!));
+
         // its own download is in the root
-        await elevated.DownloadAsync(app.Asset, path => File.WriteAllBytesAsync(path, app.Package));
+        await elevated.DownloadAsync(app.Asset, _ => Task.CompletedTask, path => File.WriteAllBytesAsync(path, app.Package));
         Assert.True(File.Exists(Path.Combine(app.Root, ".velopack-legacy", app.Asset.FileName)));
         Assert.NotNull(elevated.FindPending());
     }

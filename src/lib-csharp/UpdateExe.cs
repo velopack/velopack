@@ -70,24 +70,26 @@ namespace Velopack
             var updatePath = StorePaths.OrNull(() => locator.UpdateExePath);
             var args = new List<string>();
             if (silent) args.Add("--silent");
+            var places = new List<string>();
 
             var pending = PendingUpdate.Find(locator);
             if (pending != null && (toApply == null || pending.IsFor(toApply))) {
-                args.AddRange(new[] { "apply-prepared", "--id", pending.Id, "--storeDir", store });
+                args.AddRange(new[] { "apply-prepared", "--id", pending.Id });
+                places.AddRange(new[] { "--rootDir", locator.RootAppDir!, "--storeDir", store });
             } else {
                 args.Add("apply");
+                // an updater from before --rootDir knows the root under this name
+                places.AddRange(new[] { "--root", locator.RootAppDir! });
                 var legacy = new LegacyUpdater(locator);
                 toApply ??= legacy.FindPending();
                 if (toApply != null) {
                     var package = legacy.FindPackage(toApply)
                         ?? throw new InvalidOperationException($"The update {toApply.Version} was not downloaded, or not for the installed version.");
-                    args.AddRange(new[] { "--package", package, "--packageDir", Path.GetDirectoryName(package)! });
+                    args.AddRange(new[] { "--package", package });
+                    places.AddRange(new[] { "--packageDir", Path.GetDirectoryName(package)! });
                     updatePath = legacy.GetUpdater(package);
                 }
             }
-
-            args.Add("--rootDir");
-            args.Add(locator.RootAppDir!);
 
             if (waitPid > 0) {
                 args.Add("--waitPid");
@@ -95,6 +97,9 @@ namespace Velopack
             }
 
             if (!restart) args.Add("--norestart"); // restarting is now the default Update.exe behavior
+
+            // an updater that is too old to know one of these reads no argument after it, so they come last
+            args.AddRange(places);
 
             if (restart && restartArgs != null && restartArgs.Length > 0) {
                 args.Add("--");
