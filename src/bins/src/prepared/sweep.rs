@@ -63,17 +63,18 @@ fn sweep_record(store: &Path, id: &str, listed: &Record, elevated: bool, now: Sy
 fn is_garbage(store: &Path, id: &str, record: &Record, age: Duration) -> bool {
     let root = Path::new(&record.Root);
     let abandoned = age > ABANDONED_AFTER;
+    let exists = root.try_exists();
     match record.State {
         RecordState::Garbage => true,
         // The app was uninstalled, moved or deleted. Without its folder too, the disk is not connected: the update is
         // kept, and only what it has in the store goes in the end.
-        _ if !root.exists() => {
+        _ if matches!(exists, Ok(false)) => {
             let folder_exists = root.parent().is_some_and(|folder| folder.exists());
             folder_exists || (abandoned && dir::areas(store).join(dir::dir_name(id)).exists())
         }
         RecordState::Downloading => abandoned,
-        // applied, or the app was replaced by something else
-        RecordState::Ready => record.BaseStamp != store::base_stamp(root),
+        // Applied, or the app was replaced by something else. An app that cannot be looked at keeps its update.
+        RecordState::Ready => exists.is_ok() && record.BaseStamp != store::base_stamp(root),
     }
 }
 

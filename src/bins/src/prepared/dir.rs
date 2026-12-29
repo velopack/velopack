@@ -89,10 +89,11 @@ pub fn remove(store: &Path, id: &str, root: &Path, elevated: bool) -> Result<()>
     for (dir, root) in places.iter().zip([None, Some(root)]) {
         remove_dir(dir, root, elevated)?;
     }
-    // The record goes only when it is certain that no directory is left. Without the folder of the root (a disk that is
-    // not connected) nobody can look for the one at home.
+    // The record goes only when it is certain that no directory is left: an error other than "not found" does not say
+    // so. Without the folder of the root (a disk that is not connected) nobody can look for the one at home.
+    let is_gone = |dir: &PathBuf| fs::symlink_metadata(dir).is_err_and(|e| e.kind() == ErrorKind::NotFound);
     let can_look_at_home = root.parent().is_some_and(|folder| folder.exists());
-    if can_look_at_home && places.iter().all(|dir| fs::symlink_metadata(dir).is_err()) {
+    if can_look_at_home && places.iter().all(is_gone) {
         match fs::remove_file(store::record_path(store, id)) {
             Err(e) if e.kind() != ErrorKind::NotFound => return Err(e.into()),
             _ => {}

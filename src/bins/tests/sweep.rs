@@ -445,6 +445,23 @@ fn an_update_on_a_disk_that_is_not_connected_is_kept() {
     assert!(!in_store.exists());
 }
 
+/// Only "not found" says that an app or a directory is gone. Here the folder of the app is a file, which is another
+/// error.
+#[cfg(unix)]
+#[test]
+fn what_cannot_be_looked_at_is_not_taken_for_gone() {
+    let (tmp, store) = setup();
+    let folder = store::resolve_root(tmp.path()).join("apps");
+    fs::write(&folder, "not a folder").unwrap();
+    let root = folder.join(APP);
+    for state in [RecordState::Ready, RecordState::Garbage] {
+        let id = store::new_id();
+        record(&root, APP, state).write(&store::record_path(&store, &id)).unwrap();
+        sweep(&store, None, false, a_month_later());
+        assert_eq!(state_of(&store, &id), Some(state));
+    }
+}
+
 #[test]
 fn a_record_of_another_format_and_its_directories_are_left_alone() {
     let (tmp, store) = setup();
