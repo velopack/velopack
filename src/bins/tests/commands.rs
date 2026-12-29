@@ -65,6 +65,10 @@ pub fn test_install_apply_uninstall() {
     assert!(tmp_buf.join("Update.exe").exists());
     assert!(tmp_buf.join("current").join("AvaloniaCrossPlat.exe").exists());
     assert!(tmp_buf.join("current").join("sq.version").exists());
+    // the package is not kept, and nothing of the install is left
+    assert!(!tmp_buf.join("packages").exists());
+    assert!(prepared_dirs(&tmp_buf).is_empty());
+    assert!(velopack::store::read_records(store.path()).is_empty());
 
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
     assert_eq!(app_id, locator.get_manifest_id());
@@ -107,6 +111,7 @@ pub fn test_install_apply_uninstall() {
 #[serial_test::file_serial(shortcuts)]
 pub fn test_install_preserve_symlinks() {
     dialogs::set_silent(true);
+    let _store = test_store();
     let fixtures = find_fixtures();
     let pkg_name = "Test.Squirrel-App-1.0.0-symlinks-full.nupkg";
     let nupkg = fixtures.join(pkg_name);
@@ -130,6 +135,103 @@ pub fn test_install_preserve_symlinks() {
         "hello",
         fs::read_to_string(tmp_buf.join("current").join("other").join("sym.txt")).unwrap()
     );
+}
+
+/// Setup over an existing install replaces the app and what marks or belongs to the previous install, and leaves the
+/// rest of the root alone.
+#[cfg(target_os = "windows")]
+#[test]
+#[serial_test::file_serial(shortcuts)]
+pub fn test_install_over_an_existing_install() {
+    dialogs::set_silent(true);
+    let store = test_store();
+    let fixtures = find_fixtures();
+    let tmp_dir = tempdir().unwrap();
+    let root = tmp_dir.path().join("app");
+    let install = |version: &str| {
+        let package = fixtures.join(format!("AvaloniaCrossPlat-{version}-win-full.nupkg"));
+        commands::install(&mut load_bundle_from_file(package).unwrap(), Some(&root), None, None).unwrap();
+        auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap()
+    };
+    install("1.0.11");
+    for marker in [".msi-installed", ".portable"] {
+        fs::write(root.join(marker), "").unwrap();
+    }
+    fs::create_dir_all(root.join("packages")).unwrap();
+    fs::write(root.join("packages").join("AvaloniaCrossPlat-1.0.11-full.nupkg"), "a package").unwrap();
+    fs::create_dir_all(root.join("app-1.0.0")).unwrap();
+    fs::write(root.join("settings.json"), "of the user").unwrap();
+
+    let locator = install("1.0.15");
+    assert_eq!(semver::Version::parse("1.0.15").unwrap(), locator.get_manifest_version());
+    assert!(!locator.get_is_portable() && !locator.get_is_msi_install());
+    assert!(!root.join("packages").exists() && !root.join("app-1.0.0").exists());
+    assert_eq!(fs::read_to_string(root.join("settings.json")).unwrap(), "of the user");
+    assert!(prepared_dirs(&root).is_empty());
+    assert!(velopack::store::read_records(store.path()).is_empty());
+    commands::uninstall(&locator, false).unwrap();
+}
+
+/// Runs Setup with the package of the given version, up to the kill point if one is given.
+#[cfg(all(target_os = "windows", feature = "windows", debug_assertions))]
+fn run_setup(version: &str, root: &Path, kill_point: &str) -> std::process::Output {
+    let package = find_fixtures().join(format!("AvaloniaCrossPlat-{version}-win-full.nupkg"));
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_setup"));
+    command.arg("--silent").arg("--debug").arg(package).arg("--installto").arg(root);
+    command.env("VELOPACK_FAILPOINT", kill_point).output().unwrap()
+}
+
+/// A Setup that was killed leaves an app that is whole, or that the next command of its updater makes whole, and the
+/// next Setup removes what the killed one prepared.
+#[cfg(all(target_os = "windows", feature = "windows", debug_assertions))]
+#[test]
+#[serial_test::file_serial(shortcuts)]
+pub fn test_setup_that_was_killed() {
+    use shared::failpoint::EXIT_CODE;
+
+    dialogs::set_silent(true);
+    let store = test_store();
+    let tmp_dir = tempdir().unwrap();
+    let root = tmp_dir.path().join("app");
+    let installed_version = || {
+        let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap();
+        locator.get_manifest_version_full_string()
+    };
+    let assert_nothing_left = || {
+        assert!(prepared_dirs(&root).is_empty());
+        assert!(velopack::store::read_records(store.path()).is_empty());
+    };
+
+    // before the swap of a first install
+    assert_eq!(run_setup("1.0.11", &root, "directory-created").status.code(), Some(EXIT_CODE));
+    assert!(!root.join("current").exists());
+    assert_eq!(prepared_dirs(&root).len(), 1);
+    assert!(run_setup("1.0.11", &root, "").status.success());
+    assert_eq!(installed_version(), "1.0.11");
+    assert_nothing_left();
+
+    // before the swap of an install over that one
+    assert_eq!(run_setup("1.0.15", &root, "directory-created").status.code(), Some(EXIT_CODE));
+    assert_eq!(installed_version(), "1.0.11");
+
+    // between its two renames
+    assert_eq!(run_setup("1.0.15", &root, "between-renames").status.code(), Some(EXIT_CODE));
+    assert!(!root.join("current").exists());
+    let mut sweep = std::process::Command::new(env!("CARGO_BIN_EXE_update"));
+    sweep
+        .args(["sweep", "--silent"])
+        .arg("--rootDir")
+        .arg(&root)
+        .arg("--storeDir")
+        .arg(store.path());
+    assert!(sweep.output().unwrap().status.success());
+    assert_eq!(installed_version(), "1.0.11");
+
+    assert!(run_setup("1.0.15", &root, "").status.success());
+    assert_eq!(installed_version(), "1.0.15");
+    assert_nothing_left();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap();
+    commands::uninstall(&locator, false).unwrap();
 }
 
 /// Copies the nupkg at `src` to `dest`, inserting `<channel>{channel}</channel>` into its nuspec.
@@ -169,6 +271,7 @@ fn remove_avalonia_shortcut() {
 #[serial_test::file_serial(shortcuts)]
 pub fn test_install_channel_override_patches_manifest() {
     dialogs::set_silent(true);
+    let _store = test_store();
     let fixtures = find_fixtures();
 
     let tmp_dir = tempdir().unwrap();
@@ -193,6 +296,7 @@ pub fn test_install_channel_override_patches_manifest() {
 #[serial_test::file_serial(shortcuts)]
 pub fn test_install_channel_override_without_channel_element_is_non_fatal() {
     dialogs::set_silent(true);
+    let _store = test_store();
     let fixtures = find_fixtures();
     // this fixture's nuspec has no <channel> element; the override cannot apply but the
     // install must still succeed

@@ -1,8 +1,13 @@
+use super::apply_prepared::{discard, lock_app, remove_garbage};
+use super::stage_bundle;
+use crate::prepared::{dir, files, recover};
 use crate::setup_errors::SetupError;
+use crate::shared::swap_windows;
 use crate::{dialogs, shared, windows};
-use velopack::constants;
+use velopack::bundle::{BundleZip, Manifest};
 use velopack::locator::*;
-use velopack::{bundle::BundleZip, wide_strings::string_to_wide, windows_channel_tag};
+use velopack::store::{self, Record};
+use velopack::{constants, wide_strings::string_to_wide, windows_channel_tag};
 
 use ::windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use anyhow::Result;
@@ -11,10 +16,11 @@ use std::{
     ffi::OsString,
     fs::{self},
     path::{Path, PathBuf},
+    time::Duration,
 };
 
-/// Installs the given package. If `channel_override` is set, the installed manifest's `<channel>`
-/// is rewritten to it before any hooks run or the app is launched.
+/// Installs the given package: an update of an app that may have no previous version. If `channel_override` is set,
+/// the installed manifest's `<channel>` is rewritten to it before any hooks run or the app is launched.
 pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Option<Vec<OsString>>, channel_override: Option<&str>) -> Result<()> {
     // find and parse nuspec
     info!("Reading package manifest...");
@@ -35,11 +41,10 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
     }
 
     info!("Determining install directory...");
-    let (root_path, _root_is_default) = if let Some(path) = install_to {
-        (path.clone(), false)
-    } else {
-        let appdata = windows::known_path::get_local_app_data()?;
-        (Path::new(&appdata).join(&app.id), true)
+    let root_path = match install_to {
+        // the record of the install holds the full path of the root
+        Some(path) => std::env::current_dir()?.join(path),
+        None => windows::known_path::get_local_app_data()?.join(&app.id),
     };
 
     // path needs to exist for future operations (disk space etc)
@@ -50,8 +55,8 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
     info!("Installation Directory: {:?}", root_path);
 
     // do we have enough disk space?
-    let (compressed_size, extracted_size) = pkg.calculate_size();
-    let required_space = compressed_size + extracted_size + (50 * 1000 * 1000); // archive + velopack overhead
+    let (_, extracted_size) = pkg.calculate_size();
+    let required_space = extracted_size + (50 * 1000 * 1000); // velopack overhead
 
     let mut free_space: u64 = 0;
     let root_pcwstr = string_to_wide(&root_path);
@@ -89,13 +94,13 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
         .into());
     }
 
-    let mut root_path_renamed: Option<PathBuf> = None;
+    // the main executable of the version that is replaced, if there is one
+    let mut previous_main_exe = String::new();
     // does the target directory exist and have files? (eg. already installed)
     if !shared::is_dir_empty(&root_path) {
         // the target directory is not empty, and not dead
-        let installed_version = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root_path.clone(), None))
-            .ok()
-            .map(|loc| loc.get_manifest_version().clone());
+        let installed = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root_path.clone(), None)).ok();
+        let installed_version = installed.as_ref().map(|loc| loc.get_manifest_version());
         if !dialogs::show_overwrite_repair_dialog(&app.title, &app.version, &root_path, installed_version.as_ref()) {
             // user cancelled overwrite prompt
             error!("Directory already exists, and user cancelled overwrite.");
@@ -107,25 +112,22 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
             app_title: app.title.clone(),
             error: z.to_string(),
         })?;
-
-        let renamed = root_path.with_extension(shared::random_string(16));
-        info!("Renaming existing directory to '{:?}' to allow rollback...", renamed);
-
-        shared::retry_io(|| fs::rename(&root_path, &renamed)).map_err(|_| SetupError::RemoveExistingDirFailed {
-            app_title: app.title.clone(),
-        })?;
-
-        root_path_renamed = Some(renamed);
+        previous_main_exe = installed.map(|loc| loc.get_manifest().main_exe).unwrap_or_default();
     }
 
-    info!("Preparing and cleaning installation directory...");
-    fs::create_dir_all(&root_path)?;
-    shared::remove_dir_contents(&root_path)?;
+    if pkg.find_zip_file(|name| name.ends_with("Squirrel.exe")).is_none() {
+        return Err(SetupError::UpdateExeMissing {
+            app_title: app.title.clone(),
+        }
+        .into());
+    }
 
+    // both locks are held until the new version is in place, as by every apply
     info!("Acquiring lock...");
-    let paths = create_config_from_root_dir(&root_path);
-    let locator = VelopackLocator::new_with_manifest(paths, app);
-    let _mutex = locator.try_get_exclusive_lock()?;
+    let store = store::default_store_dir()?;
+    let root = store::resolve_root(&root_path);
+    let app_lock = lock_app(&store, &app.id)?;
+    let swap_lock = recover::lock_swap(&root, Duration::ZERO)?;
 
     let tx = if dialogs::get_silent() {
         info!("Will not show splash because silent mode is on.");
@@ -133,39 +135,48 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
         tx
     } else {
         info!("Reading splash image...");
-        let manifest = locator.get_manifest();
         let splash_bytes = pkg.get_splash_bytes();
         windows::splash::show_splash_dialog(
-            manifest.title,
-            manifest.version.to_string(),
+            app.title.clone(),
+            app.version.to_string(),
             splash_bytes,
             windows::splash::SplashOptions {
-                splash_progress_color: Some(manifest.splash_progress_color),
+                splash_progress_color: Some(app.splash_progress_color.clone()),
             },
         )
     };
 
-    let install_result = install_impl(pkg, &locator, &tx, start_args, channel_override);
+    info!("Starting installation!");
+    let elevated = shared::is_elevated();
+    let staged = stage_bundle(&store, &root, &app, pkg, elevated, &|p| {
+        let _ = tx.send(((p as f32) / 100.0 * 90.0) as i16);
+    });
+    let replaced = staged.and_then(|(id, record, _)| {
+        let replaced = replace(&root, &app, &previous_main_exe, &id, &record, elevated);
+        // replaced or not, the tree in the prepared directory is not used again
+        discard(&store::record_path(&store, &id), record);
+        replaced
+    });
+    let installed = replaced.and_then(|()| {
+        let _ = tx.send(95);
+        finish(&root, &app, elevated, channel_override)
+    });
+    let _ = tx.send(100);
+    drop((swap_lock, app_lock));
     let _ = tx.send(windows::splash::MSG_CLOSE);
 
-    if install_result.is_ok() {
+    let started = installed.and_then(|locator| {
         info!("Installation completed successfully!");
-        if let Some(renamed) = root_path_renamed {
-            info!("Removing rollback directory...");
-            let _ = shared::retry_io(|| shared::remove_dir_all(&renamed));
+        if !dialogs::get_silent() {
+            info!("Starting app...");
+            shared::start_package(&locator, start_args, Some(constants::HOOK_ENV_FIRSTRUN))?;
         }
-    } else {
-        error!("Installation failed!");
-        if let Some(renamed) = root_path_renamed {
-            info!("Rolling back installation...");
-            let _ = shared::force_stop_package(&root_path);
-            let _ = shared::retry_io(|| shared::remove_dir_all(&root_path));
-            let _ = shared::retry_io(|| fs::rename(&renamed, &root_path));
-        }
-        install_result?;
-    }
-
-    Ok(())
+        Ok(())
+    });
+    // After the start of the app, so that the user does not wait for it. If the swap was interrupted, this puts the
+    // previous version back.
+    remove_garbage(&store, &root, elevated);
+    started
 }
 
 fn format_disk_space(bytes: u64) -> String {
@@ -179,81 +190,68 @@ fn format_disk_space(bytes: u64) -> String {
     )
 }
 
+/// Puts the new version, which is in the prepared directory with the given id, in the place of the previous one, if
+/// there is one.
+fn replace(root: &Path, app: &Manifest, previous_main_exe: &str, id: &str, record: &Record, elevated: bool) -> Result<()> {
+    let dir = root.join(dir::dir_name(id));
+    if !dir.join("current").join(&app.main_exe).exists() {
+        return Err(SetupError::MainExeMissing {
+            app_title: app.title.clone(),
+        }
+        .into());
+    }
+    let entries = files::read(&dir, &record.FilesSHA256)?;
+    let had_previous = store::app_path(root).exists();
+    swap_windows::replace(root, id, &record.BaseStamp, &entries, previous_main_exe, elevated).map_err(|e| {
+        // only a version that is there can be in the way
+        if had_previous {
+            error!("Failed to replace the existing version: {:#}", e);
+            return SetupError::RemoveExistingDirFailed {
+                app_title: app.title.clone(),
+            }
+            .into();
+        }
+        e
+    })
+}
+
+/// Does what belongs to an install once the new version is in place. Returns the locator of the installed app.
+fn finish(root: &Path, app: &Manifest, elevated: bool, channel_override: Option<&str>) -> Result<VelopackLocator> {
+    // what marks or belongs to an install of another kind, or to an older one
+    for marker in [".msi-installed", ".portable", ".dead"] {
+        let _ = fs::remove_file(root.join(marker));
+    }
+    let _ = dir::delete_tree(&root.join("packages"), elevated);
+    shared::delete_app_prefixed_folders(root);
+
+    let locator = VelopackLocator::new_with_manifest(create_config_from_root_dir(root), app.clone());
+
+    // must happen before the install hook runs / the app is launched, so they see the new channel
+    if let Some(channel) = channel_override {
+        info!("Applying channel override '{}' to installed manifest...", channel);
+        if let Err(e) = windows_channel_tag::patch_installed_channel(root, channel) {
+            warn!("Failed to apply channel override (non-fatal): {}", e);
+        }
+    }
+
+    if locator.get_manifest_shortcut_locations() != ShortcutLocationFlags::NONE {
+        info!("Creating shortcuts...");
+        windows::create_or_update_manifest_lnks(&locator, None);
+    }
+
+    info!("Starting process install hook");
+    if !windows::run_hook(&locator, constants::HOOK_CLI_INSTALL, 30) {
+        dialogs::show_install_hook_warning(&locator.get_manifest_title());
+    }
+
+    windows::registry::write_uninstall_entry(&locator)?;
+    Ok(locator)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
     fn format_disk_space_uses_byte_units() {
         assert_eq!(super::format_disk_space(832_980_000), "832.98 MB");
     }
-}
-
-fn install_impl(
-    pkg: &mut BundleZip,
-    locator: &VelopackLocator,
-    tx: &std::sync::mpsc::Sender<i16>,
-    start_args: Option<Vec<OsString>>,
-    channel_override: Option<&str>,
-) -> Result<()> {
-    info!("Starting installation!");
-
-    // all application paths
-    let updater_path = locator.get_update_path();
-    let packages_path = locator.get_packages_dir();
-    let current_path = locator.get_current_bin_dir();
-    let nupkg_path = locator.get_ideal_local_nupkg_path(None, None);
-    let main_exe_path = locator.get_main_exe_path();
-
-    info!("Extracting Update.exe...");
-    let _ = pkg
-        .extract_zip_predicate_to_path(|name| name.ends_with("Squirrel.exe"), updater_path)
-        .map_err(|_| SetupError::UpdateExeMissing {
-            app_title: locator.get_manifest_title(),
-        })?;
-
-    let _ = pkg.extract_stubs_to_dir(locator.get_root_dir());
-    let _ = tx.send(5);
-
-    info!("Copying nupkg to packages directory...");
-    shared::retry_io(|| fs::create_dir_all(&packages_path))?;
-    pkg.copy_bundle_to_file(&nupkg_path)?;
-    let _ = tx.send(10);
-
-    pkg.extract_lib_contents_to_path(&current_path, |p| {
-        let _ = tx.send(((p as f32) / 100.0 * 80.0 + 10.0) as i16);
-    })?;
-
-    // must happen before the install hook runs / the app is launched, so they see the new channel
-    if let Some(channel) = channel_override {
-        info!("Applying channel override '{}' to installed manifest...", channel);
-        if let Err(e) = windows_channel_tag::patch_installed_channel(&locator.get_root_dir(), channel) {
-            warn!("Failed to apply channel override (non-fatal): {}", e);
-        }
-    }
-
-    if !main_exe_path.exists() {
-        return Err(SetupError::MainExeMissing {
-            app_title: locator.get_manifest_title(),
-        }
-        .into());
-    }
-
-    if locator.get_manifest_shortcut_locations() != ShortcutLocationFlags::NONE {
-        info!("Creating shortcuts...");
-        windows::create_or_update_manifest_lnks(locator, None);
-    }
-
-    info!("Starting process install hook");
-    if !windows::run_hook(locator, constants::HOOK_CLI_INSTALL, 30) {
-        dialogs::show_install_hook_warning(&locator.get_manifest_title());
-    }
-
-    let _ = tx.send(100);
-    windows::registry::write_uninstall_entry(locator)?;
-
-    if !dialogs::get_silent() {
-        info!("Starting app...");
-        shared::start_package(locator, start_args, Some(constants::HOOK_ENV_FIRSTRUN))?;
-    }
-
-    Ok(())
 }
