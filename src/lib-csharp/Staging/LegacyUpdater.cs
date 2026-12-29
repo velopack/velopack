@@ -62,7 +62,8 @@ namespace Velopack.Staging
         /// </summary>
         public async Task DownloadAsync(VelopackAsset asset, Func<string, Task> verify, Func<string, Task> download)
         {
-            var package = FindPackage(asset) ?? GetPackagePath(MakeFolder(), asset);
+            var folder = _folders.FirstOrDefault(f => File.Exists(GetPackagePath(f, asset))) ?? MakeFolder();
+            var package = GetPackagePath(folder, asset);
             if (!await IsPackageAsync(package, verify).ConfigureAwait(false)) {
                 await download(package).ConfigureAwait(false);
             }
@@ -70,13 +71,11 @@ namespace Velopack.Staging
             DeletePackagesExcept(package);
             if (VelopackRuntimeInfo.IsWindows) {
                 // In the root it takes the place of the installed updater, because one that is too old to know --rootDir
-                // finds the app only from there.
-                var folder = Path.GetDirectoryName(package)!;
-                bool inRoot = _folderInRoot != null && PathUtil.FullPathEquals(folder, _folderInRoot);
-                var updaterPath = inRoot ? StorePaths.OrNull(() => _locator.UpdateExePath) : Path.Combine(folder, "Update.exe");
+                // finds the app only from there. That one has just run, so antivirus can still hold it.
+                var updaterPath = folder == _folderInRoot ? StorePaths.OrNull(() => _locator.UpdateExePath) : Path.Combine(folder, "Update.exe");
                 try {
                     var updater = new ZipPackage(package, loadUpdateExe: true).UpdateExeBytes;
-                    if (updater != null && updaterPath != null) File.WriteAllBytes(updaterPath, updater);
+                    if (updater != null && updaterPath != null) IoUtil.Retry(() => File.WriteAllBytes(updaterPath, updater));
                 } catch (Exception ex) {
                     _locator.Log.Error(ex, "Failed to extract the updater of the package.");
                 }
@@ -116,9 +115,9 @@ namespace Velopack.Staging
         public void CleanUp()
         {
             var folders = _folders.Where(Directory.Exists).ToList();
-            if (folders.Count == 0 || FindPending() != null) return;
+            if (folders.Count == 0) return;
             using var appLock = new LockFile(StorePaths.GetLockPath(StorePaths.GetStoreDir(_locator), _locator.AppId!));
-            if (!appLock.TryLock()) return;
+            if (!appLock.TryLock() || FindPending() != null) return;
             foreach (var folder in folders) {
                 IoUtil.DeleteFileOrDirectoryHard(folder, throwOnFailure: false, logger: _locator.Log);
             }
