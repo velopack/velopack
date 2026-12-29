@@ -55,11 +55,9 @@ public static class TestHelper
     /// <summary> The log of the updater of an app. </summary>
     public static string GetUpdaterLogPath(string id)
     {
-        var folder = VelopackRuntimeInfo.SystemOs switch {
-            RuntimeOs.Windows => StorePaths.GetDefaultStoreDir()!,
-            RuntimeOs.OSX => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs"),
-            _ => Path.GetTempPath(),
-        };
+        var folder = VelopackRuntimeInfo.IsOSX
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs")
+            : StorePaths.GetDefaultStoreDir()!;
         return Path.Combine(folder, $"velopack_{id}.log");
     }
 
