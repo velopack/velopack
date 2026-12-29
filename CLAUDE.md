@@ -218,20 +218,24 @@ recovery and `sweep` exist; `stage` and `apply-prepared` are stubs in `update.rs
 - **Prepared directory** (`src/bins/src/prepared/`): `.velopack-<32 hex id>` at **home** (Windows inside the root, macOS/Linux in the
   folder that contains it) or, only when creating it there is denied and the process is not elevated, in `{store}/areas`. The record is
   written before the directory is created (`dir::create`) and deleted after the directory is gone (`dir::remove`), so no kill leaves a
-  directory without a record. `files.rs` is the `files.txt` list of a prepared tree: write, verify, copy by list.
+  directory without a record. `files.rs` is the `files.txt` list of a prepared tree (paths in `current`, `updater`, `stubs` only):
+  write, verify, copy by list. Only the Windows elevated apply copies, so `copy` takes files and refuses links.
 - **Deleting** goes through `dir::remove_dir` alone. It takes only an entry named exactly `.velopack-<32 hex>` that is a real directory
   (never a link or junction; on Linux also a plain file), and an elevated process deletes with plain `std::fs::remove_dir_all`. The
   guard: a directory that holds `old/` with its manifest while the app is not complete puts `old` back (`recover::restore`, on Windows
-  under `Root\.velopack_swap_lock`) and deletes nothing; otherwise the manifest in `old` is deleted first. A directory with such an
-  `old` and no known root (no record, beside the app on macOS) is left alone.
+  under `Root\.velopack_swap_lock`) and deletes nothing; otherwise the manifest in `old` is deleted first. `old` is put back only
+  from home: a directory with such an `old` in `areas`, or without a record beside the app on macOS, is left alone. Only "not found"
+  means gone: a root or directory that cannot be looked at keeps its record.
 - **`sweep --storeDir S [--rootDir R]`** (`commands/sweep.rs`, `prepared/sweep.rs`) never waits for a lock, and what fails is only
   logged. With a root it recovers the app and deletes what older versions left (the packages directory at its default places, legacy
-  folders, `Update.exe.old`, and `*.nupkg`/`staged`/`VelopackTemp` in the store), never a folder that holds the store in use. Then,
+  folders, `Update.exe.old`, and `*.nupkg`/`staged`/`VelopackTemp` in the store), never a folder that is or holds the store in use
+  (compared as canonical paths, so any spelling or link of a custom `PackagesDir` at `{Root}\packages` is recognised). Then,
   per record and under the app lock (held: skipped): `Garbage` goes; `Downloading` goes when untouched for 30 days; `Ready` goes when
   `BaseStamp` differs; a root that is gone while its folder exists makes any record garbage; with the folder gone too (disk not
   connected) the record is kept. Directories without a record go after 30 days, in `areas` and at the home of the own root only. An
-  elevated process handles only the records of its own root and leaves `areas` alone. `sweep --elevatedChild --rootDir R` only recovers
-  inside `R` and opens no store.
+  elevated process handles only the records of its own root (including their `areas` directory) and no directory without a record in
+  `areas`. `sweep.stamp` gets the current time set explicitly at the end. `sweep --elevatedChild --rootDir R` only recovers inside `R`
+  and opens no store.
 - **Tests**: `src/bins/tests/sweep.rs`. `elevated` and the current time are arguments of the `prepared` functions, so tests need neither
   privileges nor old files. Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code
   99), and `VELOPACK_TEST_STORE` replaces the default store. A test that runs the binary passes `--rootDir`: where tests run elevated
