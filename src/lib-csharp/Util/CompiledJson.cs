@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Velopack.Sources;
+using Velopack.Staging;
 
 #if NET8_0_OR_GREATER
 using System.Text.Json;
@@ -18,7 +19,7 @@ namespace Velopack.Util
     [JsonSerializable(typeof(List<GiteaRelease>))]
     [JsonSerializable(typeof(VelopackAssetFeed))]
     [JsonSerializable(typeof(VelopackAsset))]
-    [JsonSerializable(typeof(StagedReadyMarker))]
+    [JsonSerializable(typeof(UpdateRecord))]
     [JsonSerializable(typeof(VelopackFlowReleaseAsset[]))]
     [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
     internal partial class CompiledJsonSourceGenerationContext : JsonSerializerContext
@@ -75,14 +76,9 @@ namespace Velopack.Util
             return JsonSerializer.Serialize(asset, Context.VelopackAsset);
         }
 
-        public static StagedReadyMarker? DeserializeStagedReadyMarker(string json)
+        public static UpdateRecord? DeserializeUpdateRecord(string json)
         {
-            return JsonSerializer.Deserialize(json, Context.StagedReadyMarker);
-        }
-
-        public static string SerializeStagedReadyMarker(StagedReadyMarker marker)
-        {
-            return JsonSerializer.Serialize(marker, Context.StagedReadyMarker);
+            return JsonSerializer.Deserialize(json, Context.UpdateRecord);
         }
     }
 
@@ -143,14 +139,9 @@ namespace Velopack.Util
             return JsonConvert.SerializeObject(asset, Formatting.Indented, Options);
         }
 
-        public static StagedReadyMarker? DeserializeStagedReadyMarker(string json)
+        public static UpdateRecord? DeserializeUpdateRecord(string json)
         {
-            return JsonConvert.DeserializeObject<StagedReadyMarker>(json, Options);
-        }
-
-        public static string SerializeStagedReadyMarker(StagedReadyMarker marker)
-        {
-            return JsonConvert.SerializeObject(marker, Formatting.Indented, Options);
+            return JsonConvert.DeserializeObject<UpdateRecord>(json, Options);
         }
     }
 

@@ -12,7 +12,7 @@ namespace Velopack.Sources
     /// Will perform a request for '{baseUri}/RELEASES' to locate the available packages,
     /// and provides query parameters to specify the name of the requested package.
     /// </summary>
-    public class SimpleWebSource : IUpdateSource, IRangeReadableUpdateSource
+    public class SimpleWebSource : IUpdateSource
     {
         /// <summary> The timeout for http requests, in minutes. </summary>
         public double Timeout { get; set; }
@@ -78,24 +78,17 @@ namespace Velopack.Sources
         }
 
         /// <inheritdoc />
-        public virtual Task<IRangeReader?> OpenRangeReaderAsync(IVelopackLogger logger, VelopackAsset asset, CancellationToken cancelToken)
+        public virtual Task<byte[]> DownloadReleaseEntryRange(IVelopackLogger logger, VelopackAsset releaseEntry, long offset, int length,
+            CancellationToken cancelToken = default)
         {
-            if (asset == null) throw new ArgumentNullException(nameof(asset));
-            if (Downloader is not IRangeFileDownloader rangeDownloader) {
-                logger.Debug("The downloader does not support ranged reads.");
-                return Task.FromResult<IRangeReader?>(null);
-            }
-
-            var source = GetAssetUrl(asset);
-            logger.Info($"Opening ranged reader for '{asset.FileName}' at '{source}'.");
-            return Task.FromResult<IRangeReader?>(rangeDownloader.OpenRangeReader(source, null, Timeout));
+            return Downloader.DownloadRange(GetAssetUrl(releaseEntry), offset, length, timeout: Timeout, cancelToken: cancelToken);
         }
 
         /// <summary>
         /// The download URL of an asset: its file name can be a relative url (eg. "MyPackage.nupkg") resolved
         /// against <see cref="BaseUri"/>, or an absolute url (eg. "https://example.com/MyPackage.nupkg").
         /// </summary>
-        protected virtual string GetAssetUrl(VelopackAsset asset)
+        private string GetAssetUrl(VelopackAsset asset)
         {
             var sourceBaseUri = HttpUtil.EnsureTrailingSlash(BaseUri);
             return HttpUtil.IsHttpUrl(asset.FileName)

@@ -171,8 +171,9 @@ public partial class UpdateManagerTests
         dl.WriteMockLocalFile = true;
         um.DownloadUpdates(info);
 
-        Assert.True(File.Exists(Path.Combine(tempPath, "AvaloniaCrossPlat$-1.1.0.nupkg")));
-        Assert.Equal(Path.Combine(tempPath, "AvaloniaCrossPlat$-1.1.0.nupkg.partial"), dl.LastLocalFile);
+        var package = Path.Combine(tempPath, "apps", "MyCoolApp", "legacy", "AvaloniaCrossPlat$-1.1.0.nupkg");
+        Assert.True(File.Exists(package));
+        Assert.Equal(package + ".partial", dl.LastLocalFile);
         Assert.Equal("https://mysite.com/releases/AvaloniaCrossPlat$-1.1.0.nupkg", dl.LastUrl);
     }
 
@@ -211,9 +212,10 @@ public partial class UpdateManagerTests
         um.DownloadUpdates(info);
 
         Assert.Equal("http://any.com/releases/1.0.11/AvaloniaCrossPlat-1.0.11-full.nupkg", dl.LastUrl);
-        Assert.Equal(Path.Combine(tempPath, "AvaloniaCrossPlat-1.0.11-full.nupkg.partial"), dl.LastLocalFile);
-        Assert.True(File.Exists(Path.Combine(tempPath, "AvaloniaCrossPlat-1.0.11-full.nupkg")));
-        Assert.False(Directory.Exists(Path.Combine(tempPath, "1.0.11")));
+        var folder = Path.Combine(tempPath, "apps", "MyCoolApp", "legacy");
+        Assert.Equal(Path.Combine(folder, "AvaloniaCrossPlat-1.0.11-full.nupkg.partial"), dl.LastLocalFile);
+        Assert.True(File.Exists(Path.Combine(folder, "AvaloniaCrossPlat-1.0.11-full.nupkg")));
+        Assert.Empty(Directory.GetDirectories(folder));
     }
 
     [Fact]
@@ -237,7 +239,7 @@ public partial class UpdateManagerTests
         var updateInfo = um.CheckForUpdates();
         Assert.NotNull(updateInfo);
         um.DownloadUpdates(updateInfo);
-        Assert.True(File.Exists(Path.Combine(packagesPath, "AvaloniaCrossPlat-1.0.11-full.nupkg")));
+        Assert.True(File.Exists(Path.Combine(packagesPath, "apps", "MyCoolApp", "legacy", "AvaloniaCrossPlat-1.0.11-full.nupkg")));
     }
 
     [Fact]
@@ -279,14 +281,6 @@ public partial class UpdateManagerTests
         using var logger = _output.BuildLoggerFor<UpdateManagerTests>();
         using var _1 = TempUtil.GetTempDirectory(out var tempPath);
         var dl = GetMockDownloaderWithLegacyDeltas();
-        var myVer = new VelopackAsset() {
-            PackageId = "MyCoolApp",
-            Version = new SemanticVersion(1, 2, 0),
-            Type = VelopackAssetType.Full,
-            FileName = $"MyCoolApp-1.2.0.nupkg",
-            SHA1 = "3a2eadd15dd984e4559f2b4d790ec8badaeb6a39",
-            Size = 1040561,
-        };
         var source = new SimpleWebSource("http://any.com", dl);
         var locator = new TestVelopackLocator(
             "MyCoolApp",
@@ -296,7 +290,6 @@ public partial class UpdateManagerTests
             null,
             null,
             logger: logger.ToVelopackLogger(),
-            localPackage: myVer,
             channel: "stable");
 
         // checking for same version should return null
@@ -339,14 +332,6 @@ public partial class UpdateManagerTests
         using var logger = _output.BuildLoggerFor<UpdateManagerTests>();
         using var _1 = TempUtil.GetTempDirectory(out var tempPath);
         var dl = GetMockDownloaderWithLegacyDeltas();
-        var myVer = new VelopackAsset() {
-            PackageId = "MyCoolApp",
-            Version = new SemanticVersion(2, 0, 0),
-            Type = VelopackAssetType.Full,
-            FileName = $"MyCoolApp-2.0.0.nupkg",
-            SHA1 = "3a2eadd15dd984e4559f2b4d790ec8badaeb6a39",
-            Size = 1040561,
-        };
         var source = new SimpleWebSource("http://any.com", dl);
         var locator = new TestVelopackLocator(
             "MyCoolApp",
@@ -356,7 +341,6 @@ public partial class UpdateManagerTests
             null,
             null,
             logger: logger.ToVelopackLogger(),
-            localPackage: myVer,
             channel: "stable");
 
         // checking for lower version should return null
@@ -381,17 +365,9 @@ public partial class UpdateManagerTests
         using var logger = _output.BuildLoggerFor<UpdateManagerTests>();
         using var _1 = TempUtil.GetTempDirectory(out var tempPath);
         var dl = GetMockDownloaderWithLegacyDeltas();
-        var myVer = new VelopackAsset() {
-            PackageId = "MyCoolApp",
-            Version = new SemanticVersion(1, 0, 0),
-            Type = VelopackAssetType.Full,
-            FileName = $"MyCoolApp-1.0.0.nupkg",
-            SHA1 = "94689fede03fed7ab59c24337673a27837f0c3ec",
-            Size = 1004502,
-        };
         var source = new SimpleWebSource("http://any.com", dl);
 
-        var locator = new TestVelopackLocator("MyCoolApp", "1.0.0", tempPath, null, null, null, logger: logger.ToVelopackLogger(), localPackage: myVer);
+        var locator = new TestVelopackLocator("MyCoolApp", "1.0.0", tempPath, logger.ToVelopackLogger());
         var um = new UpdateManager(source, null, locator);
         var info = um.CheckForUpdates();
         Assert.NotNull(info);
@@ -412,7 +388,7 @@ public partial class UpdateManagerTests
         var repo = new FakeFixtureRepository(id);
         var source = new SimpleWebSource("http://any.com", repo);
         var locator = new TestVelopackLocator(id, "1.0.0", packagesDir, logger.ToVelopackLogger());
-        var um = new UpdateManager(source, null, locator);
+        var um = new UpdateManager(source, null, locator) { RetryDelay = (_, _) => Task.CompletedTask };
 
         var info = um.CheckForUpdates();
         Assert.NotNull(info);
@@ -445,7 +421,7 @@ public partial class UpdateManagerTests
         var repo = new FakeFixtureRepository(id);
         var source = new SimpleWebSource("http://any.com", repo);
         var locator = new TestVelopackLocator(id, "1.0.0", packagesDir, logger.ToVelopackLogger());
-        var um = new UpdateManager(source, null, locator);
+        var um = new UpdateManager(source, null, locator) { RetryDelay = (_, _) => Task.CompletedTask };
 
         var info = um.CheckForUpdates();
         Assert.NotNull(info);
@@ -454,7 +430,7 @@ public partial class UpdateManagerTests
         info.TargetFullRelease.SHA256 = null;
         um.DownloadUpdates(info);
 
-        Directory.EnumerateFiles(packagesDir, "*.nupkg", SearchOption.TopDirectoryOnly).ForEach(File.Delete);
+        Directory.EnumerateFiles(packagesDir, "*.nupkg", SearchOption.AllDirectories).ForEach(File.Delete);
 
         // change hash, it should now fail
         string actualHash = info.TargetFullRelease.SHA1;
@@ -565,7 +541,7 @@ public partial class UpdateManagerTests
 
         um.DownloadUpdates(info);
 
-        var target = Path.Combine(packagesDir, $"{id}-{version}-full.nupkg");
+        var target = Path.Combine(packagesDir, "apps", id, "legacy", $"{id}-{version}-full.nupkg");
         Assert.True(File.Exists(target));
         await um.VerifyPackageChecksumAsync(info.TargetFullRelease);
     }

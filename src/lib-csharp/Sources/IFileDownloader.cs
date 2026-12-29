@@ -36,5 +36,18 @@ namespace Velopack.Sources
         /// Returns a string containing the contents of the specified url
         /// </summary>
         Task<string> DownloadString(string url, IDictionary<string, string>? headers = null, double timeout = 30);
+
+        /// <summary>
+        /// Downloads <paramref name="length"/> bytes of the file at the specified url, starting at <paramref name="offset"/>.
+        /// The rules are those of <see cref="IUpdateSource.DownloadReleaseEntryRange"/>.
+        /// </summary>
+        /// <param name="url">The url of the file.</param>
+        /// <param name="offset">The position of the first byte in the file.</param>
+        /// <param name="length">The number of bytes.</param>
+        /// <param name="headers">Headers that can be passed to Http Downloader, e.g. Accept or Authorization.</param>
+        /// <param name="timeout">The maximum time in minutes to wait for the server to answer.</param>
+        /// <param name="cancelToken">Optional token to cancel the request.</param>
+        Task<byte[]> DownloadRange(string url, long offset, int length, IDictionary<string, string>? headers = null, double timeout = 30,
+            CancellationToken cancelToken = default);
     }
 }

@@ -118,7 +118,7 @@ public sealed class InstalledAppFixture
 
     /// <summary>
     /// Fabricates the C# equivalent of the installed layout as a <see cref="TestVelopackLocator"/> for
-    /// the in-process csharp source rows.
+    /// the in-process csharp source rows. The updater of the layout is a dummy, so it has none: the whole package is downloaded.
     /// </summary>
     public TestVelopackLocator CreateCSharpLocator(out string rootDir, IVelopackLogger? logger = null)
     {
@@ -129,7 +129,7 @@ public sealed class InstalledAppFixture
             spec.PackagesDir,
             appDir: spec.CurrentBinaryDir,
             rootDir: spec.RootAppDir,
-            updateExe: spec.UpdateExePath,
+            updateExe: null,
             channel: Channel,
             logger: logger);
     }

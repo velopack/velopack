@@ -1,15 +1,14 @@
 #nullable enable
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
-using Velopack.Chunks;
-using Velopack.Tests.Chunks;
 using Velopack.Util;
 
 namespace Velopack.Tests;
 
 public class ZipCentralDirectoryTests
 {
-    private static byte[] Trailer => TestIndexBuilder.DeterministicBytes(77, 5000);
+    private static readonly byte[] Trailer = Enumerable.Range(0, 5000).Select(i => (byte) (i * i / 7)).ToArray();
 
     private static byte[] ReadAt(Stream s, ZipEntryLocation loc)
     {
@@ -28,7 +27,7 @@ public class ZipCentralDirectoryTests
             using (var s = zip.CreateEntry("lib/app/MyApp.exe", CompressionLevel.Optimal).Open()) s.Write(new byte[10_000]);
             using (var s = zip.CreateEntry("package/velopack/decoy.idx", CompressionLevel.NoCompression).Open()) s.Write(new byte[10]);
             if (includeTrailer) {
-                using var s = zip.CreateEntry(ChunkIndex.TrailerEntryName, trailerLevel).Open();
+                using var s = zip.CreateEntry(ZipCentralDirectory.ChunkIndexEntryName, trailerLevel).Open();
                 s.Write(Trailer);
             }
             using (var s = zip.CreateEntry("lib/app/zzz.txt", CompressionLevel.NoCompression).Open()) s.Write(new byte[3]);
@@ -42,7 +41,7 @@ public class ZipCentralDirectoryTests
     public void FindsTrailerInPlainArchive()
     {
         using var ms = BuildArchive(CompressionLevel.NoCompression);
-        var loc = ZipCentralDirectory.FindEntryData(ms, ChunkIndex.TrailerEntryName);
+        var loc = ZipCentralDirectory.FindEntryData(ms, ZipCentralDirectory.ChunkIndexEntryName);
         Assert.NotNull(loc);
         Assert.Equal(Trailer.Length, loc!.Length);
         Assert.Equal(Trailer, ReadAt(ms, loc));
@@ -55,7 +54,7 @@ public class ZipCentralDirectoryTests
         for (int i = 0; i < all.Length - 4; i++) {
             if (all[i] == 0x50 && all[i + 1] == 0x4B && all[i + 2] == 0x03 && all[i + 3] == 0x04) {
                 int nameLen = BitConverter.ToUInt16(all, i + 26);
-                if (nameLen == ChunkIndex.TrailerEntryName.Length && Encoding.UTF8.GetString(all, i + 30, nameLen) == ChunkIndex.TrailerEntryName) {
+                if (nameLen == ZipCentralDirectory.ChunkIndexEntryName.Length && Encoding.UTF8.GetString(all, i + 30, nameLen) == ZipCentralDirectory.ChunkIndexEntryName) {
                     local = i;
                     extra = BitConverter.ToUInt16(all, i + 28);
                     Array.Copy(all, i, header, 0, 30);
@@ -64,7 +63,7 @@ public class ZipCentralDirectoryTests
             }
         }
         Assert.True(local >= 0);
-        Assert.Equal(local + 30 + ChunkIndex.TrailerEntryName.Length + extra, loc.Offset);
+        Assert.Equal(local + 30 + ZipCentralDirectory.ChunkIndexEntryName.Length + extra, loc.Offset);
         Assert.Equal(0, BitConverter.ToUInt16(header, 8)); // method stored
     }
 
@@ -72,7 +71,7 @@ public class ZipCentralDirectoryTests
     public void FindsTrailerWithArchiveComment()
     {
         using var ms = BuildArchive(CompressionLevel.NoCompression, comment: "a comment that pushes the EOCD record away from the end of the file");
-        var loc = ZipCentralDirectory.FindEntryData(ms, ChunkIndex.TrailerEntryName);
+        var loc = ZipCentralDirectory.FindEntryData(ms, ZipCentralDirectory.ChunkIndexEntryName);
         Assert.NotNull(loc);
         Assert.Equal(Trailer, ReadAt(ms, loc!));
     }
@@ -81,7 +80,7 @@ public class ZipCentralDirectoryTests
     public void ReturnsNullWhenAbsent()
     {
         using var ms = BuildArchive(CompressionLevel.NoCompression, includeTrailer: false);
-        Assert.Null(ZipCentralDirectory.FindEntryData(ms, ChunkIndex.TrailerEntryName));
+        Assert.Null(ZipCentralDirectory.FindEntryData(ms, ZipCentralDirectory.ChunkIndexEntryName));
         Assert.Null(ZipCentralDirectory.FindEntryData(ms, "PACKAGE/velopack/chunks.idx"));
     }
 
@@ -89,7 +88,7 @@ public class ZipCentralDirectoryTests
     public void RejectsDeflatedTrailer()
     {
         using var ms = BuildArchive(CompressionLevel.Optimal);
-        var ex = Assert.Throws<InvalidDataException>(() => ZipCentralDirectory.FindEntryData(ms, ChunkIndex.TrailerEntryName));
+        var ex = Assert.Throws<InvalidDataException>(() => ZipCentralDirectory.FindEntryData(ms, ZipCentralDirectory.ChunkIndexEntryName));
         Assert.Contains("method 8", ex.Message);
     }
 
@@ -109,7 +108,7 @@ public class ZipCentralDirectoryTests
         var w = new BinaryWriter(ms);
         var first = Encoding.UTF8.GetBytes("first.txt");
         var firstData = Encoding.UTF8.GetBytes("hello");
-        var name = Encoding.UTF8.GetBytes(ChunkIndex.TrailerEntryName);
+        var name = Encoding.UTF8.GetBytes(ZipCentralDirectory.ChunkIndexEntryName);
 
         long firstOffset = ms.Position;
         WriteLocalHeader(w, first, firstData, zip64: false);
@@ -151,7 +150,7 @@ public class ZipCentralDirectoryTests
         w.Flush();
 
         ms.Position = 0;
-        var loc = ZipCentralDirectory.FindEntryData(ms, ChunkIndex.TrailerEntryName);
+        var loc = ZipCentralDirectory.FindEntryData(ms, ZipCentralDirectory.ChunkIndexEntryName);
         Assert.NotNull(loc);
         Assert.Equal(dataOffset, loc!.Offset);
         Assert.Equal(trailer.Length, loc.Length);
@@ -161,7 +160,7 @@ public class ZipCentralDirectoryTests
         ms.Position = 0;
         using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
         Assert.Equal(2, zip.Entries.Count);
-        using var es = zip.GetEntry(ChunkIndex.TrailerEntryName)!.Open();
+        using var es = zip.GetEntry(ZipCentralDirectory.ChunkIndexEntryName)!.Open();
         var back = new MemoryStream();
         es.CopyTo(back);
         Assert.Equal(trailer, back.ToArray());
@@ -235,18 +234,17 @@ public class ZipCentralDirectoryTests
         var plain = PathHelper.CopyFixtureTo("AvaloniaCrossPlat-1.0.11-win-full.nupkg", dir);
         var withTrailer = Path.Combine(dir, "AvaloniaCrossPlat-1.0.12-win-full.nupkg");
         File.Copy(plain, withTrailer);
-        var trailer = File.ReadAllBytes(Path.Combine(DeltaV2Fixtures.FixtureDir, "index_sample.bin"));
         using (var zip = ZipFile.Open(withTrailer, ZipArchiveMode.Update)) {
-            using var s = zip.CreateEntry(ChunkIndex.TrailerEntryName, CompressionLevel.NoCompression).Open();
-            s.Write(trailer);
+            using var s = zip.CreateEntry(ZipCentralDirectory.ChunkIndexEntryName, CompressionLevel.NoCompression).Open();
+            s.Write(Trailer);
         }
 
         var asset = VelopackAsset.FromNupkgNoChecksum(withTrailer);
         Assert.True(asset.HasChunkIndex);
-        Assert.Equal(trailer.Length, asset.ChunkIndexLength);
-        Assert.Equal(ChunkInflate.Sha256(trailer).ToHex(), asset.ChunkIndexSHA256);
+        Assert.Equal(Trailer.Length, asset.ChunkIndexLength);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(Trailer)), asset.ChunkIndexSHA256);
         using (var fs = File.OpenRead(withTrailer)) {
-            Assert.Equal(trailer, ReadAt(fs, new ZipEntryLocation(asset.ChunkIndexOffset!.Value, asset.ChunkIndexLength!.Value)));
+            Assert.Equal(Trailer, ReadAt(fs, new ZipEntryLocation(asset.ChunkIndexOffset!.Value, asset.ChunkIndexLength!.Value)));
         }
         Assert.True(asset.ChunkIndexOffset + asset.ChunkIndexLength <= asset.Size);
         Assert.Equal(new FileInfo(withTrailer).Length, asset.Size);

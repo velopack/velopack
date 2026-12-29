@@ -6,13 +6,12 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
-using Velopack.Chunks;
 using Velopack.Util;
 
 namespace Velopack.Sources
 {
     /// <inheritdoc cref="IFileDownloader"/>
-    public class HttpClientFileDownloader : IFileDownloader, IRangeFileDownloader
+    public class HttpClientFileDownloader : IFileDownloader
     {
         /// <summary>
         /// The User-Agent sent with requests
@@ -24,15 +23,18 @@ namespace Velopack.Sources
 
         private const string StatusCodeKey = "StatusCode";
 
-        /// <summary> Set while <see cref="OpenRangeReader"/> creates its client. </summary>
+        /// <summary> Set while <see cref="GetRangeReader"/> creates a client. </summary>
         [ThreadStatic]
         private static bool _creatingRangeClient;
+
+        private readonly object _rangeReaderLock = new();
+        private HttpRangeReader? _rangeReader;
 
         /// <summary> How long a server may send nothing before a request fails. </summary>
         internal TimeSpan StallTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
         /// <summary> Waits before a request is tried again. Tests replace this. </summary>
-        internal Func<TimeSpan, Task> RetryDelay { get; set; } = Task.Delay;
+        internal Func<TimeSpan, CancellationToken, Task> RetryDelay { get; set; } = Task.Delay;
 
         /// <inheritdoc />
         public virtual async Task DownloadFile(string url, string targetFile, Action<int> progress, IDictionary<string, string>? headers, double timeout,
@@ -78,19 +80,42 @@ namespace Velopack.Sources
                         },
                         url).ConfigureAwait(false);
                 } catch (Exception ex) when (attempt < SmallRequestRetryDelays.Length && IsTemporary(ex)) {
-                    await RetryDelay(SmallRequestRetryDelays[attempt]).ConfigureAwait(false);
+                    await RetryDelay(SmallRequestRetryDelays[attempt], CancellationToken.None).ConfigureAwait(false);
                 }
             }
         }
 
         /// <inheritdoc />
-        public virtual IRangeReader OpenRangeReader(string url, IDictionary<string, string>? headers, double timeoutMinutes)
+        public virtual async Task<byte[]> DownloadRange(string url, long offset, int length, IDictionary<string, string>? headers = null,
+            double timeout = 30, CancellationToken cancelToken = default)
         {
-            _creatingRangeClient = true;
+            var reader = GetRangeReader(url, headers, timeout);
             try {
-                return new HttpRangeReader(CreateHttpClient(headers, timeoutMinutes), url, timeoutMinutes);
-            } finally {
-                _creatingRangeClient = false;
+                return await reader.ReadAsync(offset, length, cancelToken).ConfigureAwait(false);
+            } catch (NotSupportedException) {
+                // the next update begins with a new client, whose authentication can be another one
+                lock (_rangeReaderLock) {
+                    _rangeReader = null;
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary> The reader of the last range is kept, so the ranges of one file share a client and its connections. </summary>
+        private HttpRangeReader GetRangeReader(string url, IDictionary<string, string>? headers, double timeout)
+        {
+            lock (_rangeReaderLock) {
+                if (_rangeReader == null || !_rangeReader.IsFor(url, headers)) {
+                    _creatingRangeClient = true;
+                    try {
+                        _rangeReader = new HttpRangeReader(CreateHttpClient(headers, timeout), url, headers, StallTimeout, RetryDelay);
+                    } finally {
+                        _creatingRangeClient = false;
+                    }
+                }
+
+                return _rangeReader;
             }
         }
 
@@ -196,7 +221,7 @@ namespace Velopack.Sources
         /// </summary>
         protected virtual HttpClientHandler CreateHttpClientHandler()
         {
-            // a ranged reader follows redirects itself and needs the bytes as they are stored
+            // a range reader follows redirects itself and needs the bytes as they are stored
             var handler = new HttpClientHandler() {
                 AllowAutoRedirect = !_creatingRangeClient,
                 AutomaticDecompression = _creatingRangeClient ? DecompressionMethods.None : DecompressionMethods.GZip | DecompressionMethods.Deflate,

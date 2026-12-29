@@ -91,14 +91,8 @@ namespace Velopack.Locators
 
         public int? ExitCode { get; private set; }
 
-        public override VelopackAsset? GetLatestLocalFullPackage()
-        {
-            if (_asset != null) {
-                return _asset;
-            }
-
-            return base.GetLatestLocalFullPackage();
-        }
+        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
+        public override VelopackAsset? GetLatestLocalFullPackage() => _asset;
 
         private readonly string? _updatePath;
         private readonly SemanticVersion? _version;

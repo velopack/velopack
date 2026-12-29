@@ -32,16 +32,6 @@ namespace Velopack.Locators
         /// <inheritdoc />
         public override string? AppContentDir { get; }
 
-        /// <inheritdoc />
-        public override string? AppTempDir => CreateSubDirIfDoesNotExist(TempUtil.GetDefaultTempBaseDirectory(), AppId);
-
-        /// <inheritdoc />
-        public override string? PackagesDir => CreateSubDirIfDoesNotExist(CachesAppDir, "packages");
-
-        private string? CachesAppDir => CreateSubDirIfDoesNotExist(CachesVelopackDir, AppId);
-        private string? CachesVelopackDir => CreateSubDirIfDoesNotExist(CachesDir, "velopack");
-        private string? CachesDir => CreateSubDirIfDoesNotExist(LibraryDir, "Caches");
-        private string? LibraryDir => CreateSubDirIfDoesNotExist(HomeDir, "Library");
         private string? HomeDir => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
         /// <inheritdoc />

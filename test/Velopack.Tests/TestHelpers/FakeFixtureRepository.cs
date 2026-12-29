@@ -97,4 +97,10 @@ internal class FakeFixtureRepository : IFileDownloader
 
         throw new NotSupportedException("FakeFixtureRepository doesn't have: " + url);
     }
+
+    public Task<byte[]> DownloadRange(string url, long offset, int length, IDictionary<string, string> headers = null, double timeout = 30,
+        CancellationToken cancelToken = default)
+    {
+        throw new NotImplementedException();
+    }
 }

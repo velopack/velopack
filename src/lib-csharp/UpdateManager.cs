@@ -5,12 +5,11 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Velopack.Chunks;
 using Velopack.Exceptions;
 using Velopack.Locators;
 using Velopack.Logging;
-using Velopack.NuGet;
 using Velopack.Sources;
+using Velopack.Staging;
 using Velopack.Util;
 
 namespace Velopack
@@ -36,13 +35,12 @@ namespace Velopack
 
         /// <summary>
         /// Returns a VelopackAsset if there is a local update prepared that requires a call to <see cref="ApplyUpdatesAndRestart(VelopackAsset, string[])"/> to be applied.
-        /// This is either a downloaded full package or a staged chunk update, whichever has the highest version.
         /// </summary>
         public virtual VelopackAsset? UpdatePendingRestart {
             get {
                 var current = CurrentVersion;
                 if (current == null) return null;
-                var pending = GetLatestPending(out _);
+                var pending = PendingUpdate.Find(Locator)?.Asset ?? new LegacyUpdater(Locator).FindPending();
                 if (pending != null && pending.Version > current)
                     return pending;
                 return null;
@@ -88,20 +86,8 @@ namespace Velopack
         /// <summary> If negative, the full update package is always downloaded (<see cref="UpdateOptions.MaximumDeltasBeforeFallback"/>). </summary>
         protected int MaximumDeltasBeforeFallback { get; }
 
-        // set when the installed updater turned out not to support 'assemble' (§7.4); the classic path then installs a new one
-        private bool _chunkPathDisabled;
-
-        /// <summary>
-        /// Test hook: replaces the <c>Update.exe assemble</c> process. Receives the updater path and the exact argument list,
-        /// reports progress 0-100 and returns the run result.
-        /// </summary>
-        internal Func<string, IReadOnlyList<string>, Action<int>, CancellationToken, Task<UpdateExeRunResult>>? AssembleRunner { get; set; }
-
-        /// <summary> The retry policy used by the chunk fetch (tests inject the sleep function and clock). </summary>
-        internal RetryPolicy ChunkRetryPolicy { get; set; } = new RetryPolicy();
-
-        /// <summary> Test hook: the free-space query for the preflight (bytes available on the packages volume, or null to skip). </summary>
-        internal Func<long?>? FreeSpaceQuery { get; set; }
+        /// <summary> Waits before a failed download is tried again. Tests replace this. </summary>
+        internal Func<TimeSpan, CancellationToken, Task> RetryDelay { get; set; } = Task.Delay;
 
         /// <summary>
         /// Creates a new UpdateManager instance which checks for updates using the Velopack Flow service (see <see cref="VelopackFlowSource"/>).
@@ -159,6 +145,7 @@ namespace Velopack
         public virtual async Task<UpdateInfo?> CheckForUpdatesAsync()
         {
             EnsureInstalled();
+            StorePaths.CheckOwner(StorePaths.GetStoreDir(Locator));
             var installedVer = CurrentVersion!;
             var stagedUserId = Locator.GetOrCreateStagedUserId();
             var installedRelease = new VelopackAsset { PackageId = AppId!, Version = installedVer, Type = VelopackAssetType.Full };
@@ -208,10 +195,10 @@ namespace Velopack
         }
 
         /// <summary>
-        /// Downloads the specified update to the local app packages directory. When the release and the installed application
-        /// support chunk-based updates, only the parts of the package which differ from the installed files are downloaded and the
-        /// new version is assembled locally; otherwise (or if that fails) the full package is downloaded. This function will acquire
-        /// a global update lock so may fail if there is already another update operation in progress.
+        /// Downloads the specified update and prepares the new version of the app, which <see cref="ApplyUpdatesAndRestart"/> then
+        /// only has to put in place. If the update source allows it, only the parts of the package that differ from the installed
+        /// app are downloaded, otherwise the whole package. A download that was interrupted is continued by the next call. This
+        /// function will acquire a global update lock so may fail if there is already another update operation in progress.
         /// </summary>
         /// <param name="updates">The updates to download. Should be retrieved from <see cref="CheckForUpdates"/>.</param>
         /// <param name="progress">The progress callback. Will be called with values from 0-100, never decreasing.</param>
@@ -232,368 +219,17 @@ namespace Velopack
             var reporter = new ProgressReporter(progress ?? (_ => { }));
 
             EnsureInstalled();
+            StorePaths.CheckOwner(StorePaths.GetStoreDir(Locator));
             using var _mut = await AcquireUpdateLock().ConfigureAwait(false);
 
-            var completeFile = Locator.GetLocalPackagePath(targetRelease);
-
-            // a staged tree assembled for exactly this release is as good as a downloaded package
-            if (StagedUpdate.FindReadyStagedFor(Locator, targetRelease) != null) {
-                Log.Info($"A staged update for {targetRelease.FileName} is already assembled, nothing to do.");
-                reporter.Report(100);
-                return;
-            }
-
-            // if the package already exists on disk, we can skip the download.
-            if (File.Exists(completeFile)) {
-                Log.Info($"Package already exists on disk: '{completeFile}', nothing to do.");
-                return;
-            }
-
-            var chunkSource = await GetChunkPathSourceAsync(targetRelease).ConfigureAwait(false);
-            if (chunkSource != null) {
-                try {
-                    if (await DownloadChunkedAsync(targetRelease, chunkSource, reporter, cancelToken).ConfigureAwait(false)) {
-                        return;
-                    }
-                } catch (OperationCanceledException) when (cancelToken.IsCancellationRequested) {
-                    throw; // a real cancel: the staged directory is kept for resume
-                } catch (Exception ex) {
-                    Log.Warn(ex, "Chunk update failed, falling back to a full download.");
-                    if (ex is ChunkIndexInvalidException || ex is AssembleInvalidException || ex is AssembleIoException || ex is StagingIoException) {
-                        StagedUpdate.DeleteDir(Log, Locator.GetStagedDir(ChunkIndex.StagedIdOf(targetRelease.ChunkIndexSHA256)));
-                    }
-                    if (ex is AssembleUnsupportedException) {
-                        Log.Warn("The installed Update.exe does not support chunk updates; they are disabled until an update installs a newer one.");
-                        _chunkPathDisabled = true;
-                    }
-                }
-            }
-
-            await DownloadFullAsync(targetRelease, completeFile, reporter, cancelToken).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// Evaluates the chunk path eligibility rules (§5.1). Returns the range-capable source when every rule holds, else null.
-        /// </summary>
-        private async Task<IRangeReadableUpdateSource?> GetChunkPathSourceAsync(VelopackAsset target)
-        {
-            try {
-                if (!VelopackRuntimeInfo.IsWindows) return null;
-                if (MaximumDeltasBeforeFallback < 0) {
-                    Log.Debug("Chunk updates are disabled by options.");
-                    return null;
-                }
-                if (_chunkPathDisabled) {
-                    Log.Debug("Chunk updates are disabled for this instance (the installed Update.exe lacks support).");
-                    return null;
-                }
-                if (!target.HasChunkIndex) {
-                    Log.Debug("The release carries no chunk index; downloading the full package.");
-                    return null;
-                }
-                long offset = target.ChunkIndexOffset ?? -1;
-                long length = target.ChunkIndexLength ?? 0;
-                if (offset < 0 || length <= 0 || length > ChunkIndex.MaxTrailerLength || offset > target.Size - length) {
-                    Log.Warn("The release's chunk index pointer is invalid; downloading the full package.");
-                    return null;
-                }
-                if (!Hash256.TryParse(target.ChunkIndexSHA256, out _)) {
-                    Log.Warn("The release's chunk index digest is invalid; downloading the full package.");
-                    return null;
-                }
-
-                var appContent = Locator.AppContentDir;
-                if (appContent == null || ChunkIndex.TryReadLocal(Path.Combine(appContent, ChunkIndex.LocalFileName)) == null) {
-                    Log.Info("The installed application has no usable content map (sq.chunks); downloading the full package.");
-                    return null;
-                }
-
-                if (Source is not IRangeReadableUpdateSource rangeSource) {
-                    Log.Info("The update source does not support ranged reads; downloading the full package.");
-                    return null;
-                }
-
-                var updateExe = Locator.UpdateExePath;
-                var root = Locator.RootAppDir;
-                if (string.IsNullOrEmpty(updateExe) || !File.Exists(updateExe) || string.IsNullOrEmpty(root)) {
-                    Log.Info("Update.exe was not found; downloading the full package.");
-                    return null;
-                }
-
-                // the updater vendored next to current/sq.chunks is the one that understands this index; a fallback
-                // copy (LocalAppData, protected roots) may be stale, so refresh it from the root before relying on it
-                var rootUpdateExe = Path.Combine(root!, "Update.exe");
-                if (!PathUtil.FullPathEquals(updateExe!, rootUpdateExe) && File.Exists(rootUpdateExe)) {
-                    bool differs = new FileInfo(rootUpdateExe).Length != new FileInfo(updateExe!).Length
-                        || ChunkInflate.Sha256File(rootUpdateExe) != ChunkInflate.Sha256File(updateExe!);
-                    if (differs) {
-                        try {
-                            Log.Info($"Refreshing fallback Update.exe '{updateExe}' from '{rootUpdateExe}'.");
-                            await IoUtil.RetryAsync(() => {
-                                File.Copy(rootUpdateExe, updateExe!, true);
-                                return Task.CompletedTask;
-                            }, logger: Log).ConfigureAwait(false);
-                        } catch (Exception ex) {
-                            Log.Warn(ex, "Failed to refresh the fallback Update.exe; downloading the full package.");
-                            return null;
-                        }
-                    }
-                }
-
-                return rangeSource;
-            } catch (Exception ex) {
-                Log.Debug(ex, "Chunk update eligibility check failed; downloading the full package.");
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// The chunk path (§9.4): fetch index, plan, fetch ranges, assemble with Update.exe, install the sidecar updater.
-        /// Returns false when the path was not attempted (nothing fetched) and the classic download should run quietly.
-        /// </summary>
-        private async Task<bool> DownloadChunkedAsync(VelopackAsset target, IRangeReadableUpdateSource rangeSource, ProgressReporter reporter,
-            CancellationToken cancelToken)
-        {
-            var staged = StagedUpdate.ForAsset(Locator, target);
-            Log.Info($"Downloading release {target.FileName} as chunks (staged id {staged.Id}).");
-
-            using var reader = await rangeSource.OpenRangeReaderAsync(Log, target, cancelToken).ConfigureAwait(false);
-            if (reader == null) {
-                Log.Info("The update source returned no ranged reader for this release; downloading the full package.");
-                return false;
-            }
-
-            StagedUpdate.DeleteStagedExcept(Locator, staged.Id);
-            Directory.CreateDirectory(staged.Dir);
-
-            var policy = ChunkRetryPolicy;
-            var fetcher = new ChunkFetcher(Log, reader, target.Size, policy);
-
-            // index (0-3 %)
-            long indexOffset = target.ChunkIndexOffset!.Value;
-            long indexLength = target.ChunkIndexLength!.Value;
-            byte[] trailer;
-            if (staged.HasVerifiedIndex(target.ChunkIndexSHA256)) {
-                Log.Info("Reusing the previously fetched chunk index.");
-                trailer = File.ReadAllBytes(staged.IndexPath);
-            } else {
-                trailer = await fetcher.FetchIndexAsync(
-                    indexOffset,
-                    indexLength,
-                    target.ChunkIndexSHA256,
-                    bytes => reporter.Report((int) (3 * bytes / indexLength)),
-                    cancelToken).ConfigureAwait(false);
-                staged.WriteIndex(trailer);
-            }
-            staged.WriteAssetJson(target);
-            reporter.Report(3);
-
-            ChunkIndex remote;
-            try {
-                remote = ChunkIndex.ParseTrailer(trailer, target.Size);
-            } catch (InvalidDataException ex) {
-                throw new ChunkIndexInvalidException(ex.Message, ex);
-            }
-
-            var local = ChunkIndex.TryReadLocal(Path.Combine(Locator.AppContentDir!, ChunkIndex.LocalFileName));
-            var roots = new LocalRoots(Locator.AppContentDir!, Locator.UpdateExePath!, Locator.RootAppDir!);
-
-            using (var blob = ChunkBlob.Open(staged.BlobPath)) {
-                var plan = ChunkPlan.Create(remote, local, roots, blob);
-                Log.Info(
-                    $"Chunk plan: {plan.Needed.Count} chunks / {plan.NeededCompressedBytes} bytes to fetch of a {target.Size} byte package, " +
-                    $"{plan.WholeFileCopies} files reused whole, {blob.Count} chunks already staged.");
-                if (plan.ExceedsTransportCeiling(target.Size)) {
-                    Log.Info("The chunk update would fetch most of the package; downloading the full package instead.");
-                    return false;
-                }
-                if (!HasEnoughFreeSpace(plan)) {
-                    return false;
-                }
-
-                // ranges (3-70 %)
-                var requests = ChunkPlan.Coalesce(plan.Needed);
-                long totalBytes = requests.Sum(r => r.Length);
-                await fetcher.FetchRangesAsync(
-                    requests,
-                    blob,
-                    false,
-                    bytes => reporter.Report(3 + (int) (totalBytes == 0 ? 67 : 67 * bytes / totalBytes)),
-                    cancelToken).ConfigureAwait(false);
-                blob.Flush();
-                reporter.Report(70);
-
-                // assemble (70-97 %) with at most two extra rounds for hashes the assembler could not source locally
-                for (int round = 0; ; round++) {
-                    var result = await RunAssembleAsync(staged, p => reporter.Report(70 + (27 * Math.Max(0, Math.Min(100, p)) / 100)), cancelToken)
-                        .ConfigureAwait(false);
-                    if (result.ExitCode == 0) break;
-                    switch (result.ExitCode) {
-                    case 3:
-                        if (round >= RetryPolicy.MaxMissingRounds) {
-                            throw new AssembleFailedException($"Chunks were still missing after {round} extra fetch rounds.");
-                        }
-                        var hashes = staged.ReadMissingHashes();
-                        var needed = ChunkPlan.ForHashes(remote, hashes);
-                        if (needed.Count == 0) {
-                            throw new AssembleFailedException("Update.exe reported missing chunks which the remote index does not contain.");
-                        }
-                        Log.Info($"Update.exe reported {hashes.Count} missing chunks; fetching them.");
-                        await fetcher.FetchRangesAsync(ChunkPlan.Coalesce(needed), blob, true, null, cancelToken).ConfigureAwait(false);
-                        blob.Flush();
-                        File.Delete(staged.MissingPath);
-                        break;
-                    case 2:
-                        throw new AssembleInvalidException($"Update.exe rejected the staged update: {result.ErrorMessage ?? "invalid input"}");
-                    case 4:
-                        throw new AssembleIoException($"Update.exe could not write the staged update: {result.ErrorMessage ?? "I/O error"}");
-                    default:
-                        if (!result.SawProtocolLine) {
-                            throw new AssembleUnsupportedException($"Update.exe exited with {result.ExitCode} without any protocol output.");
-                        }
-                        var message = result.ErrorMessage ?? "unknown error";
-                        throw new AssembleFailedException($"Update.exe assemble exited with {result.ExitCode}: {message}");
-                    }
-                }
-            }
-            reporter.Report(97);
-
-            var ready = staged.TryReadReady();
-            if (ready == null) {
-                throw new AssembleFailedException("Update.exe assemble succeeded but did not leave a valid ready.json.");
-            }
-            if (!string.Equals(ready.Marker.IndexSHA256, target.ChunkIndexSHA256, StringComparison.OrdinalIgnoreCase)) {
-                throw new AssembleInvalidException("The ready marker was written for a different chunk index.");
-            }
-
-            var expectedUpdater = Hash256.Parse(ready.Marker.UpdaterSHA256);
-            if (!File.Exists(staged.UpdaterPath) || ChunkInflate.Sha256File(staged.UpdaterPath) != expectedUpdater) {
-                throw new AssembleIoException("The staged Update.exe does not match the ready marker.");
-            }
-
-            // install the target's updater now, best-effort; ApplyStaged repeats this and fails if it cannot
-            try {
-                var updateExe = Locator.UpdateExePath!;
-                if (!File.Exists(updateExe) || ChunkInflate.Sha256File(updateExe) != expectedUpdater) {
-                    Log.Info("Installing the new Update.exe to " + updateExe);
-                    await IoUtil.RetryAsync(() => {
-                        File.Copy(staged.UpdaterPath, updateExe, true);
-                        return Task.CompletedTask;
-                    }, logger: Log).ConfigureAwait(false);
-                }
-            } catch (Exception ex) {
-                Log.Warn(ex, "Failed to install the new Update.exe; it will be installed when the update is applied.");
-            }
-
-            CleanPackagesExcept(null);
-            Log.Info($"Chunk update complete. Staged update tree: {staged.Dir}");
-            reporter.Report(100);
-            return true;
-        }
-
-        /// <summary>
-        /// Free-space preflight (§6.6): the staged tree is one plaintext copy of the app plus the fetched chunks. A failed
-        /// query counts as "enough" (best effort); only a successful query below the requirement selects the classic path.
-        /// </summary>
-        private bool HasEnoughFreeSpace(ChunkPlan plan)
-        {
-            long required = (long) (1.1 * (plan.RemoteFileBytes + plan.NeededPlaintextBytes)) + (64L * 1024 * 1024);
-            long? free;
-            try {
-                free = FreeSpaceQuery != null ? FreeSpaceQuery() : QueryFreeSpace(Locator.PackagesDir!);
-            } catch (Exception ex) {
-                Log.Debug(ex, "Could not determine the free disk space; assuming enough.");
-                return true;
-            }
-            if (free.HasValue && free.Value < required) {
-                Log.Warn($"Not enough free space for a chunk update ({free.Value} available, {required} required); downloading the full package.");
-                return false;
-            }
-            return true;
-        }
-
-        private static long? QueryFreeSpace(string directory)
-        {
-            var root = Path.GetPathRoot(Path.GetFullPath(directory));
-            if (string.IsNullOrEmpty(root)) return null;
-            return new DriveInfo(root!).AvailableFreeSpace;
-        }
-
-        /// <summary>
-        /// Runs <c>Update.exe --silent assemble --staged &lt;dir&gt; --parentPid &lt;pid&gt; --rootDir &lt;root&gt; --packageDir &lt;pkgs&gt;</c>.
-        /// </summary>
-        private Task<UpdateExeRunResult> RunAssembleAsync(StagedUpdate staged, Action<int> progress, CancellationToken cancelToken)
-        {
-            var updateExe = Locator.UpdateExePath!;
-            // the watchdog must follow the process that really holds the packages lock, never a mocked process id
-            int pid;
-            using (var self = System.Diagnostics.Process.GetCurrentProcess()) pid = self.Id;
-            var args = new List<string> {
-                "--silent",
-                "assemble",
-                "--staged", staged.Dir,
-                "--parentPid", pid.ToString(),
-                "--rootDir", Locator.RootAppDir!,
-                "--packageDir", Locator.PackagesDir!,
+            // a check that the app adds would not see an update that is made from parts of the package
+            Func<VelopackAsset, string?, Task> verify = VerifyPackageChecksumAsync;
+            bool ranged = MaximumDeltasBeforeFallback >= 0 && verify.Method.DeclaringType == typeof(UpdateManager);
+            var downloader = new UpdateDownloader(Locator, Source) {
+                VerifyPackage = path => VerifyPackageChecksumAsync(targetRelease, path),
+                Delay = RetryDelay,
             };
-            if (AssembleRunner != null) {
-                return AssembleRunner(updateExe, args, progress, cancelToken);
-            }
-            return new UpdateExeRunner(Log).RunAsync(updateExe, args, progress, cancelToken);
-        }
-
-        /// <summary>The classic path: download the whole package, verify it, extract Update.exe, clean up.</summary>
-        private async Task DownloadFullAsync(VelopackAsset targetRelease, string completeFile, ProgressReporter reporter,
-            CancellationToken cancelToken)
-        {
-            var incompleteFile = completeFile + ".partial";
-            int baseProgress = reporter.Last;
-
-            void reportProgress(int x)
-            {
-                // progress never goes backwards: the classic 0-100 is mapped onto [last, 100]
-                reporter.Report(baseProgress + ((100 - baseProgress) * Math.Max(0, Math.Min(100, x)) / 100));
-            }
-
-            try {
-                Log.Info($"Downloading full release ({targetRelease.FileName})");
-                File.Delete(incompleteFile);
-                await Source.DownloadReleaseEntry(Log, targetRelease, incompleteFile, reportProgress, cancelToken).ConfigureAwait(false);
-                Log.Info("Verifying package checksum...");
-                await VerifyPackageChecksumAsync(targetRelease, incompleteFile).ConfigureAwait(false);
-
-                IoUtil.MoveFile(incompleteFile, completeFile, true);
-                Log.Info("Full release download complete. Package moved to: " + completeFile);
-                reporter.Report(100);
-            } finally {
-                if (VelopackRuntimeInfo.IsWindows && !cancelToken.IsCancellationRequested && File.Exists(completeFile)) {
-                    try {
-                        var updateExe = Locator.UpdateExePath;
-                        if (updateExe == null) {
-                            throw new InvalidOperationException("Update.exe path is null, cannot extract new Update.exe.");
-                        }
-                        Log.Info("Extracting new Update.exe to " + updateExe);
-                        var zip = new ZipPackage(completeFile, loadUpdateExe: true);
-
-                        if (zip.UpdateExeBytes == null) {
-                            Log.Error("Update.exe not found in package, skipping extraction.");
-                        } else {
-                            await IoUtil.RetryAsync(async () => {
-                                using var ms = new MemoryStream(zip.UpdateExeBytes);
-                                using var fs = File.Create(updateExe);
-                                await ms.CopyToAsync(fs).ConfigureAwait(false);
-                            }).ConfigureAwait(false);
-                        }
-                    } catch (Exception ex) {
-                        Log.Error(ex, "Failed to extract new Update.exe");
-                    }
-                }
-
-                CleanPackagesExcept(completeFile);
-            }
-
-            // a downloaded package supersedes every staged tree
-            StagedUpdate.DeleteStagedExcept(Locator, null);
+            await downloader.DownloadAsync(targetRelease, ranged, reporter.Report, cancelToken).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -635,85 +271,27 @@ namespace Velopack
         /// <param name="restartArgs">The arguments to pass to the application when it is restarted.</param>
         public void WaitExitThenApplyUpdates(VelopackAsset? toApply, bool silent = false, bool restart = true, string[]? restartArgs = null)
         {
-            var pid = Locator.Process.GetCurrentProcessId();
-            if (toApply != null) {
-                var ready = StagedUpdate.FindReadyStagedFor(Locator, toApply);
-                if (ready != null) {
-                    UpdateExe.ApplyStaged(Locator, ready.Dir, silent, pid, restart, restartArgs);
-                } else {
-                    UpdateExe.Apply(Locator, toApply, silent, pid, restart, restartArgs);
-                }
-                return;
-            }
-
-            var pending = GetLatestPending(out var staged);
-            if (staged != null) {
-                UpdateExe.ApplyStaged(Locator, staged.Dir, silent, pid, restart, restartArgs);
-            } else {
-                UpdateExe.Apply(Locator, pending, silent, pid, restart, restartArgs);
-            }
+            UpdateExe.Apply(Locator, toApply, silent, Locator.Process.GetCurrentProcessId(), restart, restartArgs);
         }
 
         /// <summary>
-        /// The newest update prepared locally: the highest version among the ready staged trees and the downloaded full
-        /// packages. <paramref name="staged"/> is set when the winner is a staged tree.
-        /// </summary>
-        private VelopackAsset? GetLatestPending(out StagedReady? staged)
-        {
-            staged = StagedUpdate.FindReadyStaged(Locator);
-            VelopackAsset? best = staged?.Asset;
-            var latestLocal = Locator.GetLatestLocalFullPackage();
-            if (latestLocal != null && (best == null || latestLocal.Version > best.Version)) {
-                best = latestLocal;
-                staged = null;
-            }
-            return best;
-        }
-
-        /// <summary>
-        /// Removes any incomplete files (.partial) and packages (.nupkg) from the packages directory that does not match
-        /// the provided asset. If assetToKeep is null, all packages will be deleted.
+        /// Removes the packages (.nupkg) that were downloaded for an updater which is too old to prepare an update, except the
+        /// provided one. If assetToKeep is null, all packages will be deleted.
         /// </summary>
         protected virtual void CleanPackagesExcept(string? assetToKeep)
         {
-            try {
-                Log.Info("Cleaning up old and incomplete packages from packages directory.");
-
-                var appPackageDir = Locator.PackagesDir!;
-                foreach (var l in Directory.EnumerateFiles(appPackageDir, "*.nupkg").ToArray()) {
-                    try {
-                        if (assetToKeep != null && PathUtil.FullPathEquals(l, assetToKeep)) {
-                            continue;
-                        }
-
-                        IoUtil.DeleteFileOrDirectoryHard(l);
-                        Log.Trace(l + " deleted.");
-                    } catch (Exception ex) {
-                        Log.Warn(ex, "Failed to delete partial package: " + l);
-                    }
-                }
-
-                foreach (var l in Directory.EnumerateFiles(appPackageDir, "*.partial").ToArray()) {
-                    try {
-                        IoUtil.DeleteFileOrDirectoryHard(l);
-                        Log.Trace(l + " deleted.");
-                    } catch (Exception ex) {
-                        Log.Warn(ex, "Failed to delete partial package: " + l);
-                    }
-                }
-            } catch (Exception ex) {
-                Log.Warn(ex, "Failed to clean up old and incomplete packages.");
-            }
+            new LegacyUpdater(Locator).DeletePackagesExcept(assetToKeep);
         }
 
         /// <summary>
         /// Check a package checksum against the one in the release entry, and throws if the checksum does not match.
         /// </summary>
         /// <param name="release">The entry to check</param>
-        /// <param name="filePathOverride">Optional file path, if not specified the package will be loaded from %pkgdir%/release.OriginalFilename.</param>
+        /// <param name="filePathOverride">The path of the package, if it is not the one that was downloaded for an updater which is too old
+        /// to prepare an update.</param>
         protected internal virtual async Task VerifyPackageChecksumAsync(VelopackAsset release, string? filePathOverride = null)
         {
-            var targetPackage = new FileInfo(filePathOverride ?? Locator.GetLocalPackagePath(release));
+            var targetPackage = new FileInfo(filePathOverride ?? new LegacyUpdater(Locator).FindPackage(release) ?? release.FileName);
 
             if (!targetPackage.Exists) {
                 throw new ChecksumFailedException(targetPackage.FullName, "File doesn't exist.");
@@ -752,13 +330,8 @@ namespace Velopack
         /// </summary>
         protected virtual async Task<IDisposable> AcquireUpdateLock()
         {
-            if (Locator.PackagesDir is null) {
-                throw new InvalidOperationException(
-                    $"Cannot acquire update lock, {nameof(IVelopackLocator)}.{nameof(IVelopackLocator.PackagesDir)} is not set.");
-            }
-
-            var dir = Directory.CreateDirectory(Locator.PackagesDir!);
-            var lockPath = Path.Combine(dir.FullName, ".velopack_lock");
+            var lockPath = StorePaths.GetLockPath(StorePaths.GetStoreDir(Locator), Locator.AppId!);
+            Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
             var fsLock = new LockFile(lockPath);
             await fsLock.LockAsync().ConfigureAwait(false);
             return fsLock;
@@ -791,13 +364,6 @@ namespace Velopack
             public ProgressReporter(Action<int> progress)
             {
                 _progress = progress;
-            }
-
-            /// <summary>The last value reported (0 before the first report).</summary>
-            public int Last {
-                get {
-                    lock (_lock) return _last;
-                }
             }
 
             public void Report(int x)

@@ -34,4 +34,10 @@ public class FakeDownloader : IFileDownloader
     {
         return Encoding.UTF8.GetString(await DownloadBytes(url, headers));
     }
+
+    public Task<byte[]> DownloadRange(string url, long offset, int length, IDictionary<string, string> headers = null, double timeout = 30,
+        CancellationToken cancelToken = default)
+    {
+        throw new NotImplementedException();
+    }
 }

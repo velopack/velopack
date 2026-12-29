@@ -11,6 +11,8 @@ namespace Velopack.Pack.Tests;
 [SupportedOSPlatform("linux")]
 public class LinuxPackTests
 {
+    private static readonly EnumerationOptions AllEntries = new() { AttributesToSkip = 0 };
+
     private readonly ITestOutputHelper _output;
 
     public LinuxPackTests(ITestOutputHelper output)
@@ -80,7 +82,10 @@ public class LinuxPackTests
         // update to v3
         var chk3check = TestHelper.RunNoCoverage(appImagePath, ["check", releaseDir], installDir, logger);
         Assert.EndsWith(Environment.NewLine + "update: 3.0.0", chk3check);
+        // the feed has wrong checksums for the packages, so only ranges of them can be used
+        if (variant == "csharp") ReleaseFeedHelper.CorruptFullAssetChecksums(releaseDir, "linux");
         TestHelper.RunNoCoverage(appImagePath, ["download", releaseDir], installDir, logger);
+        if (variant == "csharp") Assert.Single(Directory.GetDirectories(installDir, ".velopack-*"));
         TestHelper.RunNoCoverage(appImagePath, ["apply", releaseDir], installDir, logger, exitCode: null);
         logger.Info($"TEST ({variant}): v3 applied");
 
@@ -90,14 +95,10 @@ public class LinuxPackTests
         }, pollDelayMs: 1000);
         var chk3test = TestHelper.RunNoCoverage(appImagePath, ["test"], installDir, logger);
         Assert.EndsWith(Environment.NewLine + "version 3 test", chk3test);
+        TestHelper.WaitUntil(() => Assert.Equal([appImagePath], Directory.GetFileSystemEntries(installDir, "*", AllEntries)
+            .Where(path => Path.GetFileName(path) is not ("restarted" or "args.txt"))));
         logger.Info($"TEST ({variant}): v3 output verified / complete");
-
-        // cleanup packages dir
-        try {
-            var packagesDir = Path.Combine("/var/tmp/velopack", id);
-            if (Directory.Exists(packagesDir))
-                Directory.Delete(packagesDir, true);
-        } catch { }
+        TestHelper.DeleteAppState(id);
     }
 
     [Fact]
@@ -155,11 +156,7 @@ public class LinuxPackTests
         Assert.EndsWith(Environment.NewLine + "version 2 test", chk2test);
         logger.Info("TEST: v2 output verified / complete");
 
-        try {
-            var packagesDir = Path.Combine("/var/tmp/velopack", id);
-            if (Directory.Exists(packagesDir))
-                Directory.Delete(packagesDir, true);
-        } catch { }
+        TestHelper.DeleteAppState(id);
     }
 
     [Theory]
@@ -184,11 +181,7 @@ public class LinuxPackTests
         // pack v2
         await PackTestAppVariant(variant, id, "2.0.0", "version 2 test", releaseDir, logger);
 
-        // copy v2 nupkg into local packages dir
-        var fileName = $"{id}-2.0.0-linux-full.nupkg";
-        var packagesDir = Path.Combine("/var/tmp/velopack", id, "packages");
-        Directory.CreateDirectory(packagesDir);
-        File.Copy(Path.Combine(releaseDir, fileName), Path.Combine(packagesDir, fileName), true);
+        TestHelper.RunNoCoverage(appImagePath, ["download", releaseDir], installDir, logger);
 
         // run with --autoupdate
         TestHelper.RunNoCoverage(appImagePath, ["--autoupdate"], installDir, logger, exitCode: null);
@@ -200,12 +193,7 @@ public class LinuxPackTests
         }, pollDelayMs: 1000);
         logger.Info($"TEST ({variant}): auto-update verified / complete");
 
-        // cleanup packages dir
-        try {
-            var pkgRoot = Path.Combine("/var/tmp/velopack", id);
-            if (Directory.Exists(pkgRoot))
-                Directory.Delete(pkgRoot, true);
-        } catch { }
+        TestHelper.DeleteAppState(id);
     }
 
     private async Task PackTestAppVariant(string variant, string id, string version, string testString, string releaseDir, ILogger logger)

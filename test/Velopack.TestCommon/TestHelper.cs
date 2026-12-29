@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Threading;
 using Velopack.Core;
+using Velopack.Staging;
 using Velopack.Util;
 
 namespace Velopack.TestCommon;
@@ -23,6 +24,22 @@ public static class TestHelper
                 return;
             } catch when (sw.ElapsedMilliseconds < timeoutMs) {
                 Thread.Sleep(pollDelayMs);
+            }
+        }
+    }
+
+    /// <summary> Deletes what the libraries keep of an app outside of its install (best effort). </summary>
+    public static void DeleteAppState(string id)
+    {
+        // the last one is that of the Rust library
+        var oldPackagesDir = VelopackRuntimeInfo.IsOSX
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", "velopack", id)
+            : Path.Combine("/var/tmp/velopack", id);
+        foreach (var dir in new[] { StorePaths.GetAppDir(StorePaths.GetDefaultStoreDir()!, id), oldPackagesDir }) {
+            try {
+                Directory.Delete(dir, true);
+            } catch {
+                // it is not there, or in use
             }
         }
     }

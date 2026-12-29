@@ -6,10 +6,10 @@ namespace Velopack.TestCommon;
 public static class ReleaseFeedHelper
 {
     /// <summary>
-    /// Replaces the SHA1/SHA256 of every Full asset in <c>releases.{channel}.json</c> with zeros: a classic full download then
-    /// fails its checksum, so a successful download proves the chunk path (verified by the index digest and per-chunk hashes)
-    /// ran. Throws when the feed has no Full asset, or when <paramref name="requireChunkIndex"/> and a Full asset carries no
-    /// chunk index pointer (the chunk path could not run, and the test would only fail later and less clearly).
+    /// Replaces the SHA1/SHA256 of every Full asset in <c>releases.{channel}.json</c> with zeros: the whole package then
+    /// fails its checksum, so a successful download proves that only ranges of it were used, which have checksums of their own.
+    /// Throws when the feed has no Full asset, or when <paramref name="requireChunkIndex"/> and a Full asset carries no
+    /// chunk index pointer (ranges could not be used, and the test would only fail later and less clearly).
     /// </summary>
     public static void CorruptFullAssetChecksums(string releaseDir, string channel = "win", bool requireChunkIndex = false)
     {

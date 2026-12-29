@@ -1,5 +1,7 @@
+using System.Text;
 using Velopack.Core;
 using Velopack.Locators;
+using Velopack.Staging;
 using Velopack.Util;
 
 namespace Velopack.Tests;
@@ -108,53 +110,43 @@ public class LocatorTests
     }
 
     [Fact]
-    public void FallbackUpdateExeRefreshFollowsRootWhenNothingIsPending()
+    public void WindowsLocatorOnlyReadsTheInstall()
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
-        using var _ = TempUtil.GetTempDirectory(out var dir);
-        var root = Path.Combine(dir, "root-Update.exe");
-        var fallback = Path.Combine(dir, "fallback-Update.exe");
-        File.WriteAllBytes(root, new byte[] { 1, 2, 3, 4 });
-        Func<SemanticVersion> nothingPending = () => null;
+        using var logger = _output.BuildLoggerFor<LocatorTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var rootDir);
+        var exePath = WriteInstall(rootDir, ManifestWithNotes);
 
-        // missing: copied
-        Assert.True(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, nothingPending));
-        // a plain copy keeps the last-write time: current
-        File.Copy(root, fallback);
-        Assert.False(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, nothingPending));
-        // same length, another last-write time (an MSI upgrade with an updater of the same size): refreshed
-        File.SetLastWriteTimeUtc(root, File.GetLastWriteTimeUtc(fallback) + TimeSpan.FromMinutes(5));
-        Assert.True(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, nothingPending));
-        // another length: refreshed
-        File.Copy(root, fallback, true);
-        Assert.False(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, nothingPending));
-        File.WriteAllBytes(root, new byte[] { 1, 2, 3, 4, 5 });
-        Assert.True(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, nothingPending));
+        var locator = new WindowsVelopackLocator(new FakeProcess(exePath), logger.ToVelopackLogger());
+
+        Assert.Equal(Path.Combine(rootDir, "Update.exe"), locator.UpdateExePath);
+        Assert.Equal(StorePaths.GetDefaultStoreDir(), locator.PackagesDir);
+        Assert.Equal([Path.Combine(rootDir, "current")], Directory.GetDirectories(rootDir));
     }
 
     [Fact]
-    public void FallbackUpdateExeKeptWhileADownloadedUpdateIsPending()
+    public void StagedUserIdIsTakenOverFromTheOldPackagesDirectory()
     {
-        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
-        using var _ = TempUtil.GetTempDirectory(out var dir);
-        var root = Path.Combine(dir, "root-Update.exe");
-        var fallback = Path.Combine(dir, "fallback-Update.exe");
-        File.WriteAllBytes(root, new byte[] { 1, 2, 3 });
-        // a download put the target's (newer) updater in the fallback path
-        File.WriteAllBytes(fallback, new byte[] { 9, 9, 9, 9, 9 });
-        int queries = 0;
-        Func<SemanticVersion> pending = () => {
-            queries++;
-            return SemanticVersion.Parse("2.0.0");
-        };
+        using var logger = _output.BuildLoggerFor<LocatorTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var store);
+        var locator = new TestVelopackLocator("MyCoolApp", "1.0.0", store, logger.ToVelopackLogger());
+        var file = Path.Combine(store, "apps", "MyCoolApp", ".betaId");
 
-        Assert.False(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, pending));
-        Assert.Equal(1, queries);
-        // a missing fallback is always copied, and identical files never look for a pending update
-        File.Delete(fallback);
-        Assert.True(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, pending));
-        File.Copy(root, fallback);
-        Assert.False(WindowsVelopackLocator.FallbackUpdateExeNeedsRefresh(root, fallback, pending));
-        Assert.Equal(1, queries);
+        // earlier versions wrote it with a byte order mark
+        var id = Guid.NewGuid();
+        File.WriteAllText(Path.Combine(store, ".betaId"), id.ToString("N"), Encoding.UTF8);
+        Assert.Equal(id, locator.GetOrCreateStagedUserId());
+        Assert.Equal(Encoding.ASCII.GetBytes(id.ToString("N")), File.ReadAllBytes(file));
+
+        // the old one does not count any more
+        File.WriteAllText(Path.Combine(store, ".betaId"), Guid.NewGuid().ToString("N"));
+        File.WriteAllText(file, id + "\n");
+        Assert.Equal(id, locator.GetOrCreateStagedUserId());
+
+        File.Delete(file);
+        File.Delete(Path.Combine(store, ".betaId"));
+        var created = locator.GetOrCreateStagedUserId();
+        Assert.NotNull(created);
+        Assert.Equal(created, locator.GetOrCreateStagedUserId());
     }
 }

@@ -1,6 +1,7 @@
 ﻿#nullable disable
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Velopack.Util;
 using Velopack.NuGet;
@@ -88,11 +89,12 @@ namespace Velopack
         public string ChunkIndexSHA256 { get; set; }
 
         /// <summary> True when this asset carries a chunk index pointer. </summary>
-        internal bool HasChunkIndex => ChunkIndexLength > 0 && !string.IsNullOrEmpty(ChunkIndexSHA256);
+        internal bool HasChunkIndex =>
+            ChunkIndexOffset >= 0 && ChunkIndexLength > 0 && Regex.IsMatch(ChunkIndexSHA256 ?? "", "^[0-9a-fA-F]{64}$");
 
         /// <summary>
         /// Returns a plain <see cref="VelopackAsset"/> carrying exactly the feed fields of this asset, so that derived
-        /// assets (eg. git release wrappers) never serialise their extra payload into <c>asset.json</c> / <c>ready.json</c>.
+        /// assets (eg. git release wrappers) never send their extra payload to the updater.
         /// </summary>
         internal VelopackAsset ToPlainAsset()
         {

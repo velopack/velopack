@@ -20,7 +20,7 @@ public class HttpClientFileDownloaderTests
     {
         return new HttpClientFileDownloader {
             StallTimeout = TimeSpan.FromMilliseconds(500),
-            RetryDelay = delay => {
+            RetryDelay = (delay, _) => {
                 delays.Add(delay.TotalSeconds);
                 return Task.CompletedTask;
             },
@@ -101,7 +101,7 @@ public class HttpClientFileDownloaderTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RangedReaderUsesCreateHttpClient(bool ownClient)
+    public async Task RangesUseCreateHttpClient(bool ownClient)
     {
         using var _1 = TempUtil.GetTempDirectory(out var dir);
         using var logger = _output.BuildLoggerFor<HttpClientFileDownloaderTests>();
@@ -110,11 +110,10 @@ public class HttpClientFileDownloaderTests
         using var cdn = new StaticFileServer(dir, logger);
         api.Redirect("/download", _ => cdn.BaseUrl + "pkg.nupkg");
 
-        using var reader = new AuthenticatedDownloader(ownClient).OpenRangeReader(api.BaseUrl + "download", null, 30);
-        var buffer = new byte[3];
+        var downloader = new AuthenticatedDownloader(ownClient);
         foreach (var offset in new[] { 4, 7 }) {
-            await reader.ReadExactAsync(offset, buffer, 0, buffer.Length, CancellationToken.None);
-            Assert.Equal("0123456789".Substring(offset, 3), Encoding.UTF8.GetString(buffer));
+            var bytes = await downloader.DownloadRange(api.BaseUrl + "download", offset, 3);
+            Assert.Equal("0123456789".Substring(offset, 3), Encoding.UTF8.GetString(bytes));
         }
 
         // the redirect is resolved once, and only the original server gets the token

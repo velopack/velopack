@@ -11,7 +11,7 @@ namespace Velopack.Sources
     /// <summary>
     /// Retrieves updates from the hosted Velopack service.
     /// </summary>
-    public sealed class VelopackFlowSource : IUpdateSource, IRangeReadableUpdateSource
+    public sealed class VelopackFlowSource : IUpdateSource
     {
         /// <inheritdoc cref="SimpleWebSource" />
         public VelopackFlowSource(
@@ -89,22 +89,14 @@ namespace Velopack.Sources
         }
 
         /// <inheritdoc />
-        public Task<IRangeReader?> OpenRangeReaderAsync(IVelopackLogger logger, VelopackAsset asset, CancellationToken cancelToken)
+        public Task<byte[]> DownloadReleaseEntryRange(IVelopackLogger logger, VelopackAsset releaseEntry, long offset, int length,
+            CancellationToken cancelToken = default)
         {
-            if (asset is null) throw new ArgumentNullException(nameof(asset));
-            if (asset is not VelopackFlowReleaseAsset velopackRelease) {
-                logger.Debug($"Asset is not a {nameof(VelopackFlowReleaseAsset)}, ranged reads are not available.");
-                return Task.FromResult<IRangeReader?>(null);
+            if (releaseEntry is not VelopackFlowReleaseAsset velopackRelease) {
+                throw new NotSupportedException($"Only a {nameof(VelopackFlowReleaseAsset)} can be downloaded.");
             }
 
-            if (Downloader is not IRangeFileDownloader rangeDownloader) {
-                logger.Debug("The downloader does not support ranged reads.");
-                return Task.FromResult<IRangeReader?>(null);
-            }
-
-            Uri downloadUri = GetDownloadUri(velopackRelease);
-            logger.LogInformation($"Opening ranged reader for '{asset.FileName}' at '{downloadUri}'.");
-            return Task.FromResult<IRangeReader?>(rangeDownloader.OpenRangeReader(downloadUri.AbsoluteUri, null, 30));
+            return Downloader.DownloadRange(GetDownloadUri(velopackRelease).AbsoluteUri, offset, length, cancelToken: cancelToken);
         }
 
         private Uri GetDownloadUri(VelopackFlowReleaseAsset velopackRelease)

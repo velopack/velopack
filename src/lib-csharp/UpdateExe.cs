@@ -1,9 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using Velopack.Chunks;
 using Velopack.Locators;
 using Velopack.Logging;
+using Velopack.Staging;
 using Velopack.Util;
 
 namespace Velopack
@@ -48,33 +49,45 @@ namespace Velopack
         }
 
         /// <summary>
-        /// Runs Update.exe in the current working directory to apply updates, optionally restarting the application.
+        /// Runs Update.exe to apply an update that was downloaded, optionally restarting the application.
         /// </summary>
         /// <param name="silent">If true, no dialogs will be shown during the update process. This could result 
         /// in an update failing to install, such as when we need to ask the user for permission to install 
         /// a new framework dependency.</param>
         /// <param name="restart">If true, restarts the application after updates are applied (or if they failed)</param>
-        /// <param name="locator">The locator to use to find the path to Update.exe and the packages directory.</param>
-        /// <param name="toApply">The update package you wish to apply, can be left null.</param>
+        /// <param name="locator">The locator to use to find the path to Update.exe and the downloaded update.</param>
+        /// <param name="toApply">The update you wish to apply. Can be left null to apply the update that is ready, or only restart
+        /// the application if there is none.</param>
         /// <param name="waitPid">Optionally wait for the specified process to exit before continuing.</param>
         /// <param name="restartArgs">The arguments to pass to the application when it is restarted.</param>
         public static void Apply(IVelopackLocator? locator, VelopackAsset? toApply, bool silent, uint waitPid, bool restart,
             string[]? restartArgs = null)
         {
             locator ??= VelopackLocator.Current;
+            var store = StorePaths.GetStoreDir(locator);
+            StorePaths.CheckOwner(store);
 
+            var updatePath = StorePaths.OrNull(() => locator.UpdateExePath);
             var args = new List<string>();
             if (silent) args.Add("--silent");
-            args.Add("apply");
 
-            var entry = toApply ?? locator.GetLatestLocalFullPackage();
-            if (entry != null && locator.PackagesDir != null) {
-                var pkg = locator.GetLocalPackagePath(entry);
-                if (File.Exists(pkg)) {
-                    args.Add("--package");
-                    args.Add(pkg);
+            var pending = PendingUpdate.Find(locator);
+            if (pending != null && (toApply == null || pending.IsFor(toApply))) {
+                args.AddRange(new[] { "apply-prepared", "--id", pending.Id, "--storeDir", store });
+            } else {
+                args.Add("apply");
+                var legacy = new LegacyUpdater(locator);
+                toApply ??= legacy.FindPending();
+                if (toApply != null) {
+                    var package = legacy.FindPackage(toApply)
+                        ?? throw new InvalidOperationException($"The update {toApply.Version} was not downloaded, or not for the installed version.");
+                    args.AddRange(new[] { "--package", package, "--packageDir", Path.GetDirectoryName(package)! });
+                    updatePath = legacy.GetUpdater(package);
                 }
             }
+
+            args.Add("--rootDir");
+            args.Add(locator.RootAppDir!);
 
             if (waitPid > 0) {
                 args.Add("--waitPid");
@@ -83,11 +96,6 @@ namespace Velopack
 
             if (!restart) args.Add("--norestart"); // restarting is now the default Update.exe behavior
 
-            args.Add("--rootDir");
-            args.Add(locator.RootAppDir!);
-            args.Add("--packageDir");
-            args.Add(locator.PackagesDir!);
-
             if (restart && restartArgs != null && restartArgs.Length > 0) {
                 args.Add("--");
                 foreach (var a in restartArgs) {
@@ -95,84 +103,43 @@ namespace Velopack
                 }
             }
 
-            var updatePath = locator.UpdateExePath;
             if (string.IsNullOrEmpty(updatePath) || !File.Exists(updatePath)) {
                 throw new FileNotFoundException("Cannot find Update.exe to apply updates.", updatePath);
             }
-            
+
             var workingDir = Path.GetDirectoryName(updatePath)!;
             locator.Process.StartProcess(updatePath!, args, workingDir, false);
-            locator.Log.Info("Update.exe [apply] executed successfully.");
+            locator.Log.Info("Update.exe was started to apply updates.");
         }
 
         /// <summary>
-        /// Runs Update.exe to swap in a staged update tree (assembled by a chunk-based download), optionally
-        /// restarting the application. The staged tree's own updater is installed over <see cref="IVelopackLocator.UpdateExePath"/>
-        /// first, so the swap is always performed by the updater shipped with the target release.
+        /// Lets the updater delete what no app of this user needs any more: on the first run, and then once a day.
         /// </summary>
-        /// <param name="locator">The locator to use to find the path to Update.exe and the packages directory.</param>
-        /// <param name="stagedDir">The staged update directory (containing a valid ready.json).</param>
-        /// <param name="silent">If true, no dialogs will be shown during the update process.</param>
-        /// <param name="waitPid">Optionally wait for the specified process to exit before continuing.</param>
-        /// <param name="restart">If true, restarts the application after updates are applied (or if they failed)</param>
-        /// <param name="restartArgs">The arguments to pass to the application when it is restarted.</param>
-        public static void ApplyStaged(IVelopackLocator? locator, string stagedDir, bool silent, uint waitPid, bool restart,
-            string[]? restartArgs = null)
+        internal static void SweepIfDue(IVelopackLocator locator, bool firstRun)
         {
-            locator ??= VelopackLocator.Current;
-            if (string.IsNullOrEmpty(stagedDir) || !Directory.Exists(stagedDir)) {
-                throw new DirectoryNotFoundException($"The staged update directory '{stagedDir}' does not exist.");
-            }
+            var store = StorePaths.GetStoreDir(locator);
+            var updatePath = StorePaths.OrNull(() => locator.UpdateExePath);
+            var lastSweep = File.GetLastWriteTimeUtc(Path.Combine(store, "sweep.stamp"));
+            if (!File.Exists(updatePath) || (!firstRun && DateTime.UtcNow - lastSweep < TimeSpan.FromDays(1))) return;
 
-            var ready = StagedUpdate.TryReadReady(stagedDir);
-            if (ready == null) {
-                throw new InvalidDataException($"The staged update directory '{stagedDir}' has no valid ready.json.");
-            }
+            StorePaths.CheckOwner(store);
+            // the sweep deletes the place where earlier versions kept it
+            locator.GetOrCreateStagedUserId();
 
-            var sidecar = Path.Combine(stagedDir, StagedUpdate.UpdaterFileName);
-            var expectedUpdater = Hash256.Parse(ready.Marker.UpdaterSHA256);
-            if (!File.Exists(sidecar) || ChunkInflate.Sha256File(sidecar) != expectedUpdater) {
-                throw new InvalidDataException($"The staged Update.exe in '{stagedDir}' does not match the ready marker.");
-            }
-
-            var updatePath = locator.UpdateExePath;
-            if (string.IsNullOrEmpty(updatePath)) {
-                throw new FileNotFoundException("Cannot find Update.exe to apply updates.", updatePath);
-            }
-
-            if (!File.Exists(updatePath) || ChunkInflate.Sha256File(updatePath!) != expectedUpdater) {
-                locator.Log.Info($"Installing the target release's Update.exe to '{updatePath}' before applying the staged update.");
-                IoUtil.Retry(() => File.Copy(sidecar, updatePath!, true), logger: locator.Log);
-            }
-
-            var args = new List<string>();
-            if (silent) args.Add("--silent");
-            args.Add("apply-staged");
-            args.Add("--staged");
-            args.Add(stagedDir);
-
-            if (waitPid > 0) {
-                args.Add("--waitPid");
-                args.Add(waitPid.ToString());
-            }
-
-            if (!restart) args.Add("--norestart");
-
-            args.Add("--rootDir");
-            args.Add(locator.RootAppDir!);
-            args.Add("--packageDir");
-            args.Add(locator.PackagesDir!);
-
-            if (restart && restartArgs != null && restartArgs.Length > 0) {
-                args.Add("--");
-                foreach (var a in restartArgs) {
-                    args.Add(a);
-                }
-            }
-
-            var workingDir = Path.GetDirectoryName(updatePath)!;
-            locator.Process.StartProcess(updatePath!, args, workingDir, false);
-            locator.Log.Info("Update.exe [apply-staged] executed successfully.");
+            // its log must not get into the output of the app, so it is redirected to nowhere
+            var psi = new ProcessStartInfo(updatePath!) {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.AppendArgumentListSafe(new[] { "sweep", "--storeDir", store, "--rootDir", locator.RootAppDir! }, out var debugArgs);
+            locator.Log.Debug($"Running: {updatePath} {debugArgs}");
+            using var process = Process.Start(psi)!;
+            process.StandardInput.Dispose();
+            process.StandardOutput.Dispose();
+            process.StandardError.Dispose();
         }
     }
 }

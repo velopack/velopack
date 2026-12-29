@@ -12,7 +12,6 @@
 
         /// <summary>
         /// True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-        /// In this case, any local packages on disk newer than the downloaded version will be deleted.
         /// </summary>
         public bool IsDowngrade { get; }
 

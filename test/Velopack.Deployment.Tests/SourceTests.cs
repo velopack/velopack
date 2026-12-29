@@ -71,8 +71,7 @@ internal static class SourceTestHelpers
             Assert.Equal(InstalledAppFixture.LatestVersion, info.TargetFullRelease.Version?.ToString());
 
             await um.DownloadUpdatesAsync(info);
-            var downloaded = Path.Combine(locator.PackagesDir!, info.TargetFullRelease.FileName);
-            Assert.True(File.Exists(downloaded), $"Downloaded package not found at '{downloaded}'.");
+            var downloaded = Assert.Single(Directory.GetFiles(rootDir, "*.nupkg", SearchOption.AllDirectories));
             Assert.Equal(fixture.Sha256OfLatestFullPackage, Sha256Upper(downloaded));
         } finally {
             TryDelete(rootDir);

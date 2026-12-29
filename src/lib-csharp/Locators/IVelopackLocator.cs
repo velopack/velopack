@@ -18,13 +18,17 @@ namespace Velopack.Locators
         /// </summary>
         string? RootAppDir { get; }
 
-        /// <summary> The directory in which nupkg files are stored for this application. </summary>
+        /// <summary>
+        /// The directory in which Velopack keeps its state for this user, such as what is known about downloaded updates. Null or
+        /// empty is the default directory, which all applications of a user share.
+        /// </summary>
         string? PackagesDir { get; }
 
         /// <summary> The directory in which versioned application files are stored. </summary>
         string? AppContentDir { get; }
 
-        /// <summary> The temporary directory for this application. </summary>
+        /// <summary> The temporary folder of the OS. </summary>
+        [Obsolete("Velopack no longer keeps temporary files of the app. This is the temporary folder of the OS.")]
         string? AppTempDir { get; }
 
         /// <summary> The path to the current Update.exe or similar on other operating systems. </summary>
@@ -66,13 +70,15 @@ namespace Velopack.Locators
         void AddLogger(IVelopackLogger logger);
         
         /// <summary>
-        /// Finds .nupkg files in the PackagesDir and returns a list of ReleaseEntryName objects.
+        /// No longer used: packages are not kept. Returns an empty list.
         /// </summary>
+        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
         List<VelopackAsset> GetLocalPackages();
 
         /// <summary>
-        /// Finds latest .nupkg file in the PackagesDir or null if not found.
+        /// No longer used: packages are not kept. Returns null.
         /// </summary>
+        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
         VelopackAsset? GetLatestLocalFullPackage();
 
         /// <summary>

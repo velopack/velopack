@@ -2,11 +2,10 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.Versioning;
-using System.Text.Json.Nodes;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 using Microsoft.Win32;
 using NuGet.Packaging;
-using Velopack.Chunks;
 using Velopack.Core;
 using Velopack.Packaging.Windows.Commands;
 using Velopack.Util;
@@ -261,50 +260,6 @@ public class WindowsUpdateTests
     [Theory]
     [InlineData("csharp")]
     [InlineData("rust")]
-    public async Task TestAppAutoUpdatesWhenLocalIsAvailable(string variant)
-    {
-        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
-        using var logger = _output.BuildLoggerFor<WindowsPackTests>();
-        using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
-        using var _2 = TempUtil.GetTempDirectory(out var installDir);
-        string id = $"WinAutoUpdate-{variant}";
-        var exeName = variant == "rust" ? "testapp.exe" : "TestApp.exe";
-        var appPath = Path.Combine(installDir, "current", exeName);
-
-        // pack v1
-        await WindowsPackTests.PackTestAppVariant(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
-
-        // install app
-        var setupPath1 = Path.Combine(releaseDir, $"{id}-win-Setup.exe");
-        WindowsTestHelper.RunNoCoverage(
-            setupPath1,
-            ["--silent", "--installto", installDir],
-            Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-            logger);
-
-        // pack v2
-        await WindowsPackTests.PackTestAppVariant(variant, id, "2.0.0", "version 2 test", releaseDir, logger);
-
-        // move package into local packages dir (installDir is writable, so packages dir is installDir/packages)
-        var fileName = $"{id}-2.0.0-full.nupkg";
-        var mvFrom = Path.Combine(releaseDir, fileName);
-        string packagesPath = Path.Combine(installDir, "packages");
-        Directory.CreateDirectory(packagesPath);
-        var mvTo = Path.Combine(packagesPath, fileName);
-        File.Copy(mvFrom, mvTo, true);
-
-        WindowsTestHelper.RunNoCoverage(appPath, ["--autoupdate"], installDir, logger, exitCode: null);
-
-        // update.exe swaps the app in a separate process; poll until the new version is live
-        TestHelper.WaitUntil(() => {
-            var chk1version = WindowsTestHelper.RunNoCoverage(appPath, ["version"], installDir, logger);
-            Assert.EndsWith(Environment.NewLine + "2.0.0", chk1version);
-        }, pollDelayMs: 1000);
-    }
-
-    [Theory]
-    [InlineData("csharp")]
-    [InlineData("rust")]
     public async Task TestPackedAppCanUpdateToLatest(string variant)
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
@@ -314,11 +269,6 @@ public class WindowsUpdateTests
         string id = $"WinUpdateTest-{variant}";
         var exeName = variant == "rust" ? "testapp.exe" : "TestApp.exe";
         var appPath = Path.Combine(installDir, "current", exeName);
-        string packagesPath = Path.Combine(installDir, "packages");
-        if (Directory.Exists(packagesPath)) {
-            Directory.Delete(packagesPath, true);
-        }
-
         // the rust testapp is not coverage-instrumented
         string run(string[] args, int? exitCode = 0) => variant == "csharp"
             ? WindowsTestHelper.RunCoveredDotnet(appPath, args, installDir, logger, exitCode)
@@ -635,7 +585,7 @@ public class WindowsLegacyMigrationTests
     }
 }
 
-// Shared helpers for the delta v2 (chunk update) end-to-end tests below (spec §12.5).
+// Shared helpers for the end-to-end tests of ranged updates below.
 [SupportedOSPlatform("windows")]
 internal static class ChunkE2E
 {
@@ -717,77 +667,25 @@ internal static class ChunkE2E
         return asset;
     }
 
-    public static string[] PackagesInDir(string packagesDir) =>
-        Directory.Exists(packagesDir) ? Directory.GetFiles(packagesDir, "*.nupkg") : [];
-
-    public record ReadyStaged(string Dir, string StagedId, string IndexSHA256, string Version, string FileName);
-
-    /// <summary> Every <c>packages/staged/*/ready.json</c>, parsed. </summary>
-    public static ReadyStaged[] FindReadyStaged(string packagesDir)
+    /// <summary> The download prepared one update in the install folder, and kept nothing of what it was built from. </summary>
+    public static void AssertPrepared(string variant, string installDir)
     {
-        var stagedRoot = Path.Combine(packagesDir, "staged");
-        if (!Directory.Exists(stagedRoot)) return [];
-        var result = new List<ReadyStaged>();
-        foreach (var dir in Directory.GetDirectories(stagedRoot)) {
-            var readyPath = Path.Combine(dir, "ready.json");
-            if (!File.Exists(readyPath)) continue;
-            var json = JsonNode.Parse(File.ReadAllText(readyPath))!;
-            result.Add(
-                new ReadyStaged(
-                    dir,
-                    json["StagedId"]!.ToString(),
-                    json["IndexSHA256"]!.ToString(),
-                    json["Asset"]!["Version"]!.ToString(),
-                    json["Asset"]!["FileName"]!.ToString()));
-        }
-        return result.ToArray();
+        // the Rust library still keeps an update in the packages folder
+        if (variant == Rust) return;
+        var dir = Assert.Single(Directory.GetDirectories(installDir, ".velopack-*"));
+        Assert.Equal(["current", "files.txt", "stubs", "updater"], Directory.GetFileSystemEntries(dir).Select(Path.GetFileName).Order());
+        Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
     }
 
-    /// <summary>
-    /// Asserts the download left exactly one ready staged tree for <paramref name="target"/> (matched by its index digest) and no
-    /// package.
-    /// </summary>
-    public static ReadyStaged AssertStagedFor(string packagesDir, VelopackAsset target)
-    {
-        var packages = PackagesInDir(packagesDir);
-        Assert.True(packages.Length == 0, "a chunk download must not leave any .nupkg behind: " + string.Join(", ", packages));
-        var ready = Assert.Single(FindReadyStaged(packagesDir));
-        Assert.Equal(target.Version.ToString(), ready.Version);
-        Assert.Equal(target.FileName, ready.FileName);
-        Assert.Equal(target.ChunkIndexSHA256, ready.IndexSHA256, ignoreCase: true);
-        Assert.Equal(ChunkIndex.StagedIdOf(target.ChunkIndexSHA256), ready.StagedId);
-        Assert.True(Directory.Exists(Path.Combine(ready.Dir, "current")), "staged tree has no current/ dir");
-        return ready;
-    }
-
-    /// <summary> After apply-staged: the staged dirs, the swap backup and every package are gone. </summary>
+    /// <summary> After an update nothing is left of it, and not of the previous version either. </summary>
     public static void AssertAppliedAndCleanedUp(string installDir)
     {
-        var packagesDir = Path.Combine(installDir, "packages");
         TestHelper.WaitUntil(
             () => {
-                Assert.Empty(PackagesInDir(packagesDir));
-                var stagedRoot = Path.Combine(packagesDir, "staged");
-                Assert.True(
-                    !Directory.Exists(stagedRoot) || !Directory.EnumerateFileSystemEntries(stagedRoot).Any(),
-                    "staged dirs left behind after apply");
-                Assert.Empty(Directory.GetDirectories(installDir, "current.old-*"));
-                Assert.Empty(Directory.GetDirectories(installDir, "current.new-*"));
+                Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
+                Assert.Empty(Directory.GetDirectories(installDir, "current.*"));
+                Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
             });
-    }
-
-    /// <summary> The installed content map equals the target package's <c>lib/app/sq.chunks</c> and parses. </summary>
-    public static void AssertInstalledSqChunksMatchPackage(string installDir, string nupkgPath)
-    {
-        var installed = Path.Combine(installDir, "current", ChunkIndex.LocalFileName);
-        Assert.True(File.Exists(installed), "current/sq.chunks is missing");
-        using var zip = ZipFile.OpenRead(nupkgPath);
-        using var s = zip.GetEntry("lib/app/" + ChunkIndex.LocalFileName)!.Open();
-        var ms = new MemoryStream();
-        s.CopyTo(ms);
-        var installedBytes = File.ReadAllBytes(installed);
-        Assert.Equal(ms.ToArray(), installedBytes);
-        Assert.NotNull(ChunkIndex.ParseLocal(installedBytes));
     }
 
     /// <summary> Sum of the byte ranges requested for <c>.nupkg</c> files; asserts every such request was ranged. </summary>
@@ -820,7 +718,7 @@ internal static class ChunkE2E
             .ToArray();
 }
 
-// Delta v2 chunk updates through a local file source, for every client flavour.
+// Ranged updates through a local file source, for every client flavour.
 [SupportedOSPlatform("windows")]
 public class WindowsChunkUpdateTests
 {
@@ -842,17 +740,14 @@ public class WindowsChunkUpdateTests
         using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
         using var _2 = TempUtil.GetTempDirectory(out var installDir);
         string id = $"WinChunkUpdate-{variant}";
-        string packagesDir = Path.Combine(installDir, "packages");
         string run(string[] args, int? exitCode = 0) => ChunkE2E.Run(variant, installDir, args, logger, exitCode);
 
-        // pack + install v1: a v2-packed install carries current/sq.chunks, which makes it eligible for the chunk path
         ChunkE2E.Pack(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
         ChunkE2E.Install(id, releaseDir, installDir, logger);
-        Assert.True(File.Exists(Path.Combine(installDir, "current", ChunkIndex.LocalFileName)), "v1 install has no current/sq.chunks");
         Assert.EndsWith(Environment.NewLine + "1.0.0", run(["version"]));
         logger.Info($"TEST ({variant}): v1 installed");
 
-        // pack v2 and v3; the update must skip v2 and land on v3. A classic fallback would fail the corrupted checksums.
+        // pack v2 and v3; the update must skip v2 and land on v3. A download of the whole package would fail the corrupted checksums.
         ChunkE2E.Pack(variant, id, "2.0.0", "version 2 test", releaseDir, logger);
         ChunkE2E.Pack(variant, id, "3.0.0", "version 3 test", releaseDir, logger);
         ChunkE2E.CorruptFullAssetChecksums(releaseDir);
@@ -860,11 +755,10 @@ public class WindowsChunkUpdateTests
 
         Assert.EndsWith(Environment.NewLine + "update: 3.0.0", run(["check", releaseDir]));
         run(["download", releaseDir]);
-        ChunkE2E.AssertStagedFor(packagesDir, v3);
-        logger.Info($"TEST ({variant}): v3 staged by the chunk path");
+        ChunkE2E.AssertPrepared(variant, installDir);
+        logger.Info($"TEST ({variant}): v3 prepared from ranges");
 
-        // UpdatePendingRestart returns the staged asset, pointer included (the rust testapp has no such command; the
-        // ready marker it reads was checked above)
+        // the rust testapp has no such command
         if (variant != ChunkE2E.Rust) {
             var pending = run(["pending", releaseDir]);
             Assert.EndsWith(Environment.NewLine + $"pending: 3.0.0 {v3.FileName} {v3.ChunkIndexSHA256}", pending);
@@ -892,7 +786,6 @@ public class WindowsChunkUpdateTests
             }
         });
 
-        ChunkE2E.AssertInstalledSqChunksMatchPackage(installDir, Path.Combine(releaseDir, $"{id}-3.0.0-full.nupkg"));
         ChunkE2E.AssertAppliedAndCleanedUp(installDir);
         Assert.EndsWith(Environment.NewLine + "no updates", run(["check", releaseDir]));
 
@@ -905,14 +798,13 @@ public class WindowsChunkUpdateTests
     [Theory]
     [InlineData(ChunkE2E.CSharp)]
     [InlineData(ChunkE2E.Rust)]
-    public void TestAutoUpdateAppliesStagedTree(string variant)
+    public void TestAutoUpdateAppliesPreparedUpdate(string variant)
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
         using var logger = _output.BuildLoggerFor<WindowsChunkUpdateTests>();
         using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
         using var _2 = TempUtil.GetTempDirectory(out var installDir);
         string id = $"WinChunkAutoUpdate-{variant}";
-        string packagesDir = Path.Combine(installDir, "packages");
 
         ChunkE2E.Pack(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
         ChunkE2E.Install(id, releaseDir, installDir, logger);
@@ -920,9 +812,9 @@ public class WindowsChunkUpdateTests
         ChunkE2E.CorruptFullAssetChecksums(releaseDir);
         var v2 = ChunkE2E.GetFeedAsset(releaseDir, "2.0.0");
 
-        // stage via download, then a plain relaunch with auto-apply picks the staged tree up (no package exists)
+        // a plain start with auto-apply applies what the download prepared
         ChunkE2E.Run(variant, installDir, ["download", releaseDir], logger);
-        ChunkE2E.AssertStagedFor(packagesDir, v2);
+        ChunkE2E.AssertPrepared(variant, installDir);
 
         WindowsTestHelper.RunNoCoverage(ChunkE2E.AppPath(variant, installDir), ["--autoupdate"], installDir, logger, exitCode: null);
         ChunkE2E.WaitForVersion(variant, installDir, "2.0.0", logger);
@@ -932,7 +824,7 @@ public class WindowsChunkUpdateTests
     }
 }
 
-// Delta v2 chunk updates over HTTP (StaticFileServer): ranged transport, fault tolerance, large payloads, healing, fallback.
+// Ranged updates over HTTP (StaticFileServer): ranged transport, fault tolerance, large payloads, healing, fallback.
 [SupportedOSPlatform("windows")]
 public class WindowsChunkUpdateHttpTests
 {
@@ -962,7 +854,6 @@ public class WindowsChunkUpdateHttpTests
         using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
         using var _2 = TempUtil.GetTempDirectory(out var installDir);
         const string variant = ChunkE2E.CSharp;
-        string packagesDir = Path.Combine(installDir, "packages");
 
         ChunkE2E.Pack(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
         ChunkE2E.Install(id, releaseDir, installDir, logger);
@@ -981,9 +872,8 @@ public class WindowsChunkUpdateHttpTests
             server.Faults.AddRule((_, n) => n <= 12 && n % 3 != 0 ? transient[(n - 1 - (n - 1) / 3) % transient.Length] : null);
         }
 
-        var output = ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
-        ChunkE2E.AssertStagedFor(packagesDir, v2);
-        Assert.DoesNotContain("falling back to a full download", output);
+        ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
+        ChunkE2E.AssertPrepared(variant, installDir);
 
         // the TestApp binaries are identical across versions, so only a sliver of the package goes over the wire
         long requested = ChunkE2E.AssertNupkgRequestsRangedOnly(server);
@@ -1016,7 +906,6 @@ public class WindowsChunkUpdateHttpTests
         const int payloadLength = 20 * 1024 * 1024;
         const int insertAt = 5 * 1024 * 1024;
         const int seed = 20261017;
-        string packagesDir = Path.Combine(installDir, "packages");
 
         // v1: 20 MiB of deterministic random bytes; v2: the same with 1 KiB inserted at 5 MiB (shifts the remaining 15 MiB)
         ChunkE2E.Pack(
@@ -1031,7 +920,7 @@ public class WindowsChunkUpdateHttpTests
 
         using var server = new StaticFileServer(releaseDir, logger);
         ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
-        ChunkE2E.AssertStagedFor(packagesDir, v2);
+        ChunkE2E.AssertPrepared(variant, installDir);
 
         long requested = ChunkE2E.AssertNupkgRequestsRangedOnly(server);
         logger.Info($"TEST: {requested} package bytes requested of {v2.Size}; {server.BodyBytesSent} body bytes sent");
@@ -1042,8 +931,8 @@ public class WindowsChunkUpdateHttpTests
         var expectedPayload = Path.Combine(scratchDir, payloadName);
         TestApp.WriteLargePayload(expectedPayload, payloadLength, seed, insertAt, 1024);
         Assert.Equal(
-            ChunkInflate.Sha256File(expectedPayload),
-            ChunkInflate.Sha256File(Path.Combine(installDir, "current", payloadName)));
+            SHA256.HashData(File.ReadAllBytes(expectedPayload)),
+            SHA256.HashData(File.ReadAllBytes(Path.Combine(installDir, "current", payloadName))));
         ChunkE2E.AssertAppliedAndCleanedUp(installDir);
         ChunkE2E.Uninstall(installDir, logger);
     }
@@ -1057,7 +946,6 @@ public class WindowsChunkUpdateHttpTests
         using var _2 = TempUtil.GetTempDirectory(out var installDir);
         const string variant = ChunkE2E.CSharp;
         const string id = "WinChunkHeal";
-        string packagesDir = Path.Combine(installDir, "packages");
 
         ChunkE2E.Pack(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
         ChunkE2E.Install(id, releaseDir, installDir, logger);
@@ -1072,7 +960,7 @@ public class WindowsChunkUpdateHttpTests
         File.WriteAllText(sqVersion, manifest.Replace("<channel>win</channel>", "<channel>beta</channel>"));
         File.Copy(Path.Combine(releaseDir, "releases.win.json"), Path.Combine(releaseDir, "releases.beta.json"));
 
-        // modify a large (> 64 KiB, so not hashed while planning) DLL in place with the same length: only assembly can notice.
+        // modify a DLL in place with the same length: the update has the content of the package, whatever is installed.
         // The last byte is section alignment padding, so the app still loads it.
         var dll = Path.Combine(installDir, "current", "Velopack.dll");
         var dllBytes = File.ReadAllBytes(dll);
@@ -1083,10 +971,8 @@ public class WindowsChunkUpdateHttpTests
         File.WriteAllBytes(dll, dllBytes);
 
         using var server = new StaticFileServer(releaseDir, logger);
-        var output = ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
-        ChunkE2E.AssertStagedFor(packagesDir, v2);
-        Assert.Contains("missing chunks; fetching them", output);
-        Assert.DoesNotContain("falling back to a full download", output);
+        ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
+        ChunkE2E.AssertPrepared(variant, installDir);
         ChunkE2E.AssertNupkgRequestsRangedOnly(server);
         Assert.Contains(server.Requests, r => r.Path.EndsWith("releases.beta.json", StringComparison.Ordinal));
 
@@ -1107,14 +993,13 @@ public class WindowsChunkUpdateHttpTests
         using var _2 = TempUtil.GetTempDirectory(out var installDir);
         const string variant = ChunkE2E.CSharp;
         const string id = "WinChunkIgnoreRange";
-        string packagesDir = Path.Combine(installDir, "packages");
 
         ChunkE2E.Pack(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
         ChunkE2E.Install(id, releaseDir, installDir, logger);
         ChunkE2E.Pack(variant, id, "2.0.0", "version 2 test", releaseDir, logger);
         var v2 = ChunkE2E.GetFeedAsset(releaseDir, "2.0.0");
 
-        // every ranged request is answered 200 + the whole file: fatal for the chunk path, the classic download must finish
+        // every ranged request is answered 200 + the whole file: there are no ranges, and the whole package is downloaded
         using var server = new StaticFileServer(releaseDir, logger);
         server.Faults.AddRule((_, _) => Fault.IgnoreRange());
 
@@ -1129,8 +1014,7 @@ public class WindowsChunkUpdateHttpTests
 
         Assert.Contains(server.Requests, r => r.Path.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) && r.IsRanged);
         Assert.Contains(server.Requests, r => r.Path.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) && !r.IsRanged);
-        Assert.Equal([Path.Combine(packagesDir, v2.FileName)], ChunkE2E.PackagesInDir(packagesDir));
-        Assert.Empty(ChunkE2E.FindReadyStaged(packagesDir));
+        ChunkE2E.AssertPrepared(variant, installDir);
 
         ChunkE2E.Run(variant, installDir, ["apply", server.BaseUrl], logger, exitCode: null);
         ChunkE2E.WaitForVersion(variant, installDir, "2.0.0", logger);

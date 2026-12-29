@@ -106,7 +106,10 @@ public class OsxPackTests
         // update to v3
         var chk3check = TestHelper.RunNoCoverage(appExe, ["check", releaseDir], installDir, logger);
         Assert.EndsWith(Environment.NewLine + "update: 3.0.0", chk3check);
+        // the feed has wrong checksums for the packages, so only ranges of them can be used
+        if (variant == "csharp") ReleaseFeedHelper.CorruptFullAssetChecksums(releaseDir, "osx");
         TestHelper.RunNoCoverage(appExe, ["download", releaseDir], installDir, logger);
+        if (variant == "csharp") Assert.Single(Directory.GetDirectories(installDir, ".velopack-*"));
         TestHelper.RunNoCoverage(appExe, ["apply", releaseDir], installDir, logger, exitCode: null);
         logger.Info($"TEST ({variant}): v3 applied");
 
@@ -116,16 +119,10 @@ public class OsxPackTests
         }, pollDelayMs: 1000);
         var chk3test = TestHelper.RunNoCoverage(appExe, ["test"], installDir, logger);
         Assert.EndsWith(Environment.NewLine + "version 3 test", chk3test);
+        TestHelper.WaitUntil(() => Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*")));
         logger.Info($"TEST ({variant}): v3 output verified / complete");
 
-        // cleanup packages dir
-        try {
-            var cacheDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "Library", "Caches", "velopack", id);
-            if (Directory.Exists(cacheDir))
-                Directory.Delete(cacheDir, true);
-        } catch { }
+        TestHelper.DeleteAppState(id);
     }
 
     [Theory]
@@ -152,13 +149,7 @@ public class OsxPackTests
         // pack v2
         await PackTestAppVariant(variant, id, "2.0.0", "version 2 test", releaseDir, logger);
 
-        // copy v2 nupkg into local packages dir
-        var fileName = $"{id}-2.0.0-osx-full.nupkg";
-        var packagesDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Library", "Caches", "velopack", id, "packages");
-        Directory.CreateDirectory(packagesDir);
-        File.Copy(Path.Combine(releaseDir, fileName), Path.Combine(packagesDir, fileName), true);
+        TestHelper.RunNoCoverage(appExe, ["download", releaseDir], installDir, logger);
 
         // run with --autoupdate
         TestHelper.RunNoCoverage(appExe, ["--autoupdate"], installDir, logger, exitCode: null);
@@ -170,14 +161,7 @@ public class OsxPackTests
         }, pollDelayMs: 1000);
         logger.Info($"TEST ({variant}): auto-update verified / complete");
 
-        // cleanup packages dir
-        try {
-            var cacheDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "Library", "Caches", "velopack", id);
-            if (Directory.Exists(cacheDir))
-                Directory.Delete(cacheDir, true);
-        } catch { }
+        TestHelper.DeleteAppState(id);
     }
 
     [Fact]
@@ -237,13 +221,7 @@ public class OsxPackTests
         Assert.EndsWith(Environment.NewLine + "version 2 test", chk2test);
         logger.Info("TEST: v2 output verified / complete");
 
-        try {
-            var cacheDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "Library", "Caches", "velopack", id);
-            if (Directory.Exists(cacheDir))
-                Directory.Delete(cacheDir, true);
-        } catch { }
+        TestHelper.DeleteAppState(id);
     }
 
     private async Task PackTestAppVariant(string variant, string id, string version, string testString, string releaseDir, ILogger logger)
