@@ -4,7 +4,7 @@
 //! One line per file or link below `current`, `updater` and `stubs`, fields separated by a tab:
 //! `file`, SHA-256 (hex), length, path; or `link`, target, `0`, path. Paths are relative to the directory and use `/`.
 
-use anyhow::{anyhow, ensure, Context, Result};
+use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -133,7 +133,7 @@ fn verify_entry(dir: &Path, entry: &Entry) -> Result<()> {
 
 /// Copies what the list of `from` names into the new directory `to`, into newly created files that are flushed. The
 /// list must have the given SHA-256 and every copied file the content that the list says, so `to` gets exactly what
-/// was verified before, whatever else is in `from` by now.
+/// was verified before, whatever else is in `from` by now. Only a Windows update is copied, so a link is refused.
 pub fn copy(from: &Path, to: &Path, sha256: &str) -> Result<Vec<Entry>> {
     let entries = read(from, sha256)?;
     fs::create_dir(to).with_context(|| format!("Failed to create {to:?}"))?;
@@ -151,14 +151,9 @@ fn copy_entry(from: &Path, to: &Path, entry: &Entry) -> Result<()> {
             let mut file = File::options().write(true).create_new(true).open(&target)?;
             let copied = hash_file(&source, Some(&mut file))?;
             ensure!(copied == (*sha256, *length), "{source:?} is not what the file list says.");
-            #[cfg(unix)]
-            file.set_permissions(fs::metadata(&source)?.permissions())?;
             file.sync_all()?;
         }
-        #[cfg(unix)]
-        Kind::Link { target: link_target } => std::os::unix::fs::symlink(link_target, &target)?,
-        #[cfg(windows)]
-        Kind::Link { .. } => anyhow::bail!("{source:?} is a link, which Windows packages do not have."),
+        Kind::Link { .. } => bail!("{source:?} is a link, and only files are copied."),
     }
     Ok(())
 }
@@ -458,11 +453,6 @@ mod tests {
         let (from, entries, sha256) = prepared(tmp.path());
         fs::write(from.join("current/unlisted.dll"), "x").unwrap();
         fs::write(from.join("ranges.bin"), "x").unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(from.join("current/app.exe"), fs::Permissions::from_mode(0o755)).unwrap();
-        }
 
         let to = tmp.path().join("copy");
         assert_eq!(copy(&from, &to, &sha256).unwrap(), entries);
@@ -471,11 +461,6 @@ mod tests {
         }
         assert!(!to.join("current/unlisted.dll").exists());
         assert!(!to.join("ranges.bin").exists());
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(fs::metadata(to.join("current/app.exe")).unwrap().permissions().mode() & 0o777, 0o755);
-        }
         // the copy holds no list, so it gets one before it can be verified
         write(&to, &entries).unwrap();
         verify(&to, &sha256).unwrap();
@@ -507,11 +492,7 @@ mod tests {
         let to = tmp.path().join("copy");
         fs::create_dir(&to).unwrap();
         assert!(copy(&from, &to, &sha256).is_err(), "the target must be new");
-    }
 
-    #[cfg(unix)]
-    #[test]
-    fn copy_makes_the_listed_links() {
         let tmp = tempfile::tempdir().unwrap();
         let (from, mut entries, _) = prepared(tmp.path());
         entries.push(Entry {
@@ -521,8 +502,6 @@ mod tests {
             },
         });
         let sha256 = write(&from, &entries).unwrap();
-        let to = tmp.path().join("copy");
-        copy(&from, &to, &sha256).unwrap();
-        assert_eq!(fs::read_link(to.join("current/link")).unwrap(), Path::new("sub/data.bin"));
+        assert!(copy(&from, &tmp.path().join("copy"), &sha256).is_err(), "a link is not copied");
     }
 }
