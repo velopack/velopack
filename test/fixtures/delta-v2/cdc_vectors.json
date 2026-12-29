@@ -1,5 +1,5 @@
 {
-  "format": "Velopack delta-v2 FastCDC-gear-v1 golden vectors (see README.md)",
+  "format": "FastCDC-gear-v1 golden vectors (see README.md)",
   "gear": {
     "splitmix64_seed": "56454C4F5041434B",
     "gear_0": "D176D219BDB4EC54",

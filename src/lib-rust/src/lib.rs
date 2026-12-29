@@ -99,7 +99,6 @@ pub mod sources;
 #[cfg(target_os = "windows")]
 maybe_pub!(known_path, wide_strings);
 maybe_pub!(
-    chunks,
     download,
     bundle,
     constants,

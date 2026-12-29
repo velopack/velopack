@@ -91,26 +91,6 @@ pub fn replace_file(path: &Path, contents: &[u8]) -> std::io::Result<()> {
     written
 }
 
-#[cfg(target_os = "windows")]
-pub fn is_directory_writable<P1: AsRef<Path>>(path: P1) -> bool {
-    use std::os::windows::fs::OpenOptionsExt;
-    let path = path.as_ref();
-    let path = path.join(".velopack_dir_test");
-    let result = std::fs::File::options()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .custom_flags(0x04000000) // FILE_FLAG_DELETE_ON_CLOSE
-        .open(&path);
-
-    if let Err(e) = result {
-        warn!("Failed to open directory for writing {:?}: {}", path, e);
-        return false;
-    }
-
-    result.is_ok()
-}
-
 /// Check if a path is a subdirectory of a parent directory
 pub fn is_sub_path<P1: AsRef<Path>, P2: AsRef<Path>>(path: P1, parent: P2) -> bool {
     let path = path.as_ref().to_string_lossy().to_lowercase();

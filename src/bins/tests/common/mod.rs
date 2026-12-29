@@ -1,10 +1,5 @@
 use std::path::PathBuf;
 
-/// The test-only chunk index writer, shared with the lib-rust tests.
-#[allow(dead_code, unused_imports)]
-#[path = "../../../lib-rust/tests/common/index_writer.rs"]
-pub mod index_writer;
-
 /// Packs test apps with a chunk index.
 #[allow(dead_code)]
 pub mod package;

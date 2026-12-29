@@ -313,6 +313,100 @@ impl Zip {
     }
 }
 
+/// Writes a chunk index as vpk does. It checks nothing, so a test can also write one that has to be rejected.
+#[derive(Default)]
+pub struct IndexWriter {
+    strings: Vec<u8>,
+    files: Vec<u8>,
+    chunks: Vec<u8>,
+    entries: Vec<u8>,
+    ranges: Vec<u8>,
+    file_count: u32,
+    chunk_count: u32,
+}
+
+impl IndexWriter {
+    /// Adds a file whose chunks, given with their packed lengths, lie from `offset` in the package.
+    pub fn add_file(&mut self, path: &str, disposition: u8, content: &[u8], chunks: &[(&[u8], u32)], deflated: bool, offset: u64) {
+        let mut next = offset;
+        for (chunk, packed_length) in chunks {
+            put(&mut self.chunks, &[&(chunk.len() as u32).to_le_bytes(), &Sha256::digest(chunk)]);
+            put(&mut self.ranges, &[&next.to_le_bytes(), &packed_length.to_le_bytes()]);
+            next += *packed_length as u64;
+        }
+        if chunks.is_empty() {
+            put(&mut self.entries, &[&[0u8; 24]]);
+        } else {
+            // a deflated entry ends with an empty block
+            let (method, end) = if deflated {
+                (8u64, next + 2)
+            } else {
+                (0, next)
+            };
+            put(
+                &mut self.entries,
+                &[&method.to_le_bytes(), &offset.to_le_bytes(), &(end - offset).to_le_bytes()],
+            );
+        }
+        self.add(path, "", [disposition, 0], content, chunks.len() as u32);
+    }
+
+    pub fn add_link(&mut self, path: &str, target: &str) {
+        put(&mut self.entries, &[&[0u8; 24]]);
+        self.add(path, target, [0, 1], target.as_bytes(), 0);
+    }
+
+    fn add(&mut self, path: &str, target: &str, disposition_and_kind: [u8; 2], content: &[u8], chunk_count: u32) {
+        let first_chunk = if chunk_count == 0 {
+            0
+        } else {
+            self.chunk_count
+        };
+        let path_offset = self.strings.len() as u32;
+        put(
+            &mut self.files,
+            &[
+                &path_offset.to_le_bytes(),
+                &(path.len() as u16).to_le_bytes(),
+                &disposition_and_kind,
+                &(content.len() as u64).to_le_bytes(),
+                &first_chunk.to_le_bytes(),
+                &chunk_count.to_le_bytes(),
+                &(path_offset + path.len() as u32).to_le_bytes(),
+                &(target.len() as u16).to_le_bytes(),
+                &[0u8; 2],
+                &Sha256::digest(content),
+            ],
+        );
+        put(&mut self.strings, &[path.as_bytes(), target.as_bytes()]);
+        self.file_count += 1;
+        self.chunk_count += chunk_count;
+    }
+
+    pub fn finish(self, cdc: &CdcParams) -> Vec<u8> {
+        let counts = [self.file_count.to_le_bytes(), self.chunk_count.to_le_bytes()].concat();
+        let cdc = [cdc.min, cdc.avg, cdc.max].map(|value| (value as u32).to_le_bytes()).concat();
+        let mut index = Vec::new();
+        put(
+            &mut index,
+            &[
+                b"VPKA",
+                &[1, 0, 1, 1],
+                &[0u8; 4],
+                &cdc,
+                &counts,
+                &(self.strings.len() as u32).to_le_bytes(),
+                &[0u8; 12],
+                &self.strings,
+                &self.files,
+                &self.chunks,
+            ],
+        );
+        put(&mut index, &[b"VPKB", &[1, 0, 0, 0], &counts, &self.entries, &self.ranges]);
+        index
+    }
+}
+
 /// Packs `tree` as the given version of an app. Returns the package and what the feed says of it.
 pub fn pack(app_id: &str, version: &str, tree: &Tree) -> Package {
     pack_with(app_id, version, tree, |_| {})
@@ -325,114 +419,44 @@ pub fn pack_with(app_id: &str, version: &str, tree: &Tree, change: impl FnOnce(&
     let manifest = manifest_of(app_id, version);
     zip.add(&format!("{app_id}.nuspec"), 0, manifest.as_bytes(), manifest.as_bytes());
 
-    let (mut strings, mut files, mut chunks) = (Vec::new(), Vec::new(), Vec::new());
-    let (mut entries, mut ranges) = (Vec::new(), Vec::new());
-    let mut chunk_count = 0u32;
+    let mut index = IndexWriter::default();
     for (path, item) in tree {
-        let (kind, content, target) = match item {
-            Item::File(content) => (0u8, &content[..], ""),
-            Item::Link(target) => (1u8, &[][..], target.as_str()),
+        let name = format!("lib/app/{path}");
+        let content = match item {
+            Item::File(content) => content,
+            Item::Link(target) => {
+                zip.add(&format!("{name}.__symlink"), 0, target.as_bytes(), target.as_bytes());
+                index.add_link(path, target);
+                continue;
+            }
         };
         let disposition = match path.as_str() {
-            _ if !cfg!(windows) => 0u8,
+            _ if !cfg!(windows) => 0,
             "Squirrel.exe" => 1,
             path if path.ends_with("_ExecutionStub.exe") => 2,
             _ => 0,
         };
         let mut pieces: Vec<&[u8]> = Vec::new();
-        let mut rest = content;
-        split(content, &CDC, |chunk| {
+        let mut rest = &content[..];
+        split(&content[..], &CDC, |chunk| {
             let (piece, tail) = rest.split_at(chunk.len());
             pieces.push(piece);
             rest = tail;
         })
         .unwrap();
-        let deflated: Vec<Vec<u8>> = pieces.iter().map(|piece| deflate(piece)).collect();
-        let is_smaller = deflated.iter().map(Vec::len).sum::<usize>() + 2 < content.len();
-        let packed: Vec<&[u8]> = if is_smaller {
-            deflated.iter().map(|piece| &piece[..]).collect()
-        } else {
-            pieces.clone()
-        };
-
-        let name = format!("lib/app/{path}");
-        let length = if kind == 1 {
-            zip.add(&format!("{name}.__symlink"), 0, target.as_bytes(), target.as_bytes());
-            put(&mut entries, &[&[0u8; 24]]);
-            target.len()
-        } else {
-            let data = [
-                packed.concat(),
-                if is_smaller {
-                    vec![3, 0]
-                } else {
-                    Vec::new()
-                },
-            ]
-            .concat();
-            let data_offset = zip.add(&name, if is_smaller { 8 } else { 0 }, &data, content);
-            let mut offset = data_offset;
-            for (piece, packed) in pieces.iter().zip(&packed) {
-                put(&mut chunks, &[&(piece.len() as u32).to_le_bytes(), &Sha256::digest(piece)]);
-                put(&mut ranges, &[&offset.to_le_bytes(), &(packed.len() as u32).to_le_bytes()]);
-                offset += packed.len() as u64;
-            }
-            if pieces.is_empty() {
-                put(&mut entries, &[&[0u8; 24]]);
-            } else {
-                let method = [if is_smaller { 8u8 } else { 0 }, 0, 0, 0, 0, 0, 0, 0];
-                put(&mut entries, &[&method, &data_offset.to_le_bytes(), &(data.len() as u64).to_le_bytes()]);
-            }
-            content.len()
-        };
-
-        let first_chunk = if pieces.is_empty() {
-            0
-        } else {
-            chunk_count
-        };
-        put(
-            &mut files,
-            &[
-                &(strings.len() as u32).to_le_bytes(),
-                &(path.len() as u16).to_le_bytes(),
-                &[disposition, kind],
-                &(length as u64).to_le_bytes(),
-                &first_chunk.to_le_bytes(),
-                &(pieces.len() as u32).to_le_bytes(),
-                &((strings.len() + path.len()) as u32).to_le_bytes(),
-                &(target.len() as u16).to_le_bytes(),
-                &[0u8; 2],
-                &Sha256::digest(if kind == 1 {
-                    target.as_bytes()
-                } else {
-                    content
-                }),
-            ],
-        );
-        put(&mut strings, &[path.as_bytes(), target.as_bytes()]);
-        chunk_count += pieces.len() as u32;
+        let mut data: Vec<Vec<u8>> = pieces.iter().map(|piece| deflate(piece)).collect();
+        let is_smaller = data.iter().map(Vec::len).sum::<usize>() + 2 < content.len();
+        if !is_smaller {
+            data = pieces.iter().map(|piece| piece.to_vec()).collect();
+        }
+        let chunks: Vec<(&[u8], u32)> = pieces.iter().zip(&data).map(|(piece, packed)| (*piece, packed.len() as u32)).collect();
+        if is_smaller {
+            data.push(vec![3, 0]);
+        }
+        let offset = zip.add(&name, if is_smaller { 8 } else { 0 }, &data.concat(), content);
+        index.add_file(path, disposition, content, &chunks, is_smaller, offset);
     }
-
-    let counts = [(tree.len() as u32).to_le_bytes(), chunk_count.to_le_bytes()].concat();
-    let cdc = [CDC.min, CDC.avg, CDC.max].map(|value| (value as u32).to_le_bytes()).concat();
-    let mut index = Vec::new();
-    put(
-        &mut index,
-        &[
-            b"VPKA",
-            &[1, 0, 1, 1],
-            &[0u8; 4],
-            &cdc,
-            &counts,
-            &(strings.len() as u32).to_le_bytes(),
-            &[0u8; 12],
-            &strings,
-            &files,
-            &chunks,
-        ],
-    );
-    put(&mut index, &[b"VPKB", &[1, 0, 0, 0], &counts, &entries, &ranges]);
+    let mut index = index.finish(&CDC);
     change(&mut index);
 
     let index_offset = if index.is_empty() {

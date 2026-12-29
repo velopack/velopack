@@ -1,6 +1,6 @@
 mod common;
 
-use common::index_writer::{build_index, random_bytes, TestFile, TestIndexOptions};
+use common::package::{IndexWriter, Rng};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -19,6 +19,13 @@ fn chunk_lengths(data: impl Read, params: &CdcParams) -> Vec<usize> {
     let mut lengths = Vec::new();
     split(data, params, |chunk| lengths.push(chunk.len())).unwrap();
     lengths
+}
+
+fn random_bytes(seed: u64, len: usize) -> Vec<u8> {
+    let mut rng = Rng(seed);
+    let mut bytes: Vec<u8> = (0..len.div_ceil(8)).flat_map(|_| rng.next().to_le_bytes()).collect();
+    bytes.truncate(len);
+    bytes
 }
 
 /// Returns at most 1000 bytes per read.
@@ -159,8 +166,7 @@ fn invalid_fixtures_are_rejected() {
     for entry in fs::read_dir(fixtures()).unwrap() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        // this reader has no rule for an app file called sq.chunks
-        if name.starts_with("index_invalid_") && name != "index_invalid_sq_chunks_path.bin" {
+        if name.starts_with("index_invalid_") {
             assert!(
                 ChunkIndex::parse(&fs::read(&path).unwrap(), u64::MAX, Windows).is_err(),
                 "{} was accepted",
@@ -178,17 +184,72 @@ fn invalid_fixtures_are_rejected() {
 
 const PACKAGE_LEN: u64 = 1 << 30;
 
+struct TestFile {
+    path: String,
+    disposition: u8,
+    content: Vec<u8>,
+    link_target: Option<String>,
+}
+
+fn file_with(path: &str, disposition: u8, content: Vec<u8>) -> TestFile {
+    TestFile {
+        path: path.to_owned(),
+        disposition,
+        content,
+        link_target: None,
+    }
+}
+
 fn file(path: &str) -> TestFile {
-    TestFile::file(path, path.as_bytes())
+    file_with(path, 0, path.as_bytes().to_vec())
+}
+
+fn updater() -> TestFile {
+    file_with("Squirrel.exe", 1, b"updater".to_vec())
+}
+
+fn link(path: &str, target: &str) -> TestFile {
+    TestFile {
+        link_target: Some(target.to_owned()),
+        ..file(path)
+    }
+}
+
+/// The index of a package with `files`, which are cut every 64 KiB. The lengths of deflated chunks are made up.
+fn build_index(mut files: Vec<TestFile>, deflated: bool) -> Vec<u8> {
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut index = IndexWriter::default();
+    let mut offset = 1000;
+    for file in &files {
+        if let Some(target) = &file.link_target {
+            index.add_link(&file.path, target);
+            continue;
+        }
+        let packed_len = |len: usize| {
+            if deflated {
+                len * 3 / 4 + 1
+            } else {
+                len
+            }
+        };
+        let chunks: Vec<(&[u8], u32)> = file.content.chunks(64 * 1024).map(|c| (c, packed_len(c.len()) as u32)).collect();
+        index.add_file(&file.path, file.disposition, &file.content, &chunks, deflated, offset);
+        offset += 1000 + chunks.iter().map(|(_, length)| *length as u64).sum::<u64>();
+    }
+    index.finish(&CdcParams {
+        min: 16 * 1024,
+        avg: 64 * 1024,
+        max: 256 * 1024,
+    })
 }
 
 fn index_of(files: Vec<TestFile>) -> Vec<u8> {
-    build_index(&files, &TestIndexOptions::default()).trailer()
+    build_index(files, true)
 }
 
 /// The index of a Windows package with `file` in it.
 fn windows_index(file: TestFile) -> Vec<u8> {
-    index_of(vec![TestFile::updater("updater"), file])
+    index_of(vec![updater(), file])
 }
 
 /// The error of an index that has to be rejected.
@@ -198,7 +259,7 @@ fn reject(index: &[u8], rules: PathRules) -> String {
 
 #[test]
 fn windows_path_rules() {
-    for path in ["a", "a/b.txt", "con1", "a.con", "Übersicht/ü.txt", "sq.chunks", &"ü".repeat(255)] {
+    for path in ["a", "a/b.txt", "con1", "a.con", "Übersicht/ü.txt", &"ü".repeat(255)] {
         ChunkIndex::parse(&windows_index(file(path)), PACKAGE_LEN, Windows).unwrap();
     }
     for (path, error) in [
@@ -229,8 +290,8 @@ fn windows_path_rules() {
         assert!(message.contains(error), "{}: {}", path, message);
     }
     assert!(reject(&index_of(vec![file("a")]), Windows).contains("updater"));
-    assert!(reject(&windows_index(TestFile::symlink("a", "b")), Windows).contains("symlink"));
-    assert!(reject(&windows_index(file("a").with_disposition(1)), Windows).contains("wrong disposition"));
+    assert!(reject(&windows_index(link("a", "b")), Windows).contains("symlink"));
+    assert!(reject(&windows_index(file_with("a", 1, Vec::new())), Windows).contains("wrong disposition"));
 }
 
 #[test]
@@ -263,13 +324,13 @@ fn unix_path_rules() {
         assert!(message.contains(error), "{}: {}", path, message);
     }
     assert!(reject(&index_of(vec![file("a"), file("a/b")]), Unix).contains("a file and a directory"));
-    assert!(reject(&index_of(vec![TestFile::updater("updater")]), Unix).contains("wrong disposition"));
+    assert!(reject(&index_of(vec![updater()]), Unix).contains("wrong disposition"));
 }
 
 #[test]
 fn symlink_targets_stay_inside_the_package() {
     for target in ["b", "../b", "./b/../c", "b/"] {
-        let index = ChunkIndex::parse(&index_of(vec![TestFile::symlink("a/link", target)]), PACKAGE_LEN, Unix).unwrap();
+        let index = ChunkIndex::parse(&index_of(vec![link("a/link", target)]), PACKAGE_LEN, Unix).unwrap();
         assert_eq!(index.files[0].symlink_target.as_deref(), Some(target));
     }
     for (target, error) in [
@@ -281,11 +342,11 @@ fn symlink_targets_stay_inside_the_package() {
         ("a\0", "NUL"),
         (&"ab/".repeat(400), "too long"),
     ] {
-        let message = reject(&index_of(vec![TestFile::symlink("a/link", target)]), Unix);
+        let message = reject(&index_of(vec![link("a/link", target)]), Unix);
         assert!(message.contains(error), "{}: {}", target, message);
     }
     // nothing can be written through a link
-    assert!(reject(&index_of(vec![TestFile::symlink("a", "b"), file("a/c")]), Unix).contains("a file and a directory"));
+    assert!(reject(&index_of(vec![link("a", "b"), file("a/c")]), Unix).contains("a file and a directory"));
 }
 
 #[test]
@@ -316,14 +377,9 @@ fn cdc_parameters_are_bounded() {
 
 #[test]
 fn damaged_structure_is_rejected() {
-    let options = TestIndexOptions::default();
     // three chunks of 65536, 65536 and 1000 bytes, then one of 10
-    let built = build_index(
-        &[TestFile::file("a", random_bytes(1, 132_072)), TestFile::file("b", random_bytes(2, 10))],
-        &options,
-    );
-    let valid = built.trailer();
-    ChunkIndex::parse(&valid, PACKAGE_LEN, Unix).unwrap();
+    let valid = index_of(vec![file_with("a", 0, random_bytes(1, 132_072)), file_with("b", 0, random_bytes(2, 10))]);
+    let index = ChunkIndex::parse(&valid, PACKAGE_LEN, Unix).unwrap();
     for len in 0..valid.len() {
         assert!(ChunkIndex::parse(&valid[..len], PACKAGE_LEN, Unix).is_err(), "cut to {} bytes", len);
     }
@@ -372,11 +428,12 @@ fn damaged_structure_is_rejected() {
         assert!(message.contains(error), "{}: {}", name, message);
     }
 
-    let end = built.chunks.last().map(|c| c.offset + c.length as u64 + 2).unwrap();
+    // the last entry of the package ends with the empty block after its chunk
+    let end = index.chunks.last().map(|c| c.packed_offset + c.packed_length as u64 + 2).unwrap();
     ChunkIndex::parse(&valid, end, Unix).unwrap();
     assert!(ChunkIndex::parse(&valid, end - 1, Unix).is_err());
 
     // the chunks of a stored file are the file itself
-    let stored = build_index(&[file("a")], &TestIndexOptions { stored: true, ..options });
-    assert!(!ChunkIndex::parse(&stored.trailer(), PACKAGE_LEN, Unix).unwrap().chunks[0].deflated);
+    let stored = build_index(vec![file("a")], false);
+    assert!(!ChunkIndex::parse(&stored, PACKAGE_LEN, Unix).unwrap().chunks[0].deflated);
 }

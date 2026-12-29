@@ -434,10 +434,8 @@ fn the_package_of_vpk_for_this_os_is_built() {
     update_by(&package, |asset| stage_as(&app, ID, asset, true, false));
     let (record, dir) = app.only_update(RecordState::Ready);
     files::verify(&dir, &record.FilesSHA256).unwrap();
-    let mut whole = read_tree(&dir, &LISTED);
+    let whole = read_tree(&dir, &LISTED);
     assert!(!whole.is_empty());
-    // the content map of the engine that this one replaces is in the package, but not a file of its index
-    whole.remove("current/sq.chunks");
 
     // from an app that has nothing of it: every chunk is downloaded
     let app = installed_as(ID, &other_app);

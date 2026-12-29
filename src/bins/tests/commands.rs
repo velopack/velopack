@@ -558,13 +558,11 @@ pub fn test_delta_apply_legacy() {
     }
 }
 
-/// A package produced by the chunk-aligned writer (golden fixture from the vpk side) must install and
-/// apply as a whole exactly like an EasyZip package: `sq.chunks` lands in `current/` and the metadata
-/// trailer entry is ignored.
+/// Setup and the `apply` command of old libraries install a package that has a chunk index as a whole, without the index.
 #[cfg(target_os = "windows")]
 #[test]
 #[serial_test::file_serial(shortcuts)]
-pub fn test_apply_v2_fixture_with_classic_apply() {
+pub fn test_install_and_apply_packages_with_a_chunk_index() {
     dialogs::set_silent(true);
     let _store = test_store();
     let fixtures = find_fixtures().join("delta-v2");
@@ -577,7 +575,6 @@ pub fn test_apply_v2_fixture_with_classic_apply() {
     commands::install(&mut v1_zip, Some(&root), None, None).unwrap();
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap();
     assert_eq!(locator.get_manifest_version(), semver::Version::parse("1.0.0").unwrap());
-    assert!(root.join("current").join("sq.chunks").exists());
 
     commands::apply(
         &locator,
@@ -607,7 +604,6 @@ pub fn test_apply_v2_fixture_with_classic_apply() {
             );
         }
     }
-    assert!(root.join("current").join("sq.chunks").exists());
     assert!(!root.join("current").join("package").exists());
     commands::uninstall(&locator, false).unwrap();
 }
