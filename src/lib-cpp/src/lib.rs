@@ -164,6 +164,7 @@ pub extern "C" fn vpkc_new_source_velopack_flow(psz_base_uri: *const c_char) -> 
 /// for the lifetime of any UpdateManager's that use this source. You should call `vpkc_free_source` to free the source,
 /// but note that if the source is still in use by an UpdateManager, it will not be freed until the UpdateManager is freed.
 /// Therefore to avoid possible issues, it is recommended to create this type of source once for the lifetime of your application.
+/// A source created with this function always downloads whole packages; see `vpkc_new_source_custom_callback_with_range`.
 /// @param cb_release_feed A callback to fetch the release feed.
 /// @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
 /// @param cb_download_entry A callback to download an asset.
@@ -176,6 +177,27 @@ pub extern "C" fn vpkc_new_source_custom_callback(
     cb_release_feed: vpkc_release_feed_delegate_t,
     cb_free_release_feed: vpkc_free_release_feed_t,
     cb_download_entry: vpkc_download_asset_delegate_t,
+    p_user_data: *mut c_void,
+) -> *mut vpkc_update_source_t {
+    vpkc_new_source_custom_callback_with_range(cb_release_feed, cb_free_release_feed, cb_download_entry, None, p_user_data)
+}
+
+/// Create a new _CUSTOM_ update source like `vpkc_new_source_custom_callback`, with one more callback that downloads
+/// a part of an asset. With it, an update downloads only the parts of a package that the installed version does not have.
+/// @param cb_release_feed A callback to fetch the release feed.
+/// @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
+/// @param cb_download_entry A callback to download an asset.
+/// @param cb_download_range A callback to download a part of an asset, or null if the source always downloads whole packages.
+/// @param p_user_data Optional user data to be passed to the callbacks.
+/// @returns A new vpkc_update_source_t instance, or null on error. If null, the error will be available via `vpkc_get_last_error`.
+#[no_mangle]
+#[logfn(Trace)]
+#[logfn_inputs(Trace)]
+pub extern "C" fn vpkc_new_source_custom_callback_with_range(
+    cb_release_feed: vpkc_release_feed_delegate_t,
+    cb_free_release_feed: vpkc_free_release_feed_t,
+    cb_download_entry: vpkc_download_asset_delegate_t,
+    cb_download_range: vpkc_download_range_delegate_t,
     p_user_data: *mut c_void,
 ) -> *mut vpkc_update_source_t {
     if cb_release_feed.is_none() {
@@ -201,6 +223,7 @@ pub extern "C" fn vpkc_new_source_custom_callback(
         cb_get_release_feed: cb_release_feed,
         cb_download_release_entry: cb_download_entry,
         cb_free_release_feed,
+        cb_download_range,
     };
 
     UpdateSourceRawPtr::new(Box::new(source))
@@ -863,6 +886,36 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(source.download_release_entry_range(&asset, 4, 3).unwrap(), b"456");
+    }
+
+    /// The function that existed before sources could download ranges still makes a source, which has none.
+    #[test]
+    fn custom_source_without_range_callback_downloads_whole_packages() {
+        extern "C" fn feed(_: *mut c_void, _: *const c_char) -> *mut c_char {
+            ptr::null_mut()
+        }
+        extern "C" fn free_feed(_: *mut c_void, _: *mut c_char) {}
+        extern "C" fn download(_: *mut c_void, _: *const vpkc_asset_t, _: *const c_char, _: size_t) -> bool {
+            true
+        }
+        extern "C" fn download_range(_: *mut c_void, _: *const vpkc_asset_t, _: u64, p_buffer: *mut u8, cb_buffer: size_t) -> i32 {
+            unsafe { std::slice::from_raw_parts_mut(p_buffer, cb_buffer) }.fill(7);
+            VPKC_RANGE_OK
+        }
+
+        let asset = velopack::VelopackAsset::default();
+        let without = vpkc_new_source_custom_callback(Some(feed), Some(free_feed), Some(download), ptr::null_mut());
+        let result = UpdateSourceRawPtr::get_source_boxed(without)
+            .unwrap()
+            .download_release_entry_range(&asset, 0, 2);
+        assert!(matches!(result, Err(VelopackError::NotSupported(_))), "{result:?}");
+        UpdateSourceRawPtr::free(without);
+
+        let with_range =
+            vpkc_new_source_custom_callback_with_range(Some(feed), Some(free_feed), Some(download), Some(download_range), ptr::null_mut());
+        let source = UpdateSourceRawPtr::get_source_boxed(with_range).unwrap();
+        assert_eq!(source.download_release_entry_range(&asset, 0, 2).unwrap(), [7, 7]);
+        UpdateSourceRawPtr::free(with_range);
     }
 
     #[test]

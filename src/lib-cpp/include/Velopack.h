@@ -11,6 +11,21 @@
 #include <stdlib.h>
 
 /**
+ * Result of `vpkc_download_range_delegate_t`: the buffer holds the range.
+ */
+#define VPKC_RANGE_OK 0
+
+/**
+ * Result of `vpkc_download_range_delegate_t`: the download failed, and Velopack tries again.
+ */
+#define VPKC_RANGE_FAILED 1
+
+/**
+ * Result of `vpkc_download_range_delegate_t`: the source cannot download ranges, so the whole package is downloaded.
+ */
+#define VPKC_RANGE_NOT_SUPPORTED 2
+
+/**
  * The result of a call to check for updates. This can indicate that an update is available, or that an error occurred.
  */
 enum vpkc_update_check_t
@@ -143,6 +158,24 @@ typedef bool (*vpkc_download_asset_delegate_t)(void *p_user_data,
                                                const struct vpkc_asset_t *p_asset,
                                                const char *psz_local_path,
                                                size_t progress_callback_id);
+
+/**
+ * User delegate for downloading a part of an asset file. It fills `p_buffer` with `cb_buffer` bytes of the asset,
+ * starting at `offset`, and returns `VPKC_RANGE_OK`. An update downloads only the parts of a package that the
+ * installed version does not have, if the source can do this.
+ * - This is one plain request for exactly these bytes, without retry, resume or checksum: Velopack tries again,
+ *   and every byte is verified before it is used.
+ * - It is called from up to 4 threads at once.
+ * - A call asks for at most 1 MiB, or for one part of the package that is larger (at most 64 MiB).
+ * - `VPKC_RANGE_NOT_SUPPORTED` means that this source cannot download ranges: the whole package is then downloaded
+ *   with `vpkc_download_asset_delegate_t`. `VPKC_RANGE_FAILED` is a failure, after which the call is made again.
+ * - A request that the server lets hang must fail by itself: no timeout is set around this delegate.
+ */
+typedef int32_t (*vpkc_download_range_delegate_t)(void *p_user_data,
+                                                  const struct vpkc_asset_t *p_asset,
+                                                  uint64_t offset,
+                                                  uint8_t *p_buffer,
+                                                  size_t cb_buffer);
 
 /**
  * Options to customise the behaviour of UpdateManager.
@@ -324,6 +357,7 @@ vpkc_update_source_t *vpkc_new_source_velopack_flow(const char *psz_base_uri);
  * for the lifetime of any UpdateManager's that use this source. You should call `vpkc_free_source` to free the source,
  * but note that if the source is still in use by an UpdateManager, it will not be freed until the UpdateManager is freed.
  * Therefore to avoid possible issues, it is recommended to create this type of source once for the lifetime of your application.
+ * A source created with this function always downloads whole packages; see `vpkc_new_source_custom_callback_with_range`.
  * @param cb_release_feed A callback to fetch the release feed.
  * @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
  * @param cb_download_entry A callback to download an asset.
@@ -334,6 +368,22 @@ vpkc_update_source_t *vpkc_new_source_custom_callback(vpkc_release_feed_delegate
                                                       vpkc_free_release_feed_t cb_free_release_feed,
                                                       vpkc_download_asset_delegate_t cb_download_entry,
                                                       void *p_user_data);
+
+/**
+ * Create a new _CUSTOM_ update source like `vpkc_new_source_custom_callback`, with one more callback that downloads
+ * a part of an asset. With it, an update downloads only the parts of a package that the installed version does not have.
+ * @param cb_release_feed A callback to fetch the release feed.
+ * @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
+ * @param cb_download_entry A callback to download an asset.
+ * @param cb_download_range A callback to download a part of an asset, or null if the source always downloads whole packages.
+ * @param p_user_data Optional user data to be passed to the callbacks.
+ * @returns A new vpkc_update_source_t instance, or null on error. If null, the error will be available via `vpkc_get_last_error`.
+ */
+vpkc_update_source_t *vpkc_new_source_custom_callback_with_range(vpkc_release_feed_delegate_t cb_release_feed,
+                                                                 vpkc_free_release_feed_t cb_free_release_feed,
+                                                                 vpkc_download_asset_delegate_t cb_download_entry,
+                                                                 vpkc_download_range_delegate_t cb_download_range,
+                                                                 void *p_user_data);
 
 /**
  * Sends a progress update to the callback with the specified ID. This is used by custom

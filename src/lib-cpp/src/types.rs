@@ -46,6 +46,26 @@ pub type vpkc_download_asset_delegate_t = Option<
     extern "C" fn(p_user_data: *mut c_void, p_asset: *const vpkc_asset_t, psz_local_path: *const c_char, progress_callback_id: size_t) -> bool,
 >;
 
+/// Result of `vpkc_download_range_delegate_t`: the buffer holds the range.
+pub const VPKC_RANGE_OK: i32 = 0;
+/// Result of `vpkc_download_range_delegate_t`: the download failed, and Velopack tries again.
+pub const VPKC_RANGE_FAILED: i32 = 1;
+/// Result of `vpkc_download_range_delegate_t`: the source cannot download ranges, so the whole package is downloaded.
+pub const VPKC_RANGE_NOT_SUPPORTED: i32 = 2;
+
+/// User delegate for downloading a part of an asset file. It fills `p_buffer` with `cb_buffer` bytes of the asset,
+/// starting at `offset`, and returns `VPKC_RANGE_OK`. An update downloads only the parts of a package that the
+/// installed version does not have, if the source can do this.
+/// - This is one plain request for exactly these bytes, without retry, resume or checksum: Velopack tries again,
+///   and every byte is verified before it is used.
+/// - It is called from up to 4 threads at once.
+/// - A call asks for at most 1 MiB, or for one part of the package that is larger (at most 64 MiB).
+/// - `VPKC_RANGE_NOT_SUPPORTED` means that this source cannot download ranges: the whole package is then downloaded
+///   with `vpkc_download_asset_delegate_t`. `VPKC_RANGE_FAILED` is a failure, after which the call is made again.
+/// - A request that the server lets hang must fail by itself: no timeout is set around this delegate.
+pub type vpkc_download_range_delegate_t =
+    Option<extern "C" fn(p_user_data: *mut c_void, p_asset: *const vpkc_asset_t, offset: u64, p_buffer: *mut u8, cb_buffer: size_t) -> i32>;
+
 pub fn c_to_String(psz: *const c_char) -> Result<String> {
     if psz.is_null() {
         bail!("Null pointer: String must be set.");

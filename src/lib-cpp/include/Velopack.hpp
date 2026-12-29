@@ -811,7 +811,7 @@ public:
      * Default constructor for IUpdateSource. This will create a new custom source that calls back into the virtual methods of this class.
      */
     IUpdateSource() : IUpdateSourcePointer(nullptr) {
-        m_pSource = vpkc_new_source_custom_callback(
+        m_pSource = vpkc_new_source_custom_callback_with_range(
             [](void* userData, const char* releasesName) {
                 IUpdateSource* source = reinterpret_cast<IUpdateSource*>(userData);
                 std::string json = source->GetReleaseFeed(releasesName);
@@ -829,6 +829,16 @@ public:
                 };
                 return source->DownloadReleaseEntry(asset, localPath, progress_callback);
             },
+            [](void* userData, const struct vpkc_asset_t *pAsset, uint64_t offset, uint8_t* pBuffer, size_t cbBuffer) -> int32_t {
+                // an exception must not get into Velopack
+                try {
+                    IUpdateSource* source = reinterpret_cast<IUpdateSource*>(userData);
+                    VelopackAsset asset = to_cpp_VelopackAsset(pAsset).value();
+                    return source->DownloadReleaseEntryRange(asset, offset, pBuffer, cbBuffer);
+                } catch (...) {
+                    return VPKC_RANGE_FAILED;
+                }
+            },
             this);
         if (!m_pSource) {
             throw_last_error();
@@ -844,6 +854,22 @@ public:
      * Downloads an asset to the specified local file path. Progress is reported back to Velopack via a callback.
      */
     virtual bool DownloadReleaseEntry(const VelopackAsset& asset, const std::string localFilePath, vpkc_progress_send_t progress) = 0;
+
+    /**
+     * Downloads `length` bytes of an asset, starting at `offset`, into `buffer`, and returns VPKC_RANGE_OK. An update
+     * downloads only the parts of a package that the installed version does not have, if the source can do this.
+     * - This is one plain request for exactly these bytes, without retry, resume or checksum: Velopack tries again,
+     *   and every byte is verified before it is used.
+     * - It is called from up to 4 threads at once.
+     * - A call asks for at most 1 MiB, or for one part of the package that is larger (at most 64 MiB).
+     * - VPKC_RANGE_NOT_SUPPORTED, which a source returns unless it overrides this method, means that the source cannot
+     *   download ranges: the whole package is then downloaded with DownloadReleaseEntry. VPKC_RANGE_FAILED or an
+     *   exception is a failure, after which the call is made again.
+     * - A request that the server lets hang must fail by itself: no timeout is set around this method.
+     */
+    virtual int32_t DownloadReleaseEntryRange(const VelopackAsset& asset, uint64_t offset, uint8_t* buffer, size_t length) {
+        return VPKC_RANGE_NOT_SUPPORTED;
+    }
 };
 
 /**
