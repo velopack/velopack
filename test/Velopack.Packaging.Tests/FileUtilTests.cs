@@ -255,6 +255,30 @@ public class FileUtilTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void CopyDirectoryContentsRewritesAbsoluteInternalSymlinkAsRelative()
+    {
+        using var logger = output.BuildLoggerFor<FileUtilTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        using var _2 = TempUtil.GetTempDirectory(out var dest);
+
+        Directory.CreateDirectory(Path.Combine(src, "real_dir"));
+        File.WriteAllText(Path.Combine(src, "real_dir", "file.txt"), "content");
+        Directory.CreateDirectory(Path.Combine(src, "links"));
+        File.CreateSymbolicLink(Path.Combine(src, "links", "file.txt"), Path.Combine(src, "real_dir", "file.txt"));
+        File.CreateSymbolicLink(Path.Combine(src, "links", "dangling"), Path.Combine(src, "missing"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "links", "dir"), Path.Combine(src, "real_dir"));
+
+        FileUtil.CopyDirectoryContents(src, dest, logger);
+
+        Assert.Equal(Path.Combine("..", "real_dir", "file.txt"), new FileInfo(Path.Combine(dest, "links", "file.txt")).LinkTarget);
+        Assert.Equal(Path.Combine("..", "missing"), new FileInfo(Path.Combine(dest, "links", "dangling")).LinkTarget);
+        Assert.Equal(Path.Combine("..", "real_dir"), new DirectoryInfo(Path.Combine(dest, "links", "dir")).LinkTarget);
+        Assert.Equal("content", File.ReadAllText(Path.Combine(dest, "links", "dir", "file.txt")));
+        Assert.NotNull(new FileInfo(Path.Combine(src, "links", "file.txt")).LinkTarget); // the source is left alone
+        Assert.Equal("content", File.ReadAllText(Path.Combine(src, "real_dir", "file.txt")));
+    }
+
+    [Fact]
     public void CopyFilesRecursiveCopiesSymlinkTargetsWhenNotPreserving()
     {
         using var _1 = TempUtil.GetTempDirectory(out var src);

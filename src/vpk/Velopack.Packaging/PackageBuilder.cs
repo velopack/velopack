@@ -352,6 +352,9 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
             var src = source.FullName.TrimEnd('/') + "/.";
             var dest = target.FullName.TrimEnd('/') + "/";
             Log.Debug(Exe.InvokeAndThrowIfNonZero("cp", ["-a", src, dest], null));
+            if (TargetOs == RuntimeOs.OSX) {
+                FileUtil.MakeAbsoluteSymlinksRelative(source.FullName, target.FullName);
+            }
 
             if (excludeAnnoyances) {
                 foreach (var f in FileUtil.EnumerateFilesWithoutFollowingSymlinks(target).ToArray()) {

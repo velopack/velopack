@@ -27,6 +27,7 @@ public static class FileUtil
             var src = source.TrimEnd('/') + "/.";
             var des = dest.TrimEnd('/') + "/";
             Exe.InvokeAndThrowIfNonZero("cp", ["-a", src, des], null);
+            MakeAbsoluteSymlinksRelative(sourceRoot, dest);
         }
     }
 
@@ -40,6 +41,31 @@ public static class FileUtil
     {
         sourceRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceRoot));
         ValidateSymlinks(new DirectoryInfo(sourceRoot), sourceRoot, shouldSkipFile);
+    }
+
+    /// <summary>
+    /// 'cp -a' keeps an absolute symlink as it is, so one to a path inside <paramref name="sourceRoot"/> still points there from
+    /// the copy in <paramref name="copyRoot"/>. This re-points such links at the copy, as <see cref="CopyFilesRecursive"/> does.
+    /// </summary>
+    public static void MakeAbsoluteSymlinksRelative(string sourceRoot, string copyRoot)
+    {
+        sourceRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourceRoot));
+        Visit(new DirectoryInfo(copyRoot), sourceRoot);
+
+        void Visit(DirectoryInfo dir, string sourceDir)
+        {
+            foreach (var entry in dir.GetFileSystemInfos()) {
+                if (entry.LinkTarget is { } target) {
+                    var relativeTarget = GetTargetForCopy(target, sourceDir, sourceRoot);
+                    if (relativeTarget != target) {
+                        entry.Delete();
+                        SymbolicLink.CreateWithTarget(entry.FullName, relativeTarget, isDirectory: entry is DirectoryInfo);
+                    }
+                } else if (entry is DirectoryInfo subDir) {
+                    Visit(subDir, Path.Combine(sourceDir, subDir.Name));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -125,16 +151,22 @@ public static class FileUtil
 
     private static void CopySymlink(FileSystemInfo link, string destPath, string sourceRoot, bool isDirectory)
     {
-        var linkTarget = link.LinkTarget!;
+        var linkTarget = GetTargetForCopy(link.LinkTarget!, Path.GetDirectoryName(link.FullName)!, sourceRoot);
+        ReportRefusedSymlinkPrivilege(() => SymbolicLink.CreateWithTarget(destPath, linkTarget, isDirectory));
+    }
+
+    /// <summary>What a copy of the link in <paramref name="linkDirectory"/> to <paramref name="linkTarget"/> has to store.</summary>
+    private static string GetTargetForCopy(string linkTarget, string linkDirectory, string sourceRoot)
+    {
         if (Path.IsPathRooted(linkTarget)) {
             // An absolute target (e.g. a Windows junction) would keep pointing into the source tree, so re-point it at the copy.
             var resolvedTarget = Path.TrimEndingDirectorySeparator(Path.GetFullPath(linkTarget));
             if (IsInsideDirectory(resolvedTarget, sourceRoot)) {
-                linkTarget = Path.GetRelativePath(Path.GetDirectoryName(link.FullName)!, resolvedTarget);
+                return Path.GetRelativePath(linkDirectory, resolvedTarget);
             }
         }
 
-        ReportRefusedSymlinkPrivilege(() => SymbolicLink.CreateWithTarget(destPath, linkTarget, isDirectory));
+        return linkTarget;
     }
 
     /// <summary>

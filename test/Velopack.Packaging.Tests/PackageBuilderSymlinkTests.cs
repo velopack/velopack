@@ -47,6 +47,20 @@ public class PackageBuilderSymlinkTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task MacReleasePackageStoresAbsoluteInternalSymlinkAsRelative()
+    {
+        using var logger = output.BuildLoggerFor<PackageBuilderSymlinkTests>();
+        using var _ = TempUtil.GetTempDirectory(out var root);
+        var app = CreateBundleWithSymlinks(root);
+        var resources = Path.Combine(app, "Contents", "Resources");
+        SymbolicLink.Create(Path.Combine(app, "Contents", "MacOS", "absolute"), Path.Combine(resources, "sq.version"), relative: false);
+
+        var entries = await PackAndListEntries(RuntimeOs.OSX, app, Path.Combine(root, "releases"), logger);
+
+        Assert.Equal("../Resources/sq.version", entries["Contents/MacOS/absolute.__symlink"]);
+    }
+
+    [Fact]
     public async Task MacReleasePackageRejectsSymlinkEscapingBundle()
     {
         using var logger = output.BuildLoggerFor<PackageBuilderSymlinkTests>();

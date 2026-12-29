@@ -33,7 +33,7 @@ public static class UnixMetadata
         }
 
         using var stream = File.OpenRead(entry.FullName);
-        Span<byte> buffer = stackalloc byte[4];
+        Span<byte> buffer = stackalloc byte[BinDetect.MachOMagicLength];
         var header = buffer[..stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false)];
         return BinDetect.HasMachOMagic(header) || header.StartsWith("#!"u8) ? Mode755 : Mode644;
     }
