@@ -236,26 +236,16 @@ fn survives_transient_faults() {
 #[test]
 fn budget_resets_on_progress() {
     let h = Harness::new(&many_chunk_files());
-    // every queued fault is consumed: the fetch makes at least chunk_count + 40 >= 120 requests
-    assert!(h.chunk_count() >= 80, "{} chunks", h.chunk_count());
-    // 40 failures interleaved with successes: far more than the 16-failure budget, never 16 in a row
-    // (a period of 3 keeps the 4 lock-stepped workers from always popping the same slot)
-    let faults: Vec<Fault> = (0..120)
-        .map(|i| {
-            if i % 3 == 0 {
-                Fault::Status(500)
-            } else {
-                Fault::None
-            }
-        })
-        .collect();
-    h.server.push_faults(faults);
+    let requests = h.per_chunk_requests();
+    assert!(requests.len() >= 80, "{} chunks", requests.len());
+    // every request fails once: ten times the failures that one request may have, but never two in a row.
+    // Scripted per request, because a fault queued on the server goes to whichever request comes next.
+    let reader = ScriptedReader::new(&h.pkg.bytes, |_, _, nth| nth == 1);
     let policy = h.policy();
-    h.fetch_all(&h.reader(), &policy).unwrap();
+    fetch_ranges(&reader, &requests, h.pkg.asset.Size, &h.blob, &policy, &|_, _| {}, false).unwrap();
     h.assert_blob_complete();
-    let requests = h.ranged_requests();
-    assert_eq!(requests.iter().filter(|r| r.fault.is_some()).count(), 40);
-    assert_eq!(requests.len(), h.chunk_count() + 40);
+    assert_eq!(reader.failures() as usize, requests.len());
+    assert_eq!(reader.log().len(), 2 * requests.len());
 }
 
 #[test]
@@ -584,8 +574,9 @@ fn cancellation_stops_promptly() {
 #[test]
 fn no_sleep_in_tests() {
     let h = Harness::new(&many_chunk_files());
-    // 20 failures (half of them asking for a 30 s Retry-After) interleaved with successes
-    h.server.push_faults((0..60).map(|i| match i % 6 {
+    // 8 failures (half of them asking for a 30 s Retry-After) interleaved with successes. Not more: a fault
+    // goes to whichever request comes next, and one request may fail 8 times.
+    h.server.push_faults((0..24).map(|i| match i % 6 {
         0 => Fault::StatusRetryAfter(503, 30),
         3 => Fault::Status(500),
         _ => Fault::None,
@@ -594,10 +585,10 @@ fn no_sleep_in_tests() {
     let started = Instant::now();
     h.fetch_all(&h.reader(), &policy).unwrap();
     let sleeps = h.sleeps.lock().unwrap().clone();
-    assert_eq!(sleeps.len(), 20);
+    assert_eq!(sleeps.len(), 8);
     assert_eq!(
         sleeps.iter().filter(|d| **d == Duration::from_secs(30)).count(),
-        10,
+        4,
         "Retry-After delays were requested"
     );
     assert!(started.elapsed() < Duration::from_secs(30), "the injected sleep never waits");
