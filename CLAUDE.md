@@ -238,13 +238,14 @@ recovery, `sweep` and `stage` exist; `apply-prepared` is a stub in `update.rs`, 
   and opens no store.
 - **`stage --rootDir R --storeDir S --parentPid P [--whole]`** (`commands/stage.rs`, `delta/stage.rs`) builds the update to the feed
   asset that it reads as JSON from stdin, in a prepared directory. The library holds the app lock, runs the command in rounds and only
-  downloads; `stage` takes no lock, ends when its parent is gone, and starts every run from what is on disk, so a run after a kill is
-  like any other. Only stdout lines that start with `VPK:` count: `VPK:STAGE 1` (always the first, whatever is wrong: an updater
+  downloads; `stage` takes no lock, ends when its parent is gone (a Linux kernel before 5.3 cannot wait for a process that is not a
+  child: there the run only warns and goes on), and starts every run from what is on disk, so a run after a kill is like any other.
+  Only stdout lines that start with `VPK:` count: `VPK:STAGE 1` (always the first, whatever is wrong: an updater
   without it has no `stage`), `VPK:AREA <dir>`, `VPK:PROGRESS <0-100>`, `VPK:NEED <offset> <length>`, `VPK:NEED-PACKAGE`,
-  `VPK:ERROR <text>`. Exit code 0: ready; 3: download what was asked for and run again; 2: the package or what the feed says of it
-  cannot be used (`delta::stage::Invalid`; the directory is deleted, and the library goes on with `--whole`); 4: a disk operation
-  failed; 1: anything else. The lines, the exit codes and `ranges.bin` are a contract like the record: library and updater versions
-  differ.
+  `VPK:ERROR <text>` (for every failure, wrong arguments included). Exit code 0: ready; 3: download what was asked for and run
+  again; 2: the package or what the feed says of it cannot be used (`delta::stage::Invalid`; the directory is deleted, and the
+  library goes on with `--whole`); 4: a disk operation failed; 1: anything else. The lines, the exit codes and `ranges.bin` are a
+  contract like the record: library and updater versions differ.
   - **Find or create**: the record of this root for the same asset (SHA256, else SHA1; an asset with neither is refused). `Ready` and
     pending: exit 0. `Downloading`: continued, and the record is written again, so its time is that of the last run. An elevated
     process discards one whose directory is in `areas` instead. Without one, the other `Downloading` records of the root are
@@ -256,9 +257,10 @@ recovery, `sweep` and `stage` exist; `apply-prepared` is a stub in `update.rs`, 
     of the feed; its SHA256 must be `ChunkIndexSHA256`). Then the installed files that the index also lists by path are chunked with
     the CDC parameters of the index (a file that cannot be read is skipped), and every file that is not in the tree yet is written
     to `part/` from installed or downloaded chunks, each verified by its hash, then verified as a whole, flushed and renamed into the
-    tree. What is in the tree is therefore complete. Content that the index has more than once is downloaded once. Needed ranges
-    that are closer than 32 KiB become one request of at most 1 MiB; a single index or chunk can be larger. `files.txt` gets the
-    hashes of the index, not of the disk.
+    tree. What is in the tree is therefore complete. Every downloaded chunk of a file that turns out damaged is asked for again in
+    the same run. Renames into the tree are retried (`misc::retry_io`): on Windows antivirus reads a file that was just written.
+    Content that the index has more than once is downloaded once. Needed ranges that are closer than 32 KiB become one request of at
+    most 1 MiB; a single index or chunk can be larger. `files.txt` gets the hashes of the index, not of the disk.
   - **`--whole`**: `<dir>/package.nupkg` missing or short gives `VPK:NEED-PACKAGE`. Its size and checksum are checked, and every entry
     name, then `bundle.rs` extracts it into `part/`, the parts are renamed into place and hashed for `files.txt`. The index is not read.
   - **Finish**: the tree must have its manifest, `files.txt` is written, the record becomes `Ready` with `FilesSHA256` and the
