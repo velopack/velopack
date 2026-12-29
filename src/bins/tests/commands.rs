@@ -382,22 +382,23 @@ pub fn test_patch_command() {
     let fixtures = find_fixtures();
     let tmp_dir = tempdir().unwrap();
     let store = tmp_dir.path().join("store");
-    let output = tmp_dir.path().join("Clowd-3.4.288-full.nupkg");
+    let output = tmp_dir.path().join("Clowd-3.4.293-full.nupkg");
     let mut patch = std::process::Command::new(env!("CARGO_BIN_EXE_update"));
     patch.arg("patch").arg("--old").arg(fixtures.join("Clowd-3.4.287-full.nupkg"));
+    // only the last package names the main exe, which a manifest needs on Windows
+    for version in ["3.4.288", "3.4.291", "3.4.292", "3.4.293"] {
+        patch.arg("--delta").arg(fixtures.join(format!("Clowd-{version}-delta.nupkg")));
+    }
     patch
-        .arg("--delta")
-        .arg(fixtures.join("Clowd-3.4.288-delta.nupkg"))
         .arg("--output")
-        .arg(&output);
-    patch
+        .arg(&output)
         .arg("--log")
         .arg(tmp_dir.path().join("update.log"))
         .env("VELOPACK_TEST_STORE", &store);
     assert!(patch.output().unwrap().status.success());
 
     let manifest = load_bundle_from_file(&output).unwrap().read_manifest().unwrap();
-    assert_eq!(manifest.version, semver::Version::parse("3.4.288").unwrap());
+    assert_eq!(manifest.version, semver::Version::parse("3.4.293").unwrap());
     assert_eq!(fs::read_dir(store.join("tmp")).unwrap().count(), 0);
 }
 
