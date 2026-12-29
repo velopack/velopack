@@ -163,8 +163,7 @@ fn try_legacy_migration(root_dir: &PathBuf, manifest: &Manifest) -> Result<Velop
     modified_manifest.shortcut_locations = String::new();
     let locator = VelopackLocator::new_with_manifest(path_config, modified_manifest);
 
-    // Acquire lock for the rename and shortcut operations, but drop it before calling apply(),
-    // because apply() will acquire the same exclusive lock internally.
+    // the packages lock is held for the rename and the shortcuts; apply() takes its own locks
     {
         let _mutex = locator.try_get_exclusive_lock()?;
 
