@@ -816,15 +816,26 @@ fn an_index_that_cannot_be_used_ends_the_download_by_ranges() {
 }
 
 #[test]
-fn a_chunk_that_arrives_damaged_is_asked_for_again() {
-    let (old, new, package) = two_versions(72);
+fn chunks_that_arrive_damaged_are_asked_for_again() {
+    let mut rng = Rng(72);
+    let old = random_tree(&mut rng, APP, "1.0.0", 0);
+    let mut new = old.clone();
+    // content of many chunks that the app does not have
+    let big = if cfg!(target_os = "linux") {
+        old.keys().next().unwrap().clone()
+    } else {
+        app_file("big.bin")
+    };
+    new.insert(big, noise(&mut rng, 400_000));
+    let package = pack(APP, "1.0.1", &new);
     let app = installed(&old);
     download(&stage(&app, &package.asset, false), &package.bytes);
     let run = stage(&app, &package.asset, false);
+    let [hit] = run.needs[..] else { panic!("not one request: {run:?}") };
+    // the second half of the request is lost
+    let (middle, end) = (hit.0 + hit.1 / 2, hit.0 + hit.1);
     let mut damaged = package.bytes.clone();
-    // a request begins with a chunk that is needed
-    let hit = run.needs[0];
-    damaged[hit.0 as usize + 2] ^= 0xFF;
+    damaged[middle as usize..end as usize].fill(0);
     download(&run, &damaged);
 
     let next = stage(&app, &package.asset, false);
@@ -832,7 +843,10 @@ fn a_chunk_that_arrives_damaged_is_asked_for_again() {
     let [(offset, length)] = next.needs[..] else {
         panic!("not one request: {next:?}")
     };
-    assert!(offset == hit.0 && length <= CDC.max as u64 + 64, "only the chunk that was hit: {next:?}");
+    assert!(
+        offset <= middle && offset + CDC.max as u64 > middle && offset + length == end,
+        "every chunk that was hit and no other: {next:?}"
+    );
     // a copy that is damaged too changes nothing, and of several copies the right one counts
     download(&next, &damaged);
     assert_eq!(stage(&app, &package.asset, false).needs, next.needs);

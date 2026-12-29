@@ -408,21 +408,28 @@ impl<'a> Builder<'a> {
         (Sha256::digest(&bytes)[..] == chunk.sha256).then_some(bytes)
     }
 
-    /// Writes `file` from its chunks and moves it into the tree. Returns the chunk that stopped it: one whose content
-    /// turned out not to be there.
-    fn build(&mut self, file: &'a IndexFile) -> Result<Option<&'a IndexChunk>> {
+    /// Writes `file` from its chunks and moves it into the tree. Returns the chunks that stopped it: those whose
+    /// content turned out not to be there.
+    fn build(&mut self, file: &'a IndexFile) -> Result<Vec<&'a IndexChunk>> {
         let part = self.dir.join(PART);
         fs::create_dir_all(&part)?;
         let part = part.join("file");
         let mut written = File::create(&part)?;
         let mut hasher = Sha256::new();
         let index = self.index;
+        let mut absent = Vec::new();
         for chunk in &index.chunks[file.chunks.clone()] {
-            let Some(bytes) = self.read(chunk)? else {
-                return Ok(Some(chunk));
-            };
-            written.write_all(&bytes)?;
-            hasher.update(&bytes);
+            match self.read(chunk)? {
+                Some(bytes) if absent.is_empty() => {
+                    written.write_all(&bytes)?;
+                    hasher.update(&bytes);
+                }
+                Some(_) => {}
+                None => absent.push(chunk),
+            }
+        }
+        if !absent.is_empty() {
+            return Ok(absent);
         }
         if hasher.finalize()[..] != file.sha256 {
             return Err(Invalid(format!("The chunks of '{}' are not its content.", file.path)).into());
@@ -438,7 +445,7 @@ impl<'a> Builder<'a> {
         }
         fs::rename(&part, &target)?;
         failpoint::hit("file-staged");
-        Ok(None)
+        Ok(Vec::new())
     }
 }
 
