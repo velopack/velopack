@@ -46,30 +46,38 @@ pub fn apply_prepared(
     let applied = checked.and_then(|(_lock, record, dir)| swap(store, locator, &root, id, record, &dir));
     let result = restart_after(locator, restart, exe_args, applied);
 
-    // after the restart, so that the user does not wait for it
-    let record = Record::read(&store::record_path(store, id)).ok().flatten();
-    if record.is_some_and(|record| record.State == RecordState::Garbage && store::same_root(&record.Root, &root)) {
-        if let Err(e) = dir::remove(store, id, &root, elevated) {
-            warn!("Failed to remove the update {}: {:#}", id, e);
-        }
-    }
+    remove_garbage(store, &root, elevated);
     result.map(|_| ())
 }
 
+/// Deletes the updates of the app at `root` that are garbage. An apply leaves its update to this, for after the
+/// restart of the app: the user does not wait for it.
+pub(super) fn remove_garbage(store: &Path, root: &Path, elevated: bool) {
+    let records = store::read_records(store).into_iter();
+    for (id, _) in records.filter(|(_, record)| record.State == RecordState::Garbage && store::same_root(&record.Root, root)) {
+        if let Err(e) = dir::remove(store, &id, root, elevated) {
+            warn!("Failed to remove the update {}: {:#}", id, e);
+        }
+    }
+}
+
 /// The root of the app of `locator`, as the locator has it.
-fn root_of(locator: &VelopackLocator) -> PathBuf {
+pub fn root_of(locator: &VelopackLocator) -> PathBuf {
     #[cfg(target_os = "linux")]
     return locator.get_appimage_path();
     #[cfg(not(target_os = "linux"))]
     return locator.get_root_dir();
 }
 
+/// Takes the lock of an app, waiting for up to a minute: a download or another apply of the app may be about to end.
+pub(super) fn lock_app(store: &Path, app_id: &str) -> Result<LockFile> {
+    shared::retry_io_ex(|| store::try_lock_app(store, app_id), 1000, 60).with_context(|| format!("The app {app_id} is busy with another update"))
+}
+
 /// Takes the lock of the app and makes sure that the update is ready for the app at `root` and is what was prepared.
 /// An update that is not becomes garbage. Returns the lock, the record and the prepared directory.
 fn check(store: &Path, root: &Path, app_id: &str, id: &str, elevated: bool) -> Result<(LockFile, Record, PathBuf)> {
-    // for up to a minute: a download or another apply of the app may be about to end
-    let lock = shared::retry_io_ex(|| store::try_lock_app(store, app_id), 1000, 60)
-        .with_context(|| format!("The app {app_id} is busy with another update"))?;
+    let lock = lock_app(store, app_id)?;
     let path = store::record_path(store, id);
     let record = Record::read(&path).with_context(|| format!("The record of the update {id} cannot be read"))?;
     let Some(record) = record.filter(|record| record.State == RecordState::Ready && store::same_root(&record.Root, root)) else {
@@ -115,7 +123,7 @@ fn swap(store: &Path, locator: &VelopackLocator, root: &Path, id: &str, record: 
 
 /// Makes an update garbage: nobody applies it any more, and its directory is deleted. If the record cannot be written,
 /// the next apply checks the update again and a sweep removes one that is not for the installed version.
-fn discard(path: &Path, mut record: Record) {
+pub(super) fn discard(path: &Path, mut record: Record) {
     record.State = RecordState::Garbage;
     if let Err(e) = record.write(path) {
         warn!("Failed to write the record {:?}: {}", path, e);

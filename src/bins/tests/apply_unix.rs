@@ -1,5 +1,6 @@
-//! How macOS and Linux replace an app: the swap of `apply-prepared`, and the scripts that do it with more rights. No
-//! test runs a script as root: the prompt of the system is the one part that needs a person.
+//! How macOS and Linux replace an app: the swap of `apply-prepared`, the `apply` command that goes through it, and the
+//! scripts that do it with more rights. No test runs a script as root: the prompt of the system is the one part that
+//! needs a person.
 #![cfg(unix)]
 
 mod common;
@@ -13,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, SystemTime};
 use tempfile::tempdir;
-use velopack::store::RecordState;
+use velopack::store::{self, RecordState};
 use velopack_bins::prepared::{dir, files, sweep::sweep};
 use velopack_bins::shared::{elevate_unix, failpoint, OperationWait};
 use velopack_bins::{commands, dialogs};
@@ -163,6 +164,107 @@ fn this_test(name: &str) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command.args(["--exact", name, "--nocapture"]);
     command
+}
+
+// ---- the `apply` command
+
+struct Installed {
+    tmp: tempfile::TempDir,
+    root: PathBuf,
+    updater: PathBuf,
+    before: Tree,
+    next: Tree,
+    /// The package of the next version, where a library of an earlier version downloads it to.
+    package: PathBuf,
+}
+
+/// Installs an app and downloads the next version of it, whose package `change` can edit.
+fn download_package(change: fn(&mut Vec<u8>)) -> Installed {
+    let tmp = tempdir().unwrap();
+    let mut rng = Rng(11);
+    let tree = random_tree(&mut rng, APP, "1.0.0", 3);
+    let root = install(&tmp.path().join("apps"), APP, &tree);
+    let next = next_version(&mut rng, APP, "2.0.0", &tree);
+    let mut bytes = pack(APP, "2.0.0", &next).bytes;
+    change(&mut bytes);
+    let package = tmp.path().join("packages").join(format!("{APP}-2.0.0-full.nupkg"));
+    fs::create_dir_all(package.parent().unwrap()).unwrap();
+    fs::write(&package, bytes).unwrap();
+    let updater = install_updater(tmp.path(), &root, APP);
+    let before = read_tree(&tmp.path().join("apps"), &[root.file_name().unwrap().to_str().unwrap()]);
+    Installed {
+        tmp,
+        root,
+        updater,
+        before,
+        next,
+        package,
+    }
+}
+
+impl Installed {
+    /// Runs the command as a library of an earlier version does.
+    fn apply(&self) -> Output {
+        let mut command = Command::new(&self.updater);
+        command.args(["apply", "--silent", "--norestart", "--package"]).arg(&self.package);
+        command
+            .arg("--rootDir")
+            .arg(&self.root)
+            .arg("--packageDir")
+            .arg(self.package.parent().unwrap());
+        command.arg("--log").arg(self.tmp.path().join("update.log"));
+        command.env("VELOPACK_TEST_STORE", self.store()).output().unwrap()
+    }
+
+    fn store(&self) -> PathBuf {
+        self.tmp.path().join("store")
+    }
+
+    fn installed(&self) -> Tree {
+        read_tree(&self.tmp.path().join("apps"), &[self.root.file_name().unwrap().to_str().unwrap()])
+    }
+
+    fn assert_nothing_is_left(&self) {
+        assert!(store::read_records(&self.store()).is_empty(), "a record is left");
+        assert_eq!(
+            fs::read_dir(self.root.parent().unwrap()).unwrap().count(),
+            1,
+            "a directory is left beside the app"
+        );
+    }
+}
+
+#[test]
+fn the_apply_command_installs_a_package() {
+    let app = download_package(|_| {});
+    let applied = app.apply();
+    assert!(applied.status.success(), "{applied:?}");
+    assert!(app.installed() == placed(APP, &app.next, false), "the app is not the new version");
+    app.assert_nothing_is_left();
+    // the folder of the packages is not used for anything else
+    let names: Vec<_> = fs::read_dir(app.package.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert!(names == [&*app.package], "{names:?}");
+}
+
+#[test]
+fn the_apply_command_deletes_a_package_that_cannot_be_used() {
+    let changes: [(&str, fn(&mut Vec<u8>)); 3] = [
+        ("not a package", |bytes| *bytes = b"not a package".to_vec()),
+        ("half a package", |bytes| bytes.truncate(bytes.len() / 2)),
+        // the manifest is in the first 1000 bytes, and a file of the app after them
+        ("a damaged file", |bytes| bytes[2_000..2_100].fill(0xFF)),
+    ];
+    for (name, change) in changes {
+        let app = download_package(change);
+        let applied = app.apply();
+        assert!(!applied.status.success(), "{name}: {applied:?}");
+        assert!(app.installed() == app.before, "{name}: the app was changed");
+        assert!(!app.package.exists(), "{name}: the package would be tried again");
+        app.assert_nothing_is_left();
+    }
 }
 
 // ---- the scripts

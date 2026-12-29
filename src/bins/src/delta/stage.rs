@@ -118,10 +118,11 @@ fn extract(bundle: &BundleZip, to: &Path, progress: &dyn Fn(i16)) -> Result<()> 
     Ok(())
 }
 
-/// What went wrong while a package was read: unless the disk failed, the package is what is wrong.
+/// What went wrong while a package was read: unless the disk failed, the package is what is wrong. Damaged data is an
+/// IO error too, but not one of the system.
 pub fn package_error(error: velopack::Error) -> anyhow::Error {
     match error {
-        velopack::Error::Io(_) => error.into(),
+        velopack::Error::Io(e) if e.raw_os_error().is_some() => e.into(),
         other => Invalid(other.to_string()).into(),
     }
 }

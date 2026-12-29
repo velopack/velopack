@@ -1,6 +1,9 @@
 mod apply;
 pub use apply::*;
 
+#[cfg(unix)]
+mod apply_package;
+
 mod apply_prepared;
 pub use apply_prepared::*;
 

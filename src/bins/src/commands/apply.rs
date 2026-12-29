@@ -1,12 +1,11 @@
+use super::apply_prepared::{remove_garbage, root_of};
 use crate::shared::{self, OperationWait};
 use anyhow::{anyhow, Result};
 use std::{ffi::OsString, path::PathBuf};
-use velopack::{constants, locator, locator::VelopackLocator};
+use velopack::{constants, locator, locator::VelopackLocator, store};
 
-#[cfg(target_os = "linux")]
-use super::apply_prepared_linux::apply_package_impl;
-#[cfg(target_os = "macos")]
-use super::apply_prepared_macos::apply_package_impl;
+#[cfg(unix)]
+use super::apply_package::apply_package_impl;
 #[cfg(target_os = "windows")]
 use super::apply_windows_impl::apply_package_impl;
 
@@ -42,7 +41,7 @@ pub fn apply(
                 locator.get_manifest_version_full_string(),
                 package
             );
-            apply_package_impl(locator, &package, hook_mode).map_err(|e| anyhow!("Error applying package: {}", e))
+            apply_package_impl(locator, &package, hook_mode).map_err(|e| anyhow!("Error applying package: {:#}", e))
         }
         None => Err(anyhow!(
             "Failed to locate full package to apply. Please provide with the --package {{path}} argument"
@@ -54,7 +53,12 @@ pub fn apply(
             applied_locator.get_manifest_version_full_string()
         );
     }
-    restart_after(locator, restart, exe_args, applied)
+    let result = restart_after(locator, restart, exe_args, applied);
+    // after the restart: the prepared directory that the package was applied from
+    if let Ok(store) = store::default_store_dir() {
+        remove_garbage(&store, &store::resolve_root(&root_of(locator)), shared::is_elevated());
+    }
+    result
 }
 
 /// The exit rule of every apply: when a restart was asked for, the app is started again whatever became of the update,
