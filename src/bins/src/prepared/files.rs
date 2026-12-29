@@ -82,6 +82,8 @@ fn parse_line(line: &str) -> Result<Entry> {
         return Err(invalid());
     };
     check_relative_path(path)?;
+    let part = path.split('/').next().unwrap_or_default();
+    ensure!(LISTED.contains(&part), "'{path}' is outside the listed parts.");
     let kind = match kind {
         "file" => Kind::File {
             sha256: from_hex(value).ok_or_else(invalid)?,
@@ -314,6 +316,8 @@ mod tests {
             format!("file\t{}\t5\tcurrent/a", hash.replace('0', "g")),
             format!("dir\t{hash}\t5\tcurrent/a"),
             "link\ttarget\t0\t../outside".to_owned(),
+            format!("file\t{hash}\t5\told/sq.version"),
+            format!("file\t{hash}\t5\tfiles.txt"),
             String::new(),
         ];
         for line in lines {
