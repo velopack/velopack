@@ -357,7 +357,8 @@ The library only downloads: the updater builds, checks, applies and deletes upda
   applies to ranges too: strict `206`, identity encoding, redirects followed by hand (`Authorization` only to the original origin), the
   final URL cached and resolved once more on 401/403/404, `Retry-After` for all requests (stored at most 60 s ahead, and an earlier
   time never replaces a later one). Body reads race against the token, because the response stream of .NET Framework ignores it.
-  `SimpleFileSource` answers "no ranges" for a file that is not there, so nothing is tried again.
+  `SimpleFileSource` answers "no ranges" for a file that is not in its folder, so nothing is tried again; a folder that cannot be
+  reached (a share that dropped) is a failure like any other.
 - **`PendingUpdate`** finds the `Ready` record whose `Root` and `BaseStamp` are those of the installed app; `UpdateExe.Apply` starts
   `apply-prepared` for it. `StorePaths` has the rules of `store.rs` that the library needs; tests read the same golden files.
 - **`LegacyUpdater`**: with an updater that is older than the library (no `stage`, or none at all as with most `TestVelopackLocator`s) the
