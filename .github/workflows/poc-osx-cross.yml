@@ -1,0 +1,59 @@
+# Proof of concept (poc/osx-cross): packs a signed macOS release on Linux and lets Apple's own tools judge it.
+name: poc-osx-cross
+on:
+  push:
+    branches: [claude/peaceful-wright-9o4bv8]
+
+permissions:
+  contents: read
+
+jobs:
+  pack-on-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/job-setup
+        with:
+          dotnet: true
+      - run: cargo test --manifest-path poc/osx-cross/Cargo.toml
+      - run: poc/osx-cross/scripts/e2e-linux.sh out
+      - run: python3 poc/osx-cross/scripts/test-notary.py poc/osx-cross/target/release/osx-cross
+      # The certificates' private keys stay behind, although they are only good for this run.
+      - run: mkdir pass && cp -r out/releases out/nested out/adhoc out/certs/ca.pem out/welcome.html poc/osx-cross/scripts poc/osx-cross/target/release/osx-cross pass/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: poc-linux
+          path: pass
+
+  verify-on-mac:
+    needs: pack-on-linux
+    # Hosted, not self-hosted: this trusts a test root certificate and installs a package system-wide.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: poc-linux
+          path: pass
+      - run: bash poc/osx-cross/scripts/verify-macos.sh pass
+      - uses: actions/upload-artifact@v7
+        with:
+          name: poc-reference
+          path: reference
+
+  expand-apple-pkg-on-linux:
+    needs: verify-on-mac
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+      - name: Read packages made by Apple's pkgbuild
+        run: |
+          chmod +x poc-linux/osx-cross
+          mkdir app && tar -xf poc-reference/app.tar -C app
+          for p in reference reference-pbzx; do
+            poc-linux/osx-cross expand-pkg "poc-reference/$p.pkg" "$p"
+            find "$p" -maxdepth 2
+            diff -r --no-dereference app "$(dirname "$(find "$p" -name '*.app' | head -1)")" && echo "$p: identical"
+          done

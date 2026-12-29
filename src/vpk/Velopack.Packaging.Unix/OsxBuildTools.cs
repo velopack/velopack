@@ -6,7 +6,6 @@ using Velopack.Util;
 
 namespace Velopack.Packaging.Unix;
 
-[SupportedOSPlatform("osx")]
 public class OsxBuildTools
 {
     public ILogger Log { get; }
@@ -77,6 +76,17 @@ public class OsxBuildTools
         Log.Info(Exe.InvokeAndThrowIfNonZero("spctl", args2, null));
     }
 
+    public static string GetPostInstallScript(string appId, string bundleName)
+    {
+        return $"""
+               #!/bin/sh
+               rm -rf /tmp/velopack/{appId}
+               sudo -u "$USER" rm -rf ~/Library/Caches/velopack/{appId}
+               sudo -u "$USER" env VELOPACK_FIRSTRUN=1 open "$2/{bundleName}/"
+               exit 0
+               """;
+    }
+
     public void CreateInstallerPkg(string appBundlePath, string appTitle, string appId, IEnumerable<KeyValuePair<string, string>> extraContent,
         string pkgOutputPath, string signIdentity, Action<int> progress)
     {
@@ -101,15 +111,7 @@ public class OsxBuildTools
         // create postinstall scripts to open app after install
         // https://stackoverflow.com/questions/35619036/open-app-after-installation-from-pkg-file-in-mac
         var postinstall = Path.Combine(tmpScripts, "postinstall");
-        File.WriteAllText(
-            postinstall,
-            $"""
-            #!/bin/sh
-            rm -rf /tmp/velopack/{appId}
-            sudo -u "$USER" rm -rf ~/Library/Caches/velopack/{appId}
-            sudo -u "$USER" env VELOPACK_FIRSTRUN=1 open "$2/{bundleName}/"
-            exit 0
-            """);
+        File.WriteAllText(postinstall, GetPostInstallScript(appId, bundleName));
         Chmod.ChmodFileAsExecutable(postinstall);
         progress(15);
 
@@ -282,7 +284,11 @@ public class OsxBuildTools
             extractionTmpPath,
         };
 
-        Log.Debug(Exe.InvokeAndThrowIfNonZero("pkgutil", args, null));
+        if (VelopackRuntimeInfo.IsOSX) {
+            Log.Debug(Exe.InvokeAndThrowIfNonZero("pkgutil", args, null));
+        } else {
+            Exe.InvokeAndThrowIfNonZero(HelperFile.OsxCrossPath, ["expand-pkg", pkgFile, extractionTmpPath], null);
+        }
 
         IEnumerable<string> appPaths = Directory.EnumerateDirectories(extractionTmpPath, "*.app", SearchOption.AllDirectories).ToArray();
 

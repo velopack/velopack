@@ -80,7 +80,8 @@ public static class HelperFile
         return "mksquashfs";
     }
 
-    [SupportedOSPlatform("macos")]
+    public static string OsxCrossPath => FindHelperFile(VelopackRuntimeInfo.IsWindows ? "osx-cross.exe" : "osx-cross");
+
     public static string VelopackEntitlements => FindHelperFile("Velopack.entitlements");
 
     public static string AppImageRuntimeArm64 => FindHelperFile("appimagekit-runtime-aarch64");

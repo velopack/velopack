@@ -35,6 +35,20 @@ public class OsxPackOptions : OsxBundleOptions, IPackOptions
 
     public string Keychain { get; set; }
 
+    public string SignP12File { get; set; }
+
+    public string SignInstallP12File { get; set; }
+
+    public string SignP12PasswordFile { get; set; }
+
+    public string SignTimestampUrl { get; set; }
+
+    public string NotaryKeyFile { get; set; }
+
+    public string NotaryKeyId { get; set; }
+
+    public string NotaryIssuer { get; set; }
+
     public string Channel { get; set; }
 
     public string Exclude { get; set; } = @".*\.pdb";

@@ -6,7 +6,6 @@ using Velopack.Util;
 
 namespace Velopack.Packaging.Unix.Commands;
 
-[SupportedOSPlatform("osx")]
 public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOptionsValidator>
 {
     public OsxPackCommandRunner(ILogger logger, IFancyConsole console)
@@ -19,8 +18,7 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
         if (packDirectory.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase)) {
             Log.Warn("Extracting application bundle from .pkg installer. This is not recommended for production use.");
             var dir = Path.Combine(TempDir.FullName, "pkg_extract");
-            var helper = new OsxBuildTools(Log);
-            return helper.ExtractPkgToAppBundle(packDirectory, dir);
+            return new OsxBuildTools(Log).ExtractPkgToAppBundle(packDirectory, dir);
         }
         
         return packDirectory;
@@ -77,6 +75,11 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
 
     protected override Task CodeSign(Action<int> progress, string packDir)
     {
+        if (OsxCrossTools.IsUsedFor(Options)) {
+            new OsxCrossTools(Log, Options).SignApp(packDir, TempDir.FullName, progress);
+            return Task.CompletedTask;
+        }
+
         var helper = new OsxBuildTools(Log);
         var keychainPath = Options.Keychain;
 
@@ -171,6 +174,12 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
             var packTitle = Options.PackTitle ?? Options.PackId;
             var packId = Options.PackId;
 
+            if (OsxCrossTools.IsUsedFor(Options)) {
+                new OsxCrossTools(Log, Options).CreateInstallerPkg(packDir, packTitle, packId, pkgContent, pkgPath);
+                progress(100);
+                return Task.CompletedTask;
+            }
+
             if (!string.IsNullOrEmpty(Options.SignInstallIdentity) && !string.IsNullOrEmpty(Options.NotaryProfile)) {
                 helper.CreateInstallerPkg(packDir, packTitle, packId, pkgContent, pkgPath, Options.SignInstallIdentity, CoreUtil.CreateProgressDelegate(progress, 0, 60));
                 progress(-1); // indeterminate
@@ -192,8 +201,13 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
     protected override Task CreatePortablePackage(Action<int> progress, string packDir, string outputPath)
     {
         progress(-1); // indeterminate
-        var helper = new OsxBuildTools(Log);
-        helper.CreateDittoZip(packDir, outputPath);
+        if (OsxCrossTools.IsUsedFor(Options)) {
+            new OsxCrossTools(Log, Options).CreateZip(packDir, outputPath);
+        } else {
+            new OsxBuildTools(Log).CreateDittoZip(packDir, outputPath);
+        }
+
+
         progress(100);
         return Task.CompletedTask;
     }
