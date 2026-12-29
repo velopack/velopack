@@ -67,7 +67,8 @@ public class DeltaV2PackageFixtures
     {
         var nuspec = ChunkTestTree.Nuspec(Id, "1.0.0", os: "osx", mainExe: Id);
         ChunkTestTree.WriteFile(packDir, "Contents/Info.plist", ChunkTestTree.CompressibleBytes(200, 2_000));
-        ChunkTestTree.WriteFile(packDir, "Contents/MacOS/" + Id, ChunkTestTree.CompressibleBytes(201, 200_000));
+        // incompressible, and most of the package, so a download that reuses the installed one is much smaller than the package
+        ChunkTestTree.WriteFile(packDir, "Contents/MacOS/" + Id, ChunkTestTree.RandomBytes(201, 200_000));
         ChunkTestTree.WriteFile(packDir, "Contents/MacOS/UpdateMac", ChunkTestTree.RandomBytes(202, 70_000));
         ChunkTestTree.WriteFile(packDir, "Contents/Resources/sq.version", Encoding.UTF8.GetBytes(nuspec));
         ChunkTestTree.WriteFile(packDir, "Contents/Frameworks/Foo.framework/Versions/A/Foo", ChunkTestTree.CompressibleBytes(203, 90_000));
