@@ -102,7 +102,7 @@ public class HttpRangeReaderTests
     public async Task StallTimeoutAbortsReadThatIgnoresItsToken()
     {
         var handler = new StallingHandler(prefix: 10);
-        using var reader = new HttpRangeReader(new HttpClient(handler), "http://example.invalid/pkg.nupkg", null, 0) {
+        using var reader = new HttpRangeReader(new HttpClient(handler), "http://example.invalid/pkg.nupkg", 0) {
             ReadStallTimeout = TimeSpan.FromMilliseconds(300),
         };
 
@@ -119,7 +119,7 @@ public class HttpRangeReaderTests
     public async Task CallerCancelAbortsReadThatIgnoresItsToken()
     {
         var handler = new StallingHandler(prefix: 10);
-        using var reader = new HttpRangeReader(new HttpClient(handler), "http://example.invalid/pkg.nupkg", null, 0) {
+        using var reader = new HttpRangeReader(new HttpClient(handler), "http://example.invalid/pkg.nupkg", 0) {
             ReadStallTimeout = TimeSpan.FromMinutes(5),
         };
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));

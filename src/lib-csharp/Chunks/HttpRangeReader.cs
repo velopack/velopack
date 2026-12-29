@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using Velopack.Sources;
+using Velopack.Util;
 
 namespace Velopack.Chunks
 {
@@ -22,7 +24,7 @@ namespace Velopack.Chunks
 
         private readonly HttpClient _client;
         private readonly Uri _originalUri;
-        private readonly IDictionary<string, string>? _headers;
+        private readonly List<KeyValuePair<string, IEnumerable<string>>> _headers;
         private readonly object _lock = new object();
         private Uri? _finalUri;
         private int _generation;
@@ -44,13 +46,17 @@ namespace Velopack.Chunks
         /// </summary>
         public TimeSpan RequestTimeout { get; set; } = RetryPolicy.RequestTimeout;
 
-        /// <summary>The reader takes ownership of <paramref name="client"/>.</summary>
-        public HttpRangeReader(HttpClient client, string url, IDictionary<string, string>? headers, double timeoutMinutes)
+        /// <summary>
+        /// The reader takes ownership of <paramref name="client"/>. The default headers of the client are sent per request
+        /// instead, so that <c>Authorization</c> never goes to another origin than the one of <paramref name="url"/>.
+        /// </summary>
+        public HttpRangeReader(HttpClient client, string url, double timeoutMinutes)
         {
             _client = client ?? throw new ArgumentNullException(nameof(client));
             if (string.IsNullOrEmpty(url)) throw new ArgumentNullException(nameof(url));
             _originalUri = new Uri(url, UriKind.Absolute);
-            _headers = headers;
+            _headers = client.DefaultRequestHeaders.ToList();
+            client.DefaultRequestHeaders.Clear();
             if (timeoutMinutes > 0 && TimeSpan.FromMinutes(timeoutMinutes) < RetryPolicy.RequestTimeout) {
                 RequestTimeout = TimeSpan.FromMinutes(timeoutMinutes);
             }
@@ -113,10 +119,12 @@ namespace Velopack.Chunks
                     current = next;
                 }
 
+                // a client that follows redirects by itself ended up at the URL of the response
+                current = response.RequestMessage?.RequestUri ?? current;
                 if (start.IsResolver) {
                     CompleteResolution(current);
                     resolved = true;
-                } else if (hops > 0) {
+                } else if (current != start.Uri) {
                     // a cached target redirected again: remember where it ended up
                     CacheFinalUri(current);
                 }
@@ -140,6 +148,10 @@ namespace Velopack.Chunks
                 ValidateContentRange(response, offset, end);
                 ValidateContentEncoding(response);
                 long? contentLength = response.Content.Headers.ContentLength;
+                if (!contentLength.HasValue && response.Headers.TransferEncodingChunked != true) {
+                    // HttpClient removes the length together with the encoding when it decompresses a response
+                    throw new RangeUnavailableException("The ranged response has no Content-Length, or was compressed.");
+                }
                 if (contentLength.HasValue && contentLength.Value != count) {
                     throw new RangeUnavailableException($"Content-Length {contentLength.Value} does not match the requested range length {count}.");
                 }
@@ -147,14 +159,16 @@ namespace Velopack.Chunks
                 using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
                 int read = 0;
                 while (read < count) {
-                    int n = await ReadWithStallTimeoutAsync(response, stream, buffer, bufferOffset + read, count - read, ct).ConfigureAwait(false);
+                    int n = await HttpUtil
+                        .ReadWithStallTimeoutAsync(response, stream, buffer, bufferOffset + read, count - read, ReadStallTimeout, ct)
+                        .ConfigureAwait(false);
                     if (n <= 0) throw new RangeTransientException($"Short body: got {read} of {count} bytes.");
                     read += n;
                     Interlocked.Add(ref _bodyBytesRead, n);
                 }
                 if (!contentLength.HasValue) {
                     var probe = new byte[1];
-                    if (await ReadWithStallTimeoutAsync(response, stream, probe, 0, 1, ct).ConfigureAwait(false) != 0) {
+                    if (await HttpUtil.ReadWithStallTimeoutAsync(response, stream, probe, 0, 1, ReadStallTimeout, ct).ConfigureAwait(false) != 0) {
                         throw new RangeUnavailableException("The response body is longer than the requested range.");
                     }
                 }
@@ -164,51 +178,16 @@ namespace Velopack.Chunks
             }
         }
 
-        /// <summary>
-        /// One body read bounded by <see cref="ReadStallTimeout"/> and <paramref name="ct"/>. The token alone is not enough:
-        /// on .NET Framework the response stream does not observe it once a read is blocked (the base
-        /// <c>Stream.ReadAsync</c> only checks it before starting), so a silent connection would hang until
-        /// <c>HttpWebRequest.ReadWriteTimeout</c> (5 minutes) and a cancel would wait as long. When the token fires first,
-        /// the response is disposed to tear the connection down and the read is abandoned.
-        /// </summary>
-        private async Task<int> ReadWithStallTimeoutAsync(HttpResponseMessage response, System.IO.Stream stream, byte[] buffer, int offset, int count,
-            CancellationToken ct)
-        {
-            using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            readCts.CancelAfter(ReadStallTimeout);
-            var readTask = stream.ReadAsync(buffer, offset, count, readCts.Token);
-            if (!readTask.IsCompleted) {
-                var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                using (readCts.Token.Register(() => cancelled.TrySetResult(true))) {
-                    if (await Task.WhenAny(readTask, cancelled.Task).ConfigureAwait(false) != readTask) {
-                        try {
-                            response.Dispose();
-                        } catch {
-                            // best effort: the read is abandoned either way
-                        }
-                        // the abandoned read fails (or completes) later; observe it so it is never an unobserved exception
-                        _ = readTask.ContinueWith(t => _ = t.Exception, CancellationToken.None,
-                            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                        readCts.Token.ThrowIfCancellationRequested();
-                    }
-                }
-            }
-            return await readTask.ConfigureAwait(false);
-        }
-
         private async Task<HttpResponseMessage> SendAsync(Uri uri, long offset, long end, CancellationToken ct)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Range = new RangeHeaderValue(offset, end);
             request.Headers.AcceptEncoding.Clear();
             request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
-            if (_headers != null) {
-                bool sameOrigin = SameOrigin(uri, _originalUri);
-                foreach (var header in _headers) {
-                    if (!sameOrigin && string.Equals(header.Key, "Authorization", StringComparison.OrdinalIgnoreCase)) continue;
-                    // content headers (eg. Content-Type) do not apply to a GET without a body and are ignored
-                    request.Headers.TryAddWithoutValidation(header.Key, header.Value);
-                }
+            bool sameOrigin = SameOrigin(uri, _originalUri);
+            foreach (var header in _headers) {
+                if (!sameOrigin && string.Equals(header.Key, "Authorization", StringComparison.OrdinalIgnoreCase)) continue;
+                request.Headers.TryAddWithoutValidation(header.Key, header.Value);
             }
 
             using var headersCts = CancellationTokenSource.CreateLinkedTokenSource(ct);

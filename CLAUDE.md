@@ -139,6 +139,7 @@ failures keep it for resume; a real caller cancel propagates (C#: only an `Opera
 token cancelled is a cancel; HttpClient timeouts are transient).
 - Fetch (`Chunks/HttpRangeReader.cs` + `ChunkFetcher.cs` + `RetryPolicy.cs`; `download.rs` + `chunks/fetcher.rs`):
   4 workers, strict `206` + exact `Content-Range` (a `200` is fatal and its body never read), identity encoding,
+  the client of `CreateHttpClient` (C#, so an app that adds authentication there also gets ranged reads),
   manual redirects with the final URL cached (`Authorization` only to the original URL's origin: scheme, host and
   port) and a single-flight re-resolve on 401/403/404. Retry budgets are **progress-based** (reset by every
   verified chunk): 8 retries per request (the 9th failure is fatal), 3 hash mismatches, 10 min without progress, 3 refreshes without
@@ -146,8 +147,8 @@ token cancelled is a cancel; HttpClient timeouts are transient).
   exhaust it in seconds); equal-jitter backoff `random(cap/2, cap)` (8 retries always span ~60 s+), `Retry-After`
   capped at 60 s. A transient failure of a multi-chunk
   request splits it in two halves instead of refetching it whole, and C#'s whole-request timeout is
-  `300 s + length / 16 KiB/s` (Rust has only the stall limit below), so slow or flaky links still make progress. A feed `ChunkIndexSHA256` that is not
-  64 hex chars means "no pointer" (it never becomes a path). C# races every body read against its token and disposes
+  `300 s + length / 16 KiB/s` (Rust has none, only the stall limit), so slow or flaky links still make progress. A feed
+  `ChunkIndexSHA256` that is not 64 hex chars means "no pointer" (it never becomes a path). C# races every body read against its token and disposes
   the response when the token wins (on .NET Framework the response stream ignores a token once a read is blocked).
   A failed append to `chunks.bin` (disk full) is never retried: `StagingIoException` / `FetchError::StagingIo` is
   fatal and deletes the staged dir. Index path segments are limited to 255 **UTF-16 code units** (the NTFS unit).
@@ -206,10 +207,11 @@ update is pending** (a download put the target's newer updater there on purpose;
 
 3. **`UpdateManager.DownloadUpdatesAsync()`** acquires a lock (`PackagesDir/.velopack_lock`) and, when eligible, stages the update through the chunk path (see Delta updates); otherwise, or on any chunk-path failure, it downloads the full package and verifies its checksum (SHA256 preferred, SHA1 fallback). On Windows, it also extracts the new `Update.exe` from the downloaded package. Local paths for feed assets always go through `PathUtil.GetSafeFilename` (C#, via `IVelopackLocator.GetLocalPackagePath`) / `misc::get_safe_filename` (Rust, via `local_package_path`): only the last path segment of `FileName` is kept, so a feed may reference packages in sub-folders or at absolute URLs (#596) and can never write outside `PackagesDir`. The raw `FileName` is still what gets resolved against the source's base URL/directory for the download.
 
-   Every request in lib-rust fails after 15 s without a connection, 30 s without response headers or 30 s without a received byte;
-   there is no limit on a whole request unless `HttpOptions.TimeoutMilliseconds` sets one. `download_url_as_string` (release feeds)
-   makes 3 attempts, 1 s and 3 s apart, on IO errors, stalls, 408, 429 and 5xx. In the git sources a release whose feed answers 404
-   is skipped; any other failure fails the check, because a partial feed could hide an update or offer a downgrade.
+   Every request fails after 30 s without response headers or without a received byte (Rust: also after 15 s without a connection);
+   lib-rust has no limit on a whole request unless `HttpOptions.TimeoutMilliseconds` sets one. A release feed (C# `DownloadString` /
+   `DownloadBytes`, Rust `download_url_as_string`) gets 3 attempts, 1 s and 3 s apart, on IO errors, stalls, 408, 429 and 5xx.
+   In the Rust git sources a release whose feed answers 404 is skipped; any other failure fails the check, because a partial feed
+   could hide an update or offer a downgrade.
 
    HTTP in lib-rust uses ureq + rustls (aws-lc-rs provider). `download.rs` trusts Mozilla's roots (`webpki-root-certs`) plus the
    OS trust store (`rustls-native-certs`): the bundled roots keep out-of-date systems (Windows 7) working, and the OS store keeps
