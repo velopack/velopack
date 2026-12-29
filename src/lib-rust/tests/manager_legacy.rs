@@ -177,6 +177,7 @@ fn an_update_binary_without_the_stage_command_gets_the_whole_package() {
         };
         let manager = UpdateManager::new(HttpSource::new(server.url()), None, Some(config.clone())).unwrap();
         let (sender, progress) = std::sync::mpsc::channel();
+        let installed_updater = fs::read(&config.UpdateExePath).unwrap();
         manager.download_updates(&update, Some(sender)).unwrap();
 
         assert_eq!(
@@ -185,10 +186,8 @@ fn an_update_binary_without_the_stage_command_gets_the_whole_package() {
             "{file_name}"
         );
         assert_eq!(names_in(&packages), ["Test.Squirrel-App-2.0.0-full.nupkg"]);
-        if cfg!(windows) {
-            // an update binary as old as the installed one finds the app only from its root
-            assert_eq!(fs::read(&config.UpdateExePath).unwrap(), b"the update binary of the package");
-        }
+        // nothing of the package is in use before the app applies the update
+        assert_eq!(fs::read(&config.UpdateExePath).unwrap(), installed_updater);
         assert_eq!(progress.try_iter().last(), Some(100));
         assert_eq!(manager.get_update_pending_restart().unwrap().Version, "2.0.0");
         assert!(server.requests().iter().all(|request| request.range.is_none()), "{file_name}");
@@ -298,6 +297,49 @@ fn the_apply_command_of_the_update_binary_installs_the_package() {
     }
     expected.extend(["--packageDir", packages.to_str().unwrap(), "--", "an argument", "--another"]);
     assert_eq!(recorded_arguments(&config, "apply"), expected);
+}
+
+/// The update binary of the package installs it. An update binary as old as the installed one finds the app only from
+/// its root, so it takes the place of the installed one, but not before the app applies the update.
+#[cfg(windows)]
+#[test]
+fn the_update_binary_of_the_package_is_put_in_place_when_the_update_is_applied() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = installed(tmp.path(), None);
+    let (_server, source, package) = served();
+    let update = UpdateInfo {
+        TargetFullRelease: asset_of(&package, "2.0.0", "Test.Squirrel-App-2.0.0-full.nupkg"),
+        ..Default::default()
+    };
+    let manager = UpdateManager::new(source, None, Some(config.clone())).unwrap();
+    manager.download_updates(&update, None).unwrap();
+    assert!(fs::read(&config.UpdateExePath).unwrap().is_empty());
+
+    // the one of this package is no program, so it cannot be started
+    let applied = manager.wait_exit_then_apply_updates(&update, true, false, Vec::<String>::new());
+    assert!(applied.is_err());
+    assert_eq!(fs::read(&config.UpdateExePath).unwrap(), b"the update binary of the package");
+}
+
+#[test]
+fn a_package_that_changed_after_its_download_is_not_applied() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = installed(tmp.path(), None);
+    let (_server, source, package) = served();
+    let update = UpdateInfo {
+        TargetFullRelease: asset_of(&package, "2.0.0", "Test.Squirrel-App-2.0.0-full.nupkg"),
+        ..Default::default()
+    };
+    let manager = UpdateManager::new(source, None, Some(config.clone())).unwrap();
+    manager.download_updates(&update, None).unwrap();
+    let downloaded = package_folder(&config).join("Test.Squirrel-App-2.0.0-full.nupkg");
+    fs::write(&downloaded, self::package("2.0.1")).unwrap();
+
+    let error = manager
+        .wait_exit_then_apply_updates(&update, true, false, Vec::<String>::new())
+        .unwrap_err();
+    assert!(matches!(error, Error::SizeInvalid(..) | Error::ChecksumInvalid(..)), "{error}");
+    assert!(fs::read(&config.UpdateExePath).unwrap().is_empty(), "nothing of the package is used");
 }
 
 #[test]

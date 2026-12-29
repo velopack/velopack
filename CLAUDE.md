@@ -306,8 +306,9 @@ libraries and Setup go through a prepared directory too.
     `sweep.stamp` is older than a day, with its output discarded.
   - **Legacy mode** (`legacy.rs`): an update binary that cannot be run or prints no `VPK:STAGE 1` gets the whole package, verified,
     in a folder of its own: `{store}/apps/<AppId>/legacy`, on Windows `{root}\.velopack-legacy` and the store one only when that is
-    denied (an elevated process never looks at the store one). Windows extracts `Squirrel.exe` of the package and runs that one:
-    over the installed `Update.exe` when the folder is in the root, to `Update.exe` in the store folder otherwise. Apply is
+    denied (an elevated process never looks at the store one). Apply verifies the package once more. Only then Windows
+    extracts `lib/app/Squirrel.exe` of the package and runs that one: over the installed `Update.exe` when the folder is in the
+    root, to `Update.exe` in the store folder otherwise. Apply is
     `apply --package F [--waitPid N] [--silent] [--norestart] --rootDir R --packageDir <folder>`. An update binary before
     0.0.1440 does not know `--rootDir`: it reads no argument after it, so the places come last, and it finds the app only from the
     root. On Linux the root is not passed: every update binary finds the app from its own path and `$APPIMAGE`, and those of vpk

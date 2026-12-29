@@ -73,21 +73,6 @@ pub fn download(
     for other in fs::read_dir(&folder)?.flatten().map(|entry| entry.path()).filter(|path| *path != package) {
         let _ = fs::remove_file(other);
     }
-    // The update binary of the new version installs it. In the root it takes the place of the installed one, because
-    // one that is too old to know `--rootDir` finds the app only from there.
-    #[cfg(windows)]
-    {
-        let updater = if folder == folder_in_root(locator) {
-            locator.get_update_path()
-        } else {
-            folder.join("Update.exe")
-        };
-        let extracted = crate::bundle::load_bundle_from_file(&package)
-            .and_then(|bundle| bundle.extract_zip_predicate_to_path(|name| name.ends_with("Squirrel.exe"), updater));
-        if let Err(e) = extracted {
-            error!("Error extracting Update.exe from the package: {}", e);
-        }
-    }
     info!("Downloaded '{}'.", package.display());
     progress.send(100);
     Ok(())
@@ -129,12 +114,41 @@ pub fn find_pending(locator: &VelopackLocator, elevated: bool) -> Option<Velopac
     })
 }
 
-/// The downloaded package of `asset`, its folder and the update binary that installs it.
-pub fn find_package(locator: &VelopackLocator, asset: &VelopackAsset, elevated: bool) -> Option<(PathBuf, PathBuf, PathBuf)> {
+/// The downloaded package of `asset`, its folder and the update binary that installs it: on Windows the one of the
+/// package, which is put in place here, so only when the app applies the update.
+pub fn find_package(locator: &VelopackLocator, asset: &VelopackAsset, elevated: bool) -> Result<(PathBuf, PathBuf, PathBuf), Error> {
     let name = misc::get_safe_filename(&asset.FileName);
-    let folder = folders(locator, elevated).into_iter().find(|folder| folder.join(&name).exists())?;
-    let updater = Some(folder.join("Update.exe")).filter(|path| path.exists());
-    Some((folder.join(name), folder, updater.unwrap_or_else(|| locator.get_update_path())))
+    let folder = folders(locator, elevated)
+        .into_iter()
+        .find(|folder| folder.join(&name).exists())
+        .ok_or_else(|| Error::Other(format!("The update to version {} is not downloaded.", asset.Version)))?;
+    let package = folder.join(name);
+    // a package that the start of the app found has no checksum of a feed
+    if !(asset.SHA256.is_empty() && asset.SHA1.is_empty()) {
+        verify_checksum(&package, asset)?;
+    }
+    // The update binary of the new version installs it. In the root it takes the place of the installed one, because
+    // one that is too old to know `--rootDir` finds the app only from there.
+    #[cfg(windows)]
+    let updater = {
+        let of_package = if folder == folder_in_root(locator) {
+            locator.get_update_path()
+        } else {
+            folder.join("Update.exe")
+        };
+        let extracted = crate::bundle::load_bundle_from_file(&package)
+            .and_then(|bundle| bundle.extract_zip_predicate_to_path(|name| name == "lib/app/Squirrel.exe", &of_package));
+        match extracted {
+            Ok(_) => of_package,
+            Err(e) => {
+                error!("Error extracting Update.exe from the package: {}", e);
+                locator.get_update_path()
+            }
+        }
+    };
+    #[cfg(not(windows))]
+    let updater = locator.get_update_path();
+    Ok((package, folder, updater))
 }
 
 /// Deletes the folders that hold no package for a newer version than the installed one, unless the lock of the app

@@ -220,8 +220,7 @@ pub fn apply(
         args.extend(["apply-prepared".into(), "--id".into(), id.into()]);
         places.extend(["--rootDir".into(), root.into(), "--storeDir".into(), store.into()]);
     } else {
-        let (package, folder, legacy_updater) = legacy::find_package(locator, asset, legacy::is_elevated())
-            .ok_or_else(|| Error::Other(format!("The update to version {} is not downloaded.", asset.Version)))?;
+        let (package, folder, legacy_updater) = legacy::find_package(locator, asset, legacy::is_elevated())?;
         updater = legacy_updater;
         args.extend(["apply".into(), "--package".into(), package.into()]);
         // On Linux every update binary finds the app from its own path, and those of vpk 1.0 and 1.1 do not find it
