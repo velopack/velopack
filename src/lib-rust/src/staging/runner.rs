@@ -73,7 +73,8 @@ pub fn run_stage(
         info!("The update binary has no stage command ({}).", status);
         return Ok(None);
     }
-    serde_json::to_writer(stdin, asset)?;
+    // a command that ended without reading it says why in its output
+    let _ = serde_json::to_writer(stdin, asset);
 
     let mut run = StageRun::default();
     for line in lines {
@@ -95,4 +96,23 @@ pub fn run_stage(
     }
     run.exit_code = child.wait()?.code().unwrap_or(1);
     Ok(Some(run))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_command_that_fails_before_it_reads_the_asset_says_why() {
+        let tmp = tempfile::tempdir().unwrap();
+        let updater = tmp.path().join("updater");
+        fs::write(&updater, "#!/bin/sh\nexec 0<&-\necho 'VPK:STAGE 1'\necho 'VPK:ERROR no app'\nexit 4\n").unwrap();
+        fs::set_permissions(&updater, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let run = run_stage(&updater, tmp.path(), tmp.path(), &VelopackAsset::default(), false, &|_| {});
+        let run = run.unwrap().expect("the command exists");
+        assert_eq!((run.exit_code, run.error.as_str()), (4, "no app"));
+    }
 }
