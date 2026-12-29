@@ -720,6 +720,24 @@ fn a_directory_without_a_record_never_takes_the_only_copy_of_an_app_with_it() {
     }
 }
 
+/// A previous version is only ever at home. What looks like one in the store is not put in the place of the app.
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn nothing_is_put_back_from_a_directory_in_the_store() {
+    let (tmp, store) = setup();
+    let root = install_app(&tmp.path().join("apps"), APP);
+    let (id, at_home) = prepare(&store, &root, APP, RecordState::Garbage);
+    let in_store = dir::areas(&store).join(dir::dir_name(&id));
+    fs::create_dir_all(dir::areas(&store)).unwrap();
+    fs::rename(&at_home, &in_store).unwrap();
+    interrupt_swap(&root, &in_store);
+
+    assert!(dir::remove(&store, &id, &root, false).is_err());
+    assert!(!recover::is_complete(&root));
+    assert!(recover::has_backup(&in_store));
+    assert_eq!(state_of(&store, &id), Some(RecordState::Garbage));
+}
+
 /// Beside a bundle are the directories of other apps too.
 #[cfg(target_os = "macos")]
 #[test]

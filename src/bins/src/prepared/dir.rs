@@ -37,7 +37,7 @@ pub fn areas(store: &Path) -> PathBuf {
     store.join("areas")
 }
 
-/// Where the prepared directory with the given id of the app at `root` can be: in the store and at home.
+/// Where the prepared directory with the given id of the app at `root` can be: in the store, then at home.
 fn places(store: &Path, id: &str, root: &Path) -> Vec<PathBuf> {
     let name = dir_name(id);
     let mut places = vec![areas(store).join(&name)];
@@ -85,8 +85,9 @@ pub fn remove(store: &Path, id: &str, root: &Path, elevated: bool) -> Result<()>
     // the root comes from a record, which is not trusted
     ensure!(root.is_absolute(), "The root {root:?} of the update {id} is not a full path.");
     let places = places(store, id, root);
-    for dir in &places {
-        remove_dir(dir, Some(root), elevated)?;
+    // a previous version is only ever at home, so nothing is put back from the store
+    for (dir, root) in places.iter().zip([None, Some(root)]) {
+        remove_dir(dir, root, elevated)?;
     }
     // The record goes only when it is certain that no directory is left. Without the folder of the root (a disk that is
     // not connected) nobody can look for the one at home.
@@ -101,8 +102,8 @@ pub fn remove(store: &Path, id: &str, root: &Path, elevated: bool) -> Result<()>
 }
 
 /// The one routine that deletes a prepared directory. It never deletes the only copy of an app: when `dir` holds the
-/// previous version and the app at `root` is not complete, that version is put back and nothing is deleted. Without a
-/// known `root`, a directory that holds a previous version is left alone.
+/// previous version and the app at `root` is not complete, that version is put back and nothing is deleted. `root` is
+/// the app that `dir` is at the home of; without one, a directory that holds a previous version is left alone.
 pub fn remove_dir(dir: &Path, root: Option<&Path>, elevated: bool) -> Result<()> {
     if dir.file_name().and_then(id_of).is_none() {
         bail!("{dir:?} is not a prepared directory.");
@@ -117,7 +118,7 @@ pub fn remove_dir(dir: &Path, root: Option<&Path>, elevated: bool) -> Result<()>
     }
     if recover::has_backup(dir) {
         let Some(root) = root else {
-            bail!("{dir:?} holds the previous version of an unknown app and is left alone.")
+            bail!("{dir:?} holds the previous version of an app and is left alone.")
         };
         if recover::restore(dir, root, Duration::ZERO)? {
             return Ok(());
