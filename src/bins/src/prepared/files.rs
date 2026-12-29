@@ -17,7 +17,7 @@ use walkdir::WalkDir;
 const FILE_NAME: &str = "files.txt";
 
 /// The parts of a prepared directory that the list covers.
-const LISTED: [&str; 3] = ["current", "updater", "stubs"];
+pub const LISTED: [&str; 3] = ["current", "updater", "stubs"];
 
 /// One line of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,12 +96,9 @@ fn parse_line(line: &str) -> Result<Entry> {
     Ok(Entry { path: path.to_owned(), kind })
 }
 
-/// Checks `dir` against its list, which must have the given SHA-256: everything listed is there with its content or
-/// link target, and there is no other file and no other link.
-pub fn verify(dir: &Path, sha256: &str) -> Result<Vec<Entry>> {
-    let entries = read(dir, sha256)?;
-    let listed: HashMap<&str, &Entry> = entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
-    let mut found = 0;
+/// The files and links in the listed parts of `dir`, by their paths in the list.
+fn walk(dir: &Path) -> Result<Vec<String>> {
+    let mut paths = Vec::new();
     for part in LISTED {
         for item in WalkDir::new(dir.join(part)).follow_root_links(false) {
             let item = match item {
@@ -113,12 +110,44 @@ pub fn verify(dir: &Path, sha256: &str) -> Result<Vec<Entry>> {
                 continue;
             }
             let relative = item.path().strip_prefix(dir)?;
-            let path = relative.iter().map(|segment| segment.to_string_lossy()).collect::<Vec<_>>().join("/");
-            ensure!(listed.contains_key(path.as_str()), "{:?} is not in the file list.", item.path());
-            found += 1;
+            paths.push(relative.iter().map(|segment| segment.to_string_lossy()).collect::<Vec<_>>().join("/"));
         }
     }
-    ensure!(found == listed.len(), "Files of the list are missing in {dir:?}.");
+    Ok(paths)
+}
+
+/// Lists what the listed parts of `dir` hold, and flushes every file on the way. This is how a tree gets its list
+/// when nothing else says what its files have to be.
+pub fn list(dir: &Path) -> Result<Vec<Entry>> {
+    let mut paths = walk(dir)?;
+    paths.sort_unstable();
+    let entry = |path: String| -> Result<Entry> {
+        let full = dir.join(&path);
+        let kind = if fs::symlink_metadata(&full)?.is_symlink() {
+            let target = fs::read_link(&full)?.into_os_string().into_string();
+            Kind::Link {
+                target: target.map_err(|target| anyhow!("The target {target:?} of {full:?} cannot be listed."))?,
+            }
+        } else {
+            let (sha256, length) = hash_file(&full, None)?;
+            File::options().write(true).open(&full)?.sync_all()?;
+            Kind::File { sha256, length }
+        };
+        Ok(Entry { path, kind })
+    };
+    paths.into_par_iter().map(entry).collect()
+}
+
+/// Checks `dir` against its list, which must have the given SHA-256: everything listed is there with its content or
+/// link target, and there is no other file and no other link.
+pub fn verify(dir: &Path, sha256: &str) -> Result<Vec<Entry>> {
+    let entries = read(dir, sha256)?;
+    let listed: HashMap<&str, &Entry> = entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
+    let found = walk(dir)?;
+    for path in &found {
+        ensure!(listed.contains_key(path.as_str()), "{:?} is not in the file list.", dir.join(path));
+    }
+    ensure!(found.len() == listed.len(), "Files of the list are missing in {dir:?}.");
     entries.par_iter().try_for_each(|entry| verify_entry(dir, entry))?;
     Ok(entries)
 }
@@ -332,6 +361,30 @@ mod tests {
         fs::write(dir.join("ranges.bin"), "data").unwrap();
         fs::create_dir_all(dir.join("current/empty/folder")).unwrap();
         assert_eq!(verify(&dir, &sha256).unwrap(), entries);
+    }
+
+    #[test]
+    fn a_tree_is_listed_as_it_is_on_disk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (dir, mut entries, _) = prepared(tmp.path());
+        fs::write(dir.join("ranges.bin"), "not a part of the tree").unwrap();
+        fs::create_dir_all(dir.join("current/empty/folder")).unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("sub/data.bin", dir.join("current/link")).unwrap();
+            entries.push(Entry {
+                path: "current/link".to_owned(),
+                kind: Kind::Link {
+                    target: "sub/data.bin".to_owned(),
+                },
+            });
+        }
+        entries.sort_by(|a, b| a.path.cmp(&b.path));
+
+        let listed = list(&dir).unwrap();
+        assert_eq!(listed, entries);
+        let sha256 = write(&dir, &listed).unwrap();
+        verify(&dir, &sha256).unwrap();
     }
 
     /// On Linux the tree is one file, the AppImage.
