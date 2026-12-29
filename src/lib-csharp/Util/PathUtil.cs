@@ -47,9 +47,7 @@ namespace Velopack.Util
 
         public static string NormalizePath(string path)
         {
-            var fullPath = Path.GetFullPath(path);
-            var normalized = new Uri(fullPath, UriKind.Absolute).LocalPath;
-            return normalized.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 
         public static bool IsFileInDirectory(string file, string directory)

@@ -42,6 +42,8 @@ public class UtilityTests
     [InlineData("C:\\AnAppTwo", "C:\\AnApp\\sub\\dir\\file.exe", false)]
     [InlineData("C:\\AnAppTwo\\", "C:\\AnApp\\sub\\dir\\file.exe", false)]
     [InlineData("AnAppThree", "AnAppThree\\file.exe", true)]
+    [InlineData("\\\\wsl$\\Ubuntu\\app", "\\\\wsl$\\Ubuntu\\app\\file.exe", true)]
+    [InlineData("\\\\?\\C:\\AnApp", "\\\\?\\C:\\AnApp\\file.exe", true)]
     public void FileIsInDirectory(string directory, string file, bool isIn)
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
