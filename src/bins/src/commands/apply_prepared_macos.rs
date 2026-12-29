@@ -6,7 +6,8 @@ use std::path::Path;
 use velopack::locator::VelopackLocator;
 use velopack::store::Record;
 
-/// What the `apply` command does with a package, until it applies it like a prepared update.
+/// What the `apply` command does with a package. It is left as it is, and goes together with this forward, once `apply`
+/// stages a package and applies it like a prepared update on every OS.
 #[path = "apply_osx_impl.rs"]
 mod apply_osx_impl;
 pub use apply_osx_impl::apply_package_impl;
