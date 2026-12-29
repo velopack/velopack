@@ -166,10 +166,10 @@ public partial class UpdateManagerTests
     }
 
     [Fact]
-    public async Task ChunkPathFallsBackToFullOnDisabledOption()
+    public async Task ChunkPathFallsBackToFullOnNegativeMaximumDeltas()
     {
         Assert.SkipUnless(ChunksSupported, "chunk updates are Windows-only");
-        using var env = new ChunkTestEnv(_output, new UpdateOptions { DisableChunkedUpdates = true });
+        using var env = new ChunkTestEnv(_output, new UpdateOptions { MaximumDeltasBeforeFallback = -1 });
         await env.DownloadAsync();
         env.AssertProgressMonotonic(complete: true);
         Assert.True(File.Exists(env.NupkgPath));
@@ -559,7 +559,7 @@ public partial class UpdateManagerTests
     [Fact]
     public async Task ApplyWithoutStagedTreeUsesClassicApply()
     {
-        using var env = new ChunkTestEnv(_output, new UpdateOptions { DisableChunkedUpdates = true });
+        using var env = new ChunkTestEnv(_output, new UpdateOptions { MaximumDeltasBeforeFallback = -1 });
         await env.DownloadAsync();
         Assert.True(File.Exists(env.NupkgPath));
 

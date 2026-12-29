@@ -8,7 +8,7 @@ var scriptsDir = Assembly.GetEntryAssembly()!
 var librustDir = Path.Combine(scriptsDir, "..", "lib-rust", "src");
 var libcppDir = Path.Combine(scriptsDir, "..", "lib-cpp");
 var templatesDir = Path.Combine(scriptsDir, "Templates");
-var files = Directory.EnumerateFiles(librustDir, "*.rs", SearchOption.AllDirectories);
+var files = Directory.EnumerateFiles(librustDir, "*.rs", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal);
 
 string[] desiredStructs = [
     "VelopackAsset",
@@ -73,7 +73,6 @@ HashSet<string> defaultedFields = [
     "VelopackAsset.ChunkIndexOffset",
     "VelopackAsset.ChunkIndexLength",
     "VelopackAsset.ChunkIndexSHA256",
-    "UpdateOptions.DisableChunkedUpdates",
 ];
 
 string RustDefaultFor(RustStruct s, RustStruct_Field f)
@@ -82,9 +81,8 @@ string RustDefaultFor(RustStruct s, RustStruct_Field f)
         throw new InvalidOperationException($"{s.Name}.{f.field_name}: only plain fields can be defaulted.");
     }
     return f.field_rust_type switch {
-        "bool" => "false",
         "String" => "String::new()",
-        "i32" or "i64" or "u32" or "u64" => "0",
+        "u64" => "0",
         _ => throw new InvalidOperationException($"{s.Name}.{f.field_name}: no default for type {f.field_rust_type}."),
     };
 }

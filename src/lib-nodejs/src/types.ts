@@ -67,6 +67,10 @@ export type VelopackAsset = {
 export type UpdateInfo = {
     /** The available version that we are updating to. */
     TargetFullRelease: VelopackAsset,
+    /** No longer used and never set: every update is made directly from the installed version. */
+    BaseRelease?: VelopackAsset,
+    /** No longer used and always empty: every update is made directly from the installed version. */
+    DeltasToTarget: VelopackAsset[],
     /**
      * True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
      * In this case, any local packages on disk newer than the downloaded version will be deleted.
@@ -93,7 +97,10 @@ export type UpdateOptions = {
      * without having to reinstall the application.
      */
     ExplicitChannel?: string,
-    /** Disables chunk-based updates, so the full update package is always downloaded. */
-    DisableChunkedUpdates?: boolean,
+    /**
+     * Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
+     * differ from the installed version. Any other value has no effect.
+     */
+    MaximumDeltasBeforeFallback: number,
 }
 

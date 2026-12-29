@@ -166,9 +166,10 @@ typedef struct vpkc_update_options_t {
    */
   char *ExplicitChannel;
   /**
-   * Disables chunk-based updates, so the full update package is always downloaded.
+   * Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
+   * differ from the installed version. Any other value has no effect.
    */
-  bool DisableChunkedUpdates;
+  int32_t MaximumDeltasBeforeFallback;
 } vpkc_update_options_t;
 
 /**
@@ -214,6 +215,18 @@ typedef struct vpkc_update_info_t {
    * The available version that we are updating to.
    */
   struct vpkc_asset_t *TargetFullRelease;
+  /**
+   * No longer used and never set: every update is made directly from the installed version.
+   */
+  struct vpkc_asset_t *BaseRelease;
+  /**
+   * No longer used and always empty: every update is made directly from the installed version.
+   */
+  struct vpkc_asset_t **DeltasToTarget;
+  /**
+   * The number of elements in the DeltasToTarget array.
+   */
+  size_t DeltasToTargetCount;
   /**
    * True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
    * In this case, any local packages on disk newer than the downloaded version will be deleted.

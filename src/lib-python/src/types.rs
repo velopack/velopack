@@ -2,8 +2,8 @@
 #![allow(non_snake_case)]
 #![allow(clippy::all)]
 use pyo3::prelude::*;
+use velopack::{HttpHeader, HttpOptions, VelopackAsset, UpdateInfo, UpdateOptions, locator::VelopackLocatorConfig};
 use std::path::PathBuf;
-use velopack::{locator::VelopackLocatorConfig, HttpHeader, HttpOptions, UpdateInfo, UpdateOptions, VelopackAsset};
 
 /// A single HTTP header (name and value pair) to be sent with a web request.
 #[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyclass)]
@@ -23,7 +23,10 @@ pub struct PyHttpHeader {
 impl PyHttpHeader {
     #[new]
     #[pyo3(signature = (Name, Value))]
-    fn new(Name: String, Value: String) -> Self {
+    fn new(
+        Name: String,
+        Value: String,
+        ) -> Self {
         Self {
             Name: Name.into(),
             Value: Value.into(),
@@ -68,7 +71,10 @@ pub struct PyHttpOptions {
 impl PyHttpOptions {
     #[new]
     #[pyo3(signature = (Headers, TimeoutMilliseconds))]
-    fn new(Headers: Vec<PyHttpHeader>, TimeoutMilliseconds: u64) -> Self {
+    fn new(
+        Headers: Vec<PyHttpHeader>,
+        TimeoutMilliseconds: u64,
+        ) -> Self {
         Self {
             Headers: Headers.into_iter().map(Into::into).collect(),
             TimeoutMilliseconds: TimeoutMilliseconds,
@@ -131,7 +137,7 @@ impl PyVelopackLocatorConfig {
         ManifestPath: PathBuf,
         CurrentBinaryDir: PathBuf,
         IsPortable: bool,
-    ) -> Self {
+        ) -> Self {
         Self {
             RootAppDir: RootAppDir.into(),
             UpdateExePath: UpdateExePath.into(),
@@ -230,7 +236,7 @@ impl PyVelopackAsset {
         ChunkIndexOffset: u64,
         ChunkIndexLength: u64,
         ChunkIndexSHA256: String,
-    ) -> Self {
+        ) -> Self {
         Self {
             PackageId: PackageId.into(),
             Version: Version.into(),
@@ -294,6 +300,12 @@ pub struct PyUpdateInfo {
     /// The available version that we are updating to.
     #[pyo3(get, set)]
     pub TargetFullRelease: PyVelopackAsset,
+    /// No longer used and never set: every update is made directly from the installed version.
+    #[pyo3(get, set)]
+    pub BaseRelease: Option<PyVelopackAsset>,
+    /// No longer used and always empty: every update is made directly from the installed version.
+    #[pyo3(get, set)]
+    pub DeltasToTarget: Vec<PyVelopackAsset>,
     /// True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
     /// In this case, any local packages on disk newer than the downloaded version will be deleted.
     #[pyo3(get, set)]
@@ -304,10 +316,17 @@ pub struct PyUpdateInfo {
 #[pymethods]
 impl PyUpdateInfo {
     #[new]
-    #[pyo3(signature = (TargetFullRelease, IsDowngrade))]
-    fn new(TargetFullRelease: PyVelopackAsset, IsDowngrade: bool) -> Self {
+    #[pyo3(signature = (TargetFullRelease, DeltasToTarget, IsDowngrade, BaseRelease = None))]
+    fn new(
+        TargetFullRelease: PyVelopackAsset,
+        DeltasToTarget: Vec<PyVelopackAsset>,
+        IsDowngrade: bool,
+        BaseRelease: Option<PyVelopackAsset>,
+        ) -> Self {
         Self {
             TargetFullRelease: TargetFullRelease.into(),
+            BaseRelease: BaseRelease.map(Into::into),
+            DeltasToTarget: DeltasToTarget.into_iter().map(Into::into).collect(),
             IsDowngrade: IsDowngrade,
         }
     }
@@ -317,6 +336,8 @@ impl From<UpdateInfo> for PyUpdateInfo {
     fn from(value: UpdateInfo) -> Self {
         PyUpdateInfo {
             TargetFullRelease: value.TargetFullRelease.into(),
+            BaseRelease: value.BaseRelease.map(Into::into),
+            DeltasToTarget: value.DeltasToTarget.into_iter().map(Into::into).collect(),
             IsDowngrade: value.IsDowngrade,
         }
     }
@@ -326,6 +347,8 @@ impl Into<UpdateInfo> for PyUpdateInfo {
     fn into(self) -> UpdateInfo {
         UpdateInfo {
             TargetFullRelease: self.TargetFullRelease.into(),
+            BaseRelease: self.BaseRelease.map(Into::into),
+            DeltasToTarget: self.DeltasToTarget.into_iter().map(Into::into).collect(),
             IsDowngrade: self.IsDowngrade,
         }
     }
@@ -351,21 +374,26 @@ pub struct PyUpdateOptions {
     /// without having to reinstall the application.
     #[pyo3(get, set)]
     pub ExplicitChannel: Option<String>,
-    /// Disables chunk-based updates, so the full update package is always downloaded.
+    /// Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
+    /// differ from the installed version. Any other value has no effect.
     #[pyo3(get, set)]
-    pub DisableChunkedUpdates: bool,
+    pub MaximumDeltasBeforeFallback: i32,
 }
 
 #[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pymethods)]
 #[pymethods]
 impl PyUpdateOptions {
     #[new]
-    #[pyo3(signature = (AllowVersionDowngrade, ExplicitChannel = None, DisableChunkedUpdates = false))]
-    fn new(AllowVersionDowngrade: bool, ExplicitChannel: Option<String>, DisableChunkedUpdates: bool) -> Self {
+    #[pyo3(signature = (AllowVersionDowngrade, MaximumDeltasBeforeFallback, ExplicitChannel = None))]
+    fn new(
+        AllowVersionDowngrade: bool,
+        MaximumDeltasBeforeFallback: i32,
+        ExplicitChannel: Option<String>,
+        ) -> Self {
         Self {
             AllowVersionDowngrade: AllowVersionDowngrade,
             ExplicitChannel: ExplicitChannel.map(Into::into),
-            DisableChunkedUpdates: DisableChunkedUpdates,
+            MaximumDeltasBeforeFallback: MaximumDeltasBeforeFallback,
         }
     }
 }
@@ -375,7 +403,7 @@ impl From<UpdateOptions> for PyUpdateOptions {
         PyUpdateOptions {
             AllowVersionDowngrade: value.AllowVersionDowngrade,
             ExplicitChannel: value.ExplicitChannel.map(Into::into),
-            DisableChunkedUpdates: value.DisableChunkedUpdates,
+            MaximumDeltasBeforeFallback: value.MaximumDeltasBeforeFallback,
         }
     }
 }
@@ -385,7 +413,8 @@ impl Into<UpdateOptions> for PyUpdateOptions {
         UpdateOptions {
             AllowVersionDowngrade: self.AllowVersionDowngrade,
             ExplicitChannel: self.ExplicitChannel.map(Into::into),
-            DisableChunkedUpdates: self.DisableChunkedUpdates,
+            MaximumDeltasBeforeFallback: self.MaximumDeltasBeforeFallback,
         }
     }
 }
+

@@ -189,6 +189,26 @@ class UpdateInfo:
         The available version that we are updating to.
         """
     @property
+    def BaseRelease(self) -> typing.Optional[VelopackAsset]:
+        r"""
+        No longer used and never set: every update is made directly from the installed version.
+        """
+    @BaseRelease.setter
+    def BaseRelease(self, value: typing.Optional[VelopackAsset]) -> None:
+        r"""
+        No longer used and never set: every update is made directly from the installed version.
+        """
+    @property
+    def DeltasToTarget(self) -> builtins.list[VelopackAsset]:
+        r"""
+        No longer used and always empty: every update is made directly from the installed version.
+        """
+    @DeltasToTarget.setter
+    def DeltasToTarget(self, value: typing.Sequence[VelopackAsset]) -> None:
+        r"""
+        No longer used and always empty: every update is made directly from the installed version.
+        """
+    @property
     def IsDowngrade(self) -> builtins.bool:
         r"""
         True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
@@ -200,7 +220,7 @@ class UpdateInfo:
         True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
         In this case, any local packages on disk newer than the downloaded version will be deleted.
         """
-    def __new__(cls, TargetFullRelease: VelopackAsset, IsDowngrade: builtins.bool) -> UpdateInfo: ...
+    def __new__(cls, TargetFullRelease: VelopackAsset, DeltasToTarget: typing.Sequence[VelopackAsset], IsDowngrade: builtins.bool, BaseRelease: typing.Optional[VelopackAsset] = None) -> UpdateInfo: ...
 
 @typing.final
 class UpdateManager:
@@ -277,16 +297,18 @@ class UpdateOptions:
         without having to reinstall the application.
         """
     @property
-    def DisableChunkedUpdates(self) -> builtins.bool:
+    def MaximumDeltasBeforeFallback(self) -> builtins.int:
         r"""
-        Disables chunk-based updates, so the full update package is always downloaded.
+        Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
+        differ from the installed version. Any other value has no effect.
         """
-    @DisableChunkedUpdates.setter
-    def DisableChunkedUpdates(self, value: builtins.bool) -> None:
+    @MaximumDeltasBeforeFallback.setter
+    def MaximumDeltasBeforeFallback(self, value: builtins.int) -> None:
         r"""
-        Disables chunk-based updates, so the full update package is always downloaded.
+        Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
+        differ from the installed version. Any other value has no effect.
         """
-    def __new__(cls, AllowVersionDowngrade: builtins.bool, ExplicitChannel: typing.Optional[builtins.str] = None, DisableChunkedUpdates: builtins.bool = False) -> UpdateOptions: ...
+    def __new__(cls, AllowVersionDowngrade: builtins.bool, MaximumDeltasBeforeFallback: builtins.int, ExplicitChannel: typing.Optional[builtins.str] = None) -> UpdateOptions: ...
 
 @typing.final
 class VelopackAsset:

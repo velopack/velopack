@@ -126,7 +126,7 @@ path rules of the package's OS (`PathRules`) and is tested by `src/bins/tests/de
 
 **Download** (`UpdateManager.DownloadUpdatesAsync` / `download_updates`, under the packages lock), in order: a ready
 `packages/staged/<id>/` matching the target → done; target `.nupkg` already present → classic finish; else, if eligible
-(Windows, not `DisableChunkedUpdates`, asset has a pointer, local `current/sq.chunks` parses, source has ranged access:
+(Windows, `MaximumDeltasBeforeFallback` not negative, asset has a pointer, local `current/sq.chunks` parses, source has ranged access:
 C# `IRangeReadableUpdateSource`/`IRangeFileDownloader`, Rust `UpdateSource::open_range_reader`; C# also needs a fresh
 `UpdateExePath`) the chunk path: GC other staged dirs, fetch + verify the trailer (0-3 %), plan against the local map and
 the blob, 90 % transport ceiling, free-space preflight, fetch coalesced ranges into `chunks.bin` (3-70 %), assemble

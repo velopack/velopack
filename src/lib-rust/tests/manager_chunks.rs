@@ -98,7 +98,7 @@ fn serve(server: &MockHttpServer, files: &[TestFile]) -> Package {
 fn update_info(pkg: &Package) -> UpdateInfo {
     UpdateInfo {
         TargetFullRelease: pkg.asset.clone(),
-        IsDowngrade: false,
+        ..Default::default()
     }
 }
 
@@ -294,12 +294,12 @@ fn locally_modified_file_heals_through_missing_round() {
 }
 
 #[test]
-fn disable_chunked_updates_downloads_full_package() {
+fn negative_maximum_deltas_downloads_full_package() {
     let app = install_v1();
     let server = MockHttpServer::empty();
     let pkg = serve(&server, &v2_files());
     let options = UpdateOptions {
-        DisableChunkedUpdates: true,
+        MaximumDeltasBeforeFallback: -1,
         ..Default::default()
     };
     let um = manager(&app, &server, Some(options));
@@ -590,7 +590,7 @@ fn full_download_returns_when_the_source_keeps_its_progress_sender() {
         kept: Mutex::new(None),
     };
     let options = UpdateOptions {
-        DisableChunkedUpdates: true,
+        MaximumDeltasBeforeFallback: -1,
         ..Default::default()
     };
     let um = UpdateManager::new(source, Some(options), Some(app.config.clone())).unwrap();

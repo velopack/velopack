@@ -85,8 +85,8 @@ namespace Velopack
         /// <summary> If true, UpdateManager should return the latest asset in the feed, even if that version is lower than the current version. </summary>
         protected bool ShouldAllowVersionDowngrade { get; }
 
-        /// <summary> If true, chunk-based updates were disabled by <see cref="UpdateOptions.DisableChunkedUpdates"/>. </summary>
-        protected bool ShouldDisableChunkedUpdates { get; }
+        /// <summary> If negative, the full update package is always downloaded (<see cref="UpdateOptions.MaximumDeltasBeforeFallback"/>). </summary>
+        protected int MaximumDeltasBeforeFallback { get; }
 
         // set when the installed updater turned out not to support 'assemble' (§7.4); the classic path then installs a new one
         private bool _chunkPathDisabled;
@@ -141,7 +141,7 @@ namespace Velopack
             Log = Locator.Log;
             Channel = options?.ExplicitChannel ?? DefaultChannel;
             ShouldAllowVersionDowngrade = options?.AllowVersionDowngrade ?? false;
-            ShouldDisableChunkedUpdates = options?.DisableChunkedUpdates ?? false;
+            MaximumDeltasBeforeFallback = options?.MaximumDeltasBeforeFallback ?? 10;
         }
 
         /// <inheritdoc cref="CheckForUpdatesAsync()"/>
@@ -279,7 +279,7 @@ namespace Velopack
         {
             try {
                 if (!VelopackRuntimeInfo.IsWindows) return null;
-                if (ShouldDisableChunkedUpdates) {
+                if (MaximumDeltasBeforeFallback < 0) {
                     Log.Debug("Chunk updates are disabled by options.");
                     return null;
                 }

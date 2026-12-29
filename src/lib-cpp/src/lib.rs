@@ -818,7 +818,9 @@ mod tests {
             Size: 1048576,
             NotesMarkdown: "# Release v2".to_string(),
             NotesHtml: "<h1>Release v2</h1>".to_string(),
-            ..Default::default()
+            ChunkIndexOffset: 1000,
+            ChunkIndexLength: 200,
+            ChunkIndexSHA256: "AB".repeat(32),
         };
 
         let c_asset = unsafe { allocate_VelopackAsset(&asset) };
@@ -831,6 +833,9 @@ mod tests {
         let roundtripped = c_to_VelopackAsset(c_asset).unwrap();
         assert_eq!(roundtripped.NotesMarkdown, "# Release v2");
         assert_eq!(roundtripped.NotesHtml, "<h1>Release v2</h1>");
+        assert_eq!(roundtripped.ChunkIndexOffset, 1000);
+        assert_eq!(roundtripped.ChunkIndexLength, 200);
+        assert_eq!(roundtripped.ChunkIndexSHA256, "AB".repeat(32));
 
         unsafe { free_VelopackAsset(c_asset) };
     }
@@ -843,6 +848,17 @@ mod tests {
         assert!(!result);
         let error = get_last_error();
         assert!(error.contains("panic"), "Error should mention panic: {}", error);
+    }
+
+    #[test]
+    fn asset_without_chunk_index_checksum_is_accepted() {
+        let c_asset = unsafe { allocate_VelopackAsset(&velopack::VelopackAsset::default()) };
+        unsafe {
+            free_String((*c_asset).ChunkIndexSHA256);
+            (*c_asset).ChunkIndexSHA256 = ptr::null_mut();
+        }
+        assert_eq!(c_to_VelopackAsset(c_asset).unwrap().ChunkIndexSHA256, "");
+        unsafe { free_VelopackAsset(c_asset) };
     }
 
     #[test]
@@ -860,6 +876,8 @@ mod tests {
                 NotesHtml: "<h2>v3 notes</h2>".to_string(),
                 ..Default::default()
             },
+            BaseRelease: None,
+            DeltasToTarget: Vec::new(),
             IsDowngrade: false,
         };
 
@@ -869,6 +887,8 @@ mod tests {
         let roundtripped = c_to_UpdateInfo(c_update).unwrap();
         assert_eq!(roundtripped.TargetFullRelease.NotesMarkdown, "## v3 notes");
         assert_eq!(roundtripped.TargetFullRelease.NotesHtml, "<h2>v3 notes</h2>");
+        assert!(roundtripped.BaseRelease.is_none());
+        assert!(roundtripped.DeltasToTarget.is_empty());
 
         unsafe { free_UpdateInfo(c_update) };
     }

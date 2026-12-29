@@ -1,18 +1,32 @@
-"""The generated binding types keep the constructor shape older code was written against: fields added
-later (the chunk-index pointer, DisableChunkedUpdates) are trailing keyword arguments with defaults."""
+"""The generated binding types keep the constructor shapes of earlier releases: fields added later (the chunk index
+pointer) are trailing keyword arguments with defaults."""
 
 import velopack
 
 
-def test_update_options_positional_shape_is_unchanged():
-    options = velopack.UpdateOptions(True, "beta")
-    assert options.AllowVersionDowngrade is True
+def test_update_options_shape_is_unchanged():
+    options = velopack.UpdateOptions(False, 10, "beta")
+    assert options.AllowVersionDowngrade is False
+    assert options.MaximumDeltasBeforeFallback == 10
     assert options.ExplicitChannel == "beta"
-    assert options.DisableChunkedUpdates is False
 
-    options = velopack.UpdateOptions(False, DisableChunkedUpdates=True)
+    options = velopack.UpdateOptions(AllowVersionDowngrade=True, MaximumDeltasBeforeFallback=-1)
+    assert options.AllowVersionDowngrade is True
+    assert options.MaximumDeltasBeforeFallback == -1
     assert options.ExplicitChannel is None
-    assert options.DisableChunkedUpdates is True
+
+
+def test_update_info_shape_is_unchanged():
+    asset = velopack.VelopackAsset("app", "1.0.0", "Full", "app-1.0.0-full.nupkg", "sha1", "sha256", 10, "", "")
+    info = velopack.UpdateInfo(asset, [], False)
+    assert info.TargetFullRelease.FileName == "app-1.0.0-full.nupkg"
+    assert info.BaseRelease is None
+    assert info.DeltasToTarget == []
+    assert info.IsDowngrade is False
+
+    info = velopack.UpdateInfo(asset, [asset], True, asset)
+    assert info.BaseRelease.Version == "1.0.0"
+    assert len(info.DeltasToTarget) == 1
 
 
 def test_velopack_asset_without_chunk_index_fields():

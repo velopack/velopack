@@ -434,7 +434,7 @@ pub fn c_to_VelopackAsset(obj: *mut vpkc_asset_t) -> Result<VelopackAsset> {
         NotesHtml: c_to_String(obj.NotesHtml)?,
         ChunkIndexOffset: obj.ChunkIndexOffset,
         ChunkIndexLength: obj.ChunkIndexLength,
-        ChunkIndexSHA256: c_to_String(obj.ChunkIndexSHA256)?,
+        ChunkIndexSHA256: c_to_String(obj.ChunkIndexSHA256).unwrap_or_default(),
     };
     Ok(result)
 }
@@ -529,6 +529,12 @@ pub unsafe fn free_VelopackAsset_vec(obj: *mut *mut vpkc_asset_t, count: size_t)
 pub struct vpkc_update_info_t {
     /// The available version that we are updating to.
     pub TargetFullRelease: *mut vpkc_asset_t,
+    /// No longer used and never set: every update is made directly from the installed version.
+    pub BaseRelease: *mut vpkc_asset_t,
+    /// No longer used and always empty: every update is made directly from the installed version.
+    pub DeltasToTarget: *mut *mut vpkc_asset_t,
+    /// The number of elements in the DeltasToTarget array.
+    pub DeltasToTargetCount: size_t,
     /// True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
     /// In this case, any local packages on disk newer than the downloaded version will be deleted.
     pub IsDowngrade: bool,
@@ -540,6 +546,8 @@ pub fn c_to_UpdateInfo(obj: *mut vpkc_update_info_t) -> Result<UpdateInfo> {
     let obj = unsafe { &*obj };
     let result = UpdateInfo {
         TargetFullRelease: c_to_VelopackAsset(obj.TargetFullRelease)?,
+        BaseRelease: c_to_VelopackAsset(obj.BaseRelease).ok(),
+        DeltasToTarget: c_to_VelopackAsset_vec(obj.DeltasToTarget, obj.DeltasToTargetCount)?,
         IsDowngrade: obj.IsDowngrade,
     };
     Ok(result)
@@ -566,6 +574,8 @@ pub unsafe fn allocate_UpdateInfo<'a, T: Into<Option<&'a UpdateInfo>>>(dto: T) -
     let dto = dto.unwrap();
     let obj = libc::malloc(size_of::<vpkc_update_info_t>()) as *mut vpkc_update_info_t;
     (*obj).TargetFullRelease = allocate_VelopackAsset(&dto.TargetFullRelease);
+    (*obj).BaseRelease = allocate_VelopackAsset(&dto.BaseRelease);
+    (*obj).DeltasToTarget = allocate_VelopackAsset_vec(&dto.DeltasToTarget, &mut (*obj).DeltasToTargetCount);
     (*obj).IsDowngrade = dto.IsDowngrade;
     obj
 }
@@ -593,6 +603,8 @@ pub unsafe fn allocate_UpdateInfo_vec(dto: &Vec<UpdateInfo>, count: *mut size_t)
 pub unsafe fn free_UpdateInfo(obj: *mut vpkc_update_info_t) {
     if obj.is_null() { return; }
     free_VelopackAsset((*obj).TargetFullRelease);
+    free_VelopackAsset((*obj).BaseRelease);
+    free_VelopackAsset_vec((*obj).DeltasToTarget, (*obj).DeltasToTargetCount);
     
     libc::free(obj as *mut c_void);
     log::debug!("vpkc_update_info_t freed");
@@ -626,8 +638,9 @@ pub struct vpkc_update_options_t {
     /// allows you to explicitly switch channels, for example if the user wished to switch back to the 'stable' channel
     /// without having to reinstall the application.
     pub ExplicitChannel: *mut c_char,
-    /// Disables chunk-based updates, so the full update package is always downloaded.
-    pub DisableChunkedUpdates: bool,
+    /// Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
+    /// differ from the installed version. Any other value has no effect.
+    pub MaximumDeltasBeforeFallback: i32,
 }
 
 #[rustfmt::skip]
@@ -637,7 +650,7 @@ pub fn c_to_UpdateOptions(obj: *mut vpkc_update_options_t) -> Result<UpdateOptio
     let result = UpdateOptions {
         AllowVersionDowngrade: obj.AllowVersionDowngrade,
         ExplicitChannel: c_to_String(obj.ExplicitChannel).ok(),
-        DisableChunkedUpdates: obj.DisableChunkedUpdates,
+        MaximumDeltasBeforeFallback: obj.MaximumDeltasBeforeFallback,
     };
     Ok(result)
 }
@@ -664,7 +677,7 @@ pub unsafe fn allocate_UpdateOptions<'a, T: Into<Option<&'a UpdateOptions>>>(dto
     let obj = libc::malloc(size_of::<vpkc_update_options_t>()) as *mut vpkc_update_options_t;
     (*obj).AllowVersionDowngrade = dto.AllowVersionDowngrade;
     (*obj).ExplicitChannel = allocate_String(&dto.ExplicitChannel);
-    (*obj).DisableChunkedUpdates = dto.DisableChunkedUpdates;
+    (*obj).MaximumDeltasBeforeFallback = dto.MaximumDeltasBeforeFallback;
     obj
 }
 
