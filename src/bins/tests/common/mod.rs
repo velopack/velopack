@@ -9,6 +9,11 @@ pub mod index_writer;
 #[allow(dead_code)]
 pub mod package;
 
+/// Installs a test app and prepares an update for it.
+#[allow(dead_code)]
+pub mod update;
+
+#[allow(dead_code)]
 pub fn find_fixtures() -> PathBuf {
     let mut path = std::env::current_exe().unwrap();
     while !path.join("Velopack.slnx").exists() {

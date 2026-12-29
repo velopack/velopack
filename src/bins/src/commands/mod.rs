@@ -1,6 +1,9 @@
 mod apply;
 pub use apply::*;
 
+mod apply_prepared;
+pub use apply_prepared::*;
+
 mod start;
 pub use start::*;
 
@@ -23,6 +26,8 @@ pub use apply_staged::*;
 pub mod apply_prepared_linux;
 #[cfg(target_os = "macos")]
 pub mod apply_prepared_macos;
+#[cfg(target_os = "windows")]
+pub mod apply_prepared_windows;
 #[cfg(target_os = "windows")]
 pub mod apply_staged_windows_impl;
 #[cfg(target_os = "windows")]

@@ -426,17 +426,33 @@ fn stage(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatche
 fn apply_prepared(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
     let root = matches.get_one::<PathBuf>("rootDir");
     let id = sub_matches.get_one::<String>("id");
+    let restart = !get_flag_or_false(sub_matches, "norestart");
+    let wait = get_op_wait(sub_matches);
+    let exe_args = get_exe_args(sub_matches);
+    let elevated_child = get_flag_or_false(sub_matches, "elevatedChild");
     info!("Command: Apply-prepared");
     info!("    Id: {:?}", id);
-    info!("    Restart: {:?}", !get_flag_or_false(sub_matches, "norestart"));
-    info!("    Wait: {:?}", get_op_wait(sub_matches));
-    info!("    Exe Args: {:?}", get_exe_args(sub_matches));
-    info!("    Elevated child: {:?}", get_flag_or_false(sub_matches, "elevatedChild"));
+    info!("    Restart: {:?}", restart);
+    info!("    Wait: {:?}", wait);
+    info!("    Exe Args: {:?}", exe_args);
+    info!("    Elevated child: {:?}", elevated_child);
 
-    if root.is_none() || !id.is_some_and(|id| store::is_id(id)) {
-        bail!("Missing required arguments. Please provide --rootDir and --id.");
+    let (Some(root), Some(id)) = (root, id.filter(|id| store::is_id(id))) else {
+        bail!("Missing required arguments. Please provide --rootDir and --id.")
+    };
+    if elevated_child {
+        bail!("The elevated child of apply-prepared is not available yet.");
     }
-    bail!("The apply-prepared command is not available yet.");
+    let store = get_store_dir(matches)?;
+    let root = store::resolve_root(root);
+    // on macOS and Linux the folder of this binary is inside the app that is replaced
+    if let Some(home) = prepared::dir::home(&root) {
+        env::set_current_dir(home)?;
+    }
+    // before the app is located: an interrupted swap leaves none
+    prepared::recover::recover(Some(&store), &root, prepared::recover::SWAP_LOCK_WAIT)?;
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root, None))?;
+    commands::apply_prepared(&store, &locator, id, shared::is_elevated(), wait, restart, exe_args)
 }
 
 fn sweep(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
