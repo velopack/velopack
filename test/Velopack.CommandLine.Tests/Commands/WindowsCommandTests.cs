@@ -156,6 +156,20 @@ public class PackWindowsCommandTests : ReleaseCommandTests<WindowsPackCommand>
         Assert.Contains("$42@", error.ErrorMessage);
     }
 
+    [Theory]
+    [InlineData("velopack")]
+    [InlineData("Velopack")]
+    public void PackId_ReservedByVelopack_FailsValidation(string packId)
+    {
+        DirectoryInfo packDir = CreateTempDirectory();
+        CreateTempFile(packDir);
+
+        var result = Validate(ParseAndMap($"--packId {packId} -v 1.0.0 -p \"{packDir.FullName}\" --mainExe foo.exe"));
+
+        var error = Assert.Single(result.Errors, e => e.PropertyName == "PackId");
+        Assert.Contains("reserved by Velopack", error.ErrorMessage);
+    }
+
     [Fact]
     public void PackName_WithValue_ParsesValue()
     {

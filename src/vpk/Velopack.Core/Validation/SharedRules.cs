@@ -17,6 +17,14 @@ public static class SharedRules
                 "It must contain only alphanumeric characters, underscores, dashes, and dots.");
     }
 
+    public static IRuleBuilderOptions<T, string?> MustBeValidPackId<T>(this IRuleBuilder<T, string?> rule)
+    {
+        // %LocalAppData%\velopack holds Velopack's own state, and an app is installed to %LocalAppData%\{packId}
+        return rule.MustBeValidNuGetId()
+            .Must(v => !"velopack".Equals(v, StringComparison.OrdinalIgnoreCase))
+            .WithMessage("{PropertyName} '{PropertyValue}' is reserved by Velopack, please choose another one.");
+    }
+
     public static IRuleBuilderOptions<T, string?> MustBeSemverCompliant<T>(this IRuleBuilder<T, string?> rule)
     {
         return rule.Must((_, v, context) => {

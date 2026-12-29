@@ -7,7 +7,7 @@ public class OsxBundleOptionsValidator<T> : OptionsValidator<T> where T : OsxBun
 {
     public OsxBundleOptionsValidator()
     {
-        RuleFor(x => x.PackId).NotEmpty().MustBeValidNuGetId();
+        RuleFor(x => x.PackId).NotEmpty().MustBeValidPackId();
         RuleFor(x => x.PackVersion).NotEmpty().MustBeSemverCompliant();
         RuleFor(x => x.PackDirectory).NotEmpty();
         RuleFor(x => x.Icon).MustBeExistingFile().MustHaveExtension(".icns");
