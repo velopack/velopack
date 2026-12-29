@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::Path;
+use velopack::misc::to_hex;
 use walkdir::WalkDir;
 
 const FILE_NAME: &str = "files.txt";
@@ -177,10 +178,6 @@ fn hash_file(path: &Path, mut copy: Option<&mut File>) -> Result<([u8; 32], u64)
         }
         length += read as u64;
     }
-}
-
-fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02X}")).collect()
 }
 
 fn from_hex(text: &str) -> Option<[u8; 32]> {

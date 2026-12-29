@@ -37,7 +37,8 @@ pub fn random_string(len: usize) -> String {
     Alphanumeric.sample_string(&mut rand::rng(), len)
 }
 
-fn to_hex(bytes: &[u8]) -> String {
+/// The bytes as uppercase hex.
+pub fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
         use std::fmt::Write;
         write!(s, "{:02X}", b).unwrap();
