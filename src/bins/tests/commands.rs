@@ -26,6 +26,22 @@ fn prepared_dirs(root: &Path) -> Vec<PathBuf> {
     entries.filter(|path| path.file_name().and_then(prepared::dir::id_of).is_some()).collect()
 }
 
+/// Runs `command`, which takes long, and checks that it held the lock of the app meanwhile: then no sweep of another
+/// app touches what it works with.
+#[cfg(target_os = "windows")]
+fn assert_holds_app_lock<T: Send>(store: &Path, app_id: &str, command: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|scope| {
+        let running = scope.spawn(command);
+        let mut was_held = false;
+        while !running.is_finished() {
+            was_held |= velopack::store::try_lock_app(store, app_id).is_err();
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(was_held, "the lock of the app was not held");
+        running.join().unwrap()
+    })
+}
+
 #[cfg(target_os = "windows")]
 #[test]
 #[serial_test::file_serial(shortcuts)]
@@ -162,6 +178,15 @@ pub fn test_install_over_an_existing_install() {
     fs::write(root.join("packages").join("AvaloniaCrossPlat-1.0.11-full.nupkg"), "a package").unwrap();
     fs::create_dir_all(root.join("app-1.0.0")).unwrap();
     fs::write(root.join("settings.json"), "of the user").unwrap();
+
+    // while a file of the app is open, Setup cannot move the app away: it waits with its locks held, and then fails
+    let open = fs::File::open(root.join("current").join("sq.version")).unwrap();
+    let package = fixtures.join("AvaloniaCrossPlat-1.0.15-win-full.nupkg");
+    let failed = assert_holds_app_lock(store.path(), "AvaloniaCrossPlat", || {
+        commands::install(&mut load_bundle_from_file(&package).unwrap(), Some(&root), None, None)
+    });
+    assert!(failed.is_err(), "Setup replaced an app that has an open file");
+    drop(open);
 
     let locator = install("1.0.15");
     assert_eq!(semver::Version::parse("1.0.15").unwrap(), locator.get_manifest_version());
@@ -419,7 +444,7 @@ pub fn test_apply_corrupt_package_is_deleted() {
 #[serial_test::file_serial(shortcuts)]
 pub fn test_apply_locked_dir_does_not_delete_package() {
     dialogs::set_silent(true);
-    let _store = test_store();
+    let store = test_store();
     let fixtures = find_fixtures();
 
     // 1. Install a valid app so we have a working locator
@@ -442,15 +467,17 @@ pub fn test_apply_locked_dir_does_not_delete_package() {
     let locked_file = tmp_buf.join("current").join("AvaloniaCrossPlat.exe");
     let _handle = fs::File::open(&locked_file).expect("should be able to open file to lock it");
 
-    // 4. Apply should fail because the directory rename is blocked by the locked file
-    let result = commands::apply(
-        &locator,
-        false,
-        shared::OperationWait::NoWait,
-        Some(&update_pkg),
-        None,
-        commands::HookRunMode::None,
-    );
+    // 4. Apply should fail because the directory rename is blocked by the locked file. It waits with its locks held.
+    let result = assert_holds_app_lock(store.path(), "AvaloniaCrossPlat", || {
+        commands::apply(
+            &locator,
+            false,
+            shared::OperationWait::NoWait,
+            Some(&update_pkg),
+            None,
+            commands::HookRunMode::None,
+        )
+    });
     assert!(result.is_err(), "Apply should fail when current dir is locked");
 
     // 5. The package should NOT be deleted — the failure was in the install phase, not staging
