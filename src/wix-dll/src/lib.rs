@@ -158,7 +158,21 @@ fn remove_msi_arp_registry_key(fn_name: &str, app_id: &str, per_machine: bool) {
     }
 }
 
-/// Deletes the downloaded `*.nupkg` packages in a packages dir. Used on major upgrade: a package
+/// Where the packages that an app downloaded can be: the packages directory of a library before v2, in the install dir
+/// or, when that is not writable (per-machine installs), in the local app data, and the folders where a newer library
+/// puts the package when the installed updater is older than it.
+fn package_dirs(data: &CleanupData) -> Vec<PathBuf> {
+    let install_dir = Path::new(&data.install_dir);
+    let mut dirs = vec![install_dir.join("packages"), install_dir.join(".velopack-legacy")];
+    if !data.app_id.is_empty() && !data.local_app_data.is_empty() {
+        let local_app_data = Path::new(&data.local_app_data);
+        dirs.push(local_app_data.join(&data.app_id).join("packages"));
+        dirs.push(local_app_data.join("velopack").join("apps").join(&data.app_id).join("legacy"));
+    }
+    dirs
+}
+
+/// Deletes the downloaded `*.nupkg` packages in `dir`. Used on major upgrade: a package
 /// newer than the incoming MSI would otherwise be auto-applied on the next app start and silently
 /// undo the upgrade (or an admin's rollback). Packages can always be downloaded again.
 fn remove_packages_in_dir(fn_name: &str, dir: &Path) {
@@ -197,11 +211,8 @@ pub extern "system" fn CleanupDeferred(h_install: MSIHANDLE) -> c_uint {
         if data.is_upgrading {
             show_debug_message("CleanupDeferred", "Major upgrade in progress, purging 'current' and packages".to_string());
             remove_dir_logged("CleanupDeferred", &install_dir.join("current"), false);
-            remove_packages_in_dir("CleanupDeferred", &install_dir.join("packages"));
-            if !data.app_id.is_empty() && !data.local_app_data.is_empty() {
-                // packages fallback used when the install dir is not writable (per-machine installs)
-                let fallback = PathBuf::from(&data.local_app_data).join(&data.app_id).join("packages");
-                remove_packages_in_dir("CleanupDeferred", &fallback);
+            for dir in package_dirs(&data) {
+                remove_packages_in_dir("CleanupDeferred", &dir);
             }
             return ERROR_SUCCESS.0;
         }
@@ -494,18 +505,36 @@ mod tests {
     fn upgrade_package_purge_only_removes_nupkgs() {
         let dir = std::env::temp_dir().join(format!("velopack_wix_pkg_test_{}", std::process::id()));
         std::fs::create_dir_all(dir.join("VelopackTemp")).unwrap();
-        for f in ["App-1.5.0-full.nupkg", "App-1.5.0-delta.NUPKG", ".betaId", ".velopack_lock"] {
+        for f in ["App-1.5.0-full.nupkg", "App-1.6.0-full.NUPKG", ".betaId", ".velopack_lock"] {
             std::fs::write(dir.join(f), b"x").unwrap();
         }
 
         remove_packages_in_dir("test", &dir);
 
         assert!(!dir.join("App-1.5.0-full.nupkg").exists());
-        assert!(!dir.join("App-1.5.0-delta.NUPKG").exists());
+        assert!(!dir.join("App-1.6.0-full.NUPKG").exists());
         assert!(dir.join(".betaId").exists(), "staged-rollout id must survive");
         assert!(dir.join(".velopack_lock").exists());
         assert!(dir.join("VelopackTemp").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn packages_are_purged_wherever_an_app_can_have_them() {
+        let dirs = |data: &str| -> Vec<String> {
+            let dirs = package_dirs(&parse_cleanup_data(data));
+            dirs.iter().map(|dir| dir.to_string_lossy().into_owned()).collect()
+        };
+        assert_eq!(
+            dirs("C:\\install\"MyApp\"C:\\temp\"C:\\lad"),
+            [
+                "C:\\install\\packages",
+                "C:\\install\\.velopack-legacy",
+                "C:\\lad\\MyApp\\packages",
+                "C:\\lad\\velopack\\apps\\MyApp\\legacy",
+            ]
+        );
+        assert_eq!(dirs("C:\\install\"\"C:\\temp\"C:\\lad").len(), 2, "without a valid app id");
     }
 
     #[test]
