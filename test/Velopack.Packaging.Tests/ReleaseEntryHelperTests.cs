@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Velopack.Util;
+
 namespace Velopack.Packaging.Tests;
 
 public class ReleaseEntryHelperTests
@@ -31,6 +34,28 @@ public class ReleaseEntryHelperTests
         var delta = Assert.Single(merged, a => a.Type == VelopackAssetType.Delta);
         Assert.Equal("MyApp-2.0.0-delta.nupkg", delta.FileName);
         Assert.Contains(merged, a => a.FileName == "MyApp-3.0.0-full.nupkg");
+    }
+
+    [Fact]
+    public async Task FeedOfAReleaseDirKeepsLegacyDeltaPackages()
+    {
+        // a release directory can still hold the delta packages of vpk 1.x, which apps with Velopack 1.x download
+        using var _ = TempUtil.GetTempDirectory(out var dir);
+        var package = PathHelper.GetFixture("delta-v2", "ChunkTestApp-1.0.0-win-full.nupkg");
+        File.Copy(package, Path.Combine(dir, "ChunkTestApp-1.0.0-full.nupkg"));
+        File.Copy(package, Path.Combine(dir, "ChunkTestApp-1.0.0-delta.nupkg"));
+
+        await ReleaseEntryHelper.UpdateReleaseFilesAsync(dir, NullLogger.Instance);
+
+        var feed = VelopackAssetFeed.FromJson(File.ReadAllText(Path.Combine(dir, "releases.win.json")));
+        Assert.Equal(
+            [("ChunkTestApp-1.0.0-full.nupkg", VelopackAssetType.Full), ("ChunkTestApp-1.0.0-delta.nupkg", VelopackAssetType.Delta)],
+            feed.Assets.Select(asset => (asset.FileName, asset.Type)));
+
+        // Squirrel and Clowd apps read this file, and cannot apply such a package
+        var releases = File.ReadAllText(Path.Combine(dir, "RELEASES"));
+        Assert.Contains("ChunkTestApp-1.0.0-full.nupkg", releases);
+        Assert.DoesNotContain("delta", releases);
     }
 
     [Fact]

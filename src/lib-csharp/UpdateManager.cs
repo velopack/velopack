@@ -150,6 +150,7 @@ namespace Velopack
             var feedObj = await Source.GetReleaseFeed(Log, AppId, Channel, stagedUserId, installedRelease).ConfigureAwait(false);
             var feed = feedObj.Assets;
 
+            // the delta packages that a feed lists are for apps with Velopack 1.x
             var latestRemoteFull = feed.Where(r => r.Type == VelopackAssetType.Full).MaxByPolyfill(x => x.Version).FirstOrDefault();
             if (latestRemoteFull == null) {
                 Log.Info("No remote full releases found.");

@@ -102,7 +102,7 @@ namespace Velopack.Staging
             return $"{file.Length}:{sinceEpoch.Ticks / TimeSpan.TicksPerSecond}";
         }
 
-        /// <summary> Where earlier versions kept the packages of an app. </summary>
+        /// <summary> Where Velopack 1.x kept the packages of an app. An install that was made with it has its staging id there. </summary>
         public static IEnumerable<string> GetOldPackagesDirs(string store, string appId, string? root)
         {
             yield return store; // an overridden store was the packages directory

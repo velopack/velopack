@@ -15,7 +15,7 @@ namespace Velopack
     {
         /// <summary> A full update package. </summary>
         Full = 1,
-        /// <summary> A legacy delta update package. Still recognised in existing feeds, but ignored by update clients. </summary>
+        /// <summary> A delta package of Velopack 1.x. A feed can still list them for the apps of that version; this one uses none. </summary>
         Delta = 2,
         /// <summary> A portable application zip archive. </summary>
         Portable = 3,
@@ -127,6 +127,7 @@ namespace Velopack
                 NotesHTML = zip.ReleaseNotesHtml,
                 Size = new FileInfo(filePath).Length,
                 FileName = Path.GetFileName(filePath),
+                // a release directory can still hold the delta packages that vpk 1.x made for the apps of that version
                 Type = IsDeltaFile(filePath) ? VelopackAssetType.Delta : VelopackAssetType.Full,
             };
             FillChunkIndexPointer(asset, filePath);

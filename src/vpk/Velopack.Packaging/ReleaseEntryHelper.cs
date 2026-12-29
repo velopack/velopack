@@ -96,7 +96,8 @@ public class ReleaseEntryHelper
                     $"contain an invalid character in the version: {string.Join(", ", exclude.Select(x => x.FileName))}");
             }
 
-            // We write a legacy RELEASES file to allow older applications to update to velopack
+            // We write a legacy RELEASES file to allow older applications to update to velopack.
+            // It never lists the delta packages of vpk 1.x, which Squirrel and Clowd apps cannot apply.
 #pragma warning disable CS0618 // Type or member is obsolete
             var name = CoreUtil.GetReleasesFileName(kvp.Key);
             var path = Path.Combine(outputDir, name);
@@ -117,6 +118,9 @@ public class ReleaseEntryHelper
         }
     }
 
+    /// <summary>
+    /// Merges two feeds. Every entry is kept, also the delta packages of vpk 1.x that apps with Velopack 1.x still download.
+    /// </summary>
     public static IEnumerable<VelopackAsset> MergeAssets(IEnumerable<VelopackAsset> priority, IEnumerable<VelopackAsset> secondary)
     {
 #if NET6_0_OR_GREATER
