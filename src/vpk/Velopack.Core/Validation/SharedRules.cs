@@ -61,6 +61,18 @@ public static class SharedRules
             .WithMessage($"{{PropertyName}} must have a '{extension}' extension ('{{PropertyValue}}').");
     }
 
+    /// <summary>
+    /// The value becomes part of a file name on Windows. This does not use Path.GetInvalidFileNameChars(),
+    /// because Windows packages can also be built on Linux and macOS.
+    /// </summary>
+    public static IRuleBuilderOptions<T, string?> MustBeValidWindowsFileName<T>(this IRuleBuilder<T, string?> rule)
+    {
+        return rule.Must(v => string.IsNullOrEmpty(v) || !v.Any(c => c < ' ' || "\\/:*?\"<>|".Contains(c)))
+            .WithMessage(
+                "{PropertyName} ('{PropertyValue}') is used as a file name on Windows, " +
+                "so it can not contain control characters or any of these: \\ / : * ? \" < > |");
+    }
+
     public static IRuleBuilderOptions<T, string?> MustBeValidRegex<T>(this IRuleBuilder<T, string?> rule)
     {
         return rule.Must(v => {

@@ -101,15 +101,7 @@ public class OsxBuildTools
         // create postinstall scripts to open app after install
         // https://stackoverflow.com/questions/35619036/open-app-after-installation-from-pkg-file-in-mac
         var postinstall = Path.Combine(tmpScripts, "postinstall");
-        File.WriteAllText(
-            postinstall,
-            $"""
-            #!/bin/sh
-            rm -rf /tmp/velopack/{appId}
-            sudo -u "$USER" rm -rf ~/Library/Caches/velopack/{appId}
-            sudo -u "$USER" env VELOPACK_FIRSTRUN=1 open "$2/{bundleName}/"
-            exit 0
-            """);
+        File.WriteAllText(postinstall, GetPostInstallScript(appId, bundleName));
         Chmod.ChmodFileAsExecutable(postinstall);
         progress(15);
 
@@ -173,6 +165,22 @@ public class OsxBuildTools
         progress(100);
 
         Log.Info("Installer created successfully");
+    }
+
+    /// <summary>
+    /// Generates the script which the macOS installer runs after copying the bundle. The bundle name comes from the
+    /// pack title, so it is single-quoted: sh would otherwise expand any $ or backtick in it.
+    /// </summary>
+    public static string GetPostInstallScript(string appId, string bundleName)
+    {
+        var quotedBundleName = "'" + bundleName.Replace("'", "'\\''") + "'";
+        return $"""
+            #!/bin/sh
+            rm -rf /tmp/velopack/{appId}
+            sudo -u "$USER" rm -rf ~/Library/Caches/velopack/{appId}
+            sudo -u "$USER" env VELOPACK_FIRSTRUN=1 open "$2"/{quotedBundleName}/
+            exit 0
+            """;
     }
 
     public void Notarize(string filePath, string keychainProfileName, string keychainPath)

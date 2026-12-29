@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Security;
+using System.Text.RegularExpressions;
 using FluentValidation;
 using Markdig;
 using Microsoft.Extensions.Logging;
@@ -214,6 +215,8 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
                     // Standard approach: split ]]> into ]]]]><![CDATA[>
                     value = value.Replace("]]>", "]]]]><![CDATA[>");
                     value = $"""<![CDATA[{"\n"}{value}{"\n"}]]>""";
+                } else {
+                    value = SecurityElement.Escape(value);
                 }
 
                 extraMetadata += $"<{key}>{value}</{key}>{Environment.NewLine}";
@@ -245,12 +248,12 @@ public abstract class PackageBuilder<T, TValidator> : ValidatedCommand<T, TValid
             <package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
             <metadata>
             <id>{packId}</id>
-            <title>{packTitle}</title>
-            <description>{packTitle}</description>
-            <authors>{packAuthors ?? packId}</authors>
+            <title>{SecurityElement.Escape(packTitle)}</title>
+            <description>{SecurityElement.Escape(packTitle)}</description>
+            <authors>{SecurityElement.Escape(packAuthors)}</authors>
             <version>{packVersion}</version>
             <channel>{Options.Channel}</channel>
-            <mainExe>{Options.EntryExecutableName}</mainExe>
+            <mainExe>{SecurityElement.Escape(Options.EntryExecutableName)}</mainExe>
             <os>{rid.BaseRID.GetOsShortName()}</os>
             <rid>{rid.ToDisplay(RidDisplayType.NoVersion)}</rid>
             {extraMetadata.Trim()}
