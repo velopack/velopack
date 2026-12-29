@@ -94,6 +94,12 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
         .into());
     }
 
+    // a swap that was interrupted left the installed version in a prepared directory
+    let root = store::resolve_root(&root_path);
+    if let Err(e) = recover::recover(None, &root, recover::SWAP_LOCK_WAIT) {
+        warn!("Failed to repair the existing install: {:#}", e);
+    }
+
     // the main executable of the version that is replaced, if there is one
     let mut previous_main_exe = String::new();
     // does the target directory exist and have files? (eg. already installed)
@@ -125,7 +131,6 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
     // both locks are held until the new version is in place, as by every apply
     info!("Acquiring lock...");
     let store = store::default_store_dir()?;
-    let root = store::resolve_root(&root_path);
     let app_lock = lock_app(&store, &app.id)?;
     let swap_lock = recover::lock_swap(&root, Duration::ZERO)?;
 

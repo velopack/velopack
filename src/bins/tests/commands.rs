@@ -215,7 +215,7 @@ pub fn test_setup_that_was_killed() {
     assert_eq!(run_setup("1.0.15", &root, "directory-created").status.code(), Some(EXIT_CODE));
     assert_eq!(installed_version(), "1.0.11");
 
-    // between its two renames
+    // between its two renames: the next command of the updater puts the previous version back
     assert_eq!(run_setup("1.0.15", &root, "between-renames").status.code(), Some(EXIT_CODE));
     assert!(!root.join("current").exists());
     let mut sweep = std::process::Command::new(env!("CARGO_BIN_EXE_update"));
@@ -226,6 +226,12 @@ pub fn test_setup_that_was_killed() {
         .arg("--storeDir")
         .arg(store.path());
     assert!(sweep.output().unwrap().status.success());
+    assert_eq!(installed_version(), "1.0.11");
+
+    // and so does the next Setup, before it does anything else
+    assert_eq!(run_setup("1.0.15", &root, "between-renames").status.code(), Some(EXIT_CODE));
+    assert!(!root.join("current").exists());
+    assert_eq!(run_setup("1.0.15", &root, "directory-created").status.code(), Some(EXIT_CODE));
     assert_eq!(installed_version(), "1.0.11");
 
     assert!(run_setup("1.0.15", &root, "").status.success());
