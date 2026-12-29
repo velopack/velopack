@@ -237,7 +237,7 @@ pub fn find_pending(store: &Path, root: &Path) -> Option<(String, Record)> {
 }
 
 /// Whether a record with the asset `recorded` is an update to `asset`: the checksum of the package is the same, the
-/// SHA256 or, in a feed that has none, the SHA1. An asset without a checksum is no other one.
+/// SHA256 or, in a feed that has none, the SHA1. An asset without a checksum matches none.
 pub fn is_same_asset(recorded: &VelopackAsset, asset: &VelopackAsset) -> bool {
     if asset.SHA256.is_empty() {
         !asset.SHA1.is_empty() && recorded.SHA1.eq_ignore_ascii_case(&asset.SHA1)

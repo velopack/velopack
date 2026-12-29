@@ -129,8 +129,6 @@ pub enum NetworkError {
 #[derive(thiserror::Error, Debug)]
 #[allow(missing_docs)]
 pub enum Error {
-    #[error("File does not exist: {0}")]
-    FileNotFound(PathBuf),
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
     #[error("Checksum did not match for {0} (expected {1}, actual {2})")]

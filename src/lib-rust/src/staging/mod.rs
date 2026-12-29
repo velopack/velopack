@@ -199,7 +199,8 @@ pub fn find_pending(locator: &VelopackLocator) -> Option<VelopackAsset> {
         .then_some(pending)
 }
 
-/// Starts the update binary, which applies the downloaded update to `asset`. It waits for the process `wait_pid` to exit first, and starts the app again with `restart_args` if `restart`.
+/// Starts the update binary, which applies the downloaded update to `asset`. It waits for the process `wait_pid` to
+/// exit first, and starts the app again with `restart_args` if `restart`.
 pub fn apply(
     locator: &VelopackLocator,
     asset: &VelopackAsset,
