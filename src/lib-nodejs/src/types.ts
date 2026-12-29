@@ -14,7 +14,7 @@ export type HttpOptions = {
     Headers: HttpHeader[],
     /**
      * Timeout applied to the entire request (connection + transfer), in milliseconds.
-     * The default of 0 means requests never time out.
+     * The default of 0 means a request may take any time as long as it keeps receiving data.
      */
     TimeoutMilliseconds: number,
 }

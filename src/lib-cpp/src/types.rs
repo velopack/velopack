@@ -204,7 +204,7 @@ pub struct vpkc_http_options_t {
     /// The number of elements in the Headers array.
     pub HeadersCount: size_t,
     /// Timeout applied to the entire request (connection + transfer), in milliseconds.
-    /// The default of 0 means requests never time out.
+    /// The default of 0 means a request may take any time as long as it keeps receiving data.
     pub TimeoutMilliseconds: u64,
 }
 

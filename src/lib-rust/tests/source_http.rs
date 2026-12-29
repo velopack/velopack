@@ -51,12 +51,12 @@ fn feed_success() {
 }
 
 #[test]
-fn feed_server_error() {
+fn feed_http_error() {
     let server = MockHttpServer::empty();
     server.add_route(MockRoute {
         path_contains: "releases.stable.json".into(),
-        response_code: 500,
-        response_body: b"Internal Server Error".to_vec(),
+        response_code: 403,
+        response_body: b"Forbidden".to_vec(),
         expected_headers: vec![],
     });
 

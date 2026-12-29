@@ -142,7 +142,8 @@ impl UpdateSource for AutoSource {
 
 /// Given a list of releases (already fetched and filtered by the specific source),
 /// downloads the releases.{channel}.json asset from each release, parses it,
-/// and merges all assets into a single VelopackAssetFeed.
+/// and merges all assets into a single VelopackAssetFeed. A release without that asset is skipped; any other
+/// failure is an error, because a feed without the releases that failed could offer the wrong version.
 fn get_git_release_feed<F>(channel: &str, options: &download::HttpOptions, release_count: usize, get_asset_url: F) -> Result<VelopackAssetFeed, Error>
 where
     F: Fn(usize, &str) -> Result<String, Error>,
@@ -160,17 +161,11 @@ where
         };
 
         match download::download_url_as_string(&asset_url, Some(options)) {
-            Ok(json) => match serde_json::from_str::<VelopackAssetFeed>(&json) {
-                Ok(feed) => {
-                    all_assets.extend(feed.Assets);
-                }
-                Err(e) => {
-                    trace!("Failed to parse release feed from release {}: {}", i, e);
-                }
-            },
-            Err(e) => {
-                trace!("Failed to download release feed from release {}: {}", i, e);
+            Ok(json) => all_assets.extend(serde_json::from_str::<VelopackAssetFeed>(&json)?.Assets),
+            Err(Error::Network(e)) if matches!(*e, NetworkError::Http(ureq::Error::StatusCode(404))) => {
+                trace!("Skipping release {}: {}", i, e);
             }
+            Err(e) => return Err(e),
         }
     }
 

@@ -64,7 +64,7 @@ typedef struct vpkc_http_options_t {
   size_t HeadersCount;
   /**
    * Timeout applied to the entire request (connection + transfer), in milliseconds.
-   * The default of 0 means requests never time out.
+   * The default of 0 means a request may take any time as long as it keeps receiving data.
    */
   uint64_t TimeoutMilliseconds;
 } vpkc_http_options_t;

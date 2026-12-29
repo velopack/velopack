@@ -6,11 +6,21 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use ureq::config::ConfigBuilder;
 use ureq::tls::{Certificate, RootCerts, TlsConfig};
+use ureq::typestate::AgentScope;
 
 use crate::chunks::fetcher::transient_with_retry_after;
-use crate::chunks::{RangeError, RangeReader, MAX_CONSECUTIVE_REFRESHES, MIN_RANGE_THROUGHPUT_BYTES_PER_SEC, REQUEST_TIMEOUT_SECS};
+use crate::chunks::MAX_CONSECUTIVE_REFRESHES;
+use crate::sources::{RangeError, RangeReader};
 use crate::{misc, Error};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const RESPONSE_HEADERS_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a connection may deliver nothing before the request fails. There is no default limit on a whole request.
+const STALL_TIMEOUT: Duration = Duration::from_secs(30);
+/// The waits before the second and the third attempt of a small request (a release feed).
+const SMALL_REQUEST_RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
 
 /// A single HTTP header (name and value pair) to be sent with a web request.
 #[allow(non_snake_case)]
@@ -30,7 +40,7 @@ pub struct HttpOptions {
     /// Additional headers to send with each request.
     pub Headers: Vec<HttpHeader>,
     /// Timeout applied to the entire request (connection + transfer), in milliseconds.
-    /// The default of 0 means requests never time out.
+    /// The default of 0 means a request may take any time as long as it keeps receiving data.
     pub TimeoutMilliseconds: u64,
 }
 
@@ -40,14 +50,7 @@ where
     A: FnMut(i16),
 {
     let file_path = file_path.as_ref();
-    let agent = get_download_agent(options)?;
-    let mut req = agent.get(url);
-    if let Some(options) = options {
-        for header in &options.Headers {
-            req = req.header(&header.Name, &header.Value);
-        }
-    }
-    let (head, body) = req.call()?.into_parts();
+    let (head, body) = send_get(&get_download_agent(options), url, options)?.into_parts();
 
     let total_size = head
         .headers
@@ -84,17 +87,48 @@ where
     Ok(())
 }
 
-/// Downloads a file from a URL and returns it as a string.
+/// Downloads a small file from a URL and returns it as a string. A failure that may be temporary is retried twice.
 pub fn download_url_as_string(url: &str, options: Option<&HttpOptions>) -> Result<String, Error> {
-    let agent = get_download_agent(options)?;
+    download_string_with_retries(&get_download_agent(options), url, options, std::thread::sleep)
+}
+
+fn download_string_with_retries(
+    agent: &ureq::Agent,
+    url: &str,
+    options: Option<&HttpOptions>,
+    mut sleep: impl FnMut(Duration),
+) -> Result<String, Error> {
+    let download = || send_get(agent, url, options)?.body_mut().read_to_string();
+    for delay in SMALL_REQUEST_RETRY_DELAYS {
+        match download() {
+            Err(e) if is_temporary(&e) => {
+                warn!("Request to '{}' failed, trying again in {:?}: {}", url, delay, e);
+                sleep(delay);
+            }
+            result => return Ok(result?),
+        }
+    }
+    Ok(download()?)
+}
+
+fn send_get(agent: &ureq::Agent, url: &str, options: Option<&HttpOptions>) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
     let mut req = agent.get(url);
     if let Some(options) = options {
         for header in &options.Headers {
             req = req.header(&header.Name, &header.Value);
         }
     }
-    let r = req.call()?.body_mut().read_to_string()?;
-    Ok(r)
+    req.call()
+}
+
+fn is_temporary(error: &ureq::Error) -> bool {
+    match error {
+        // the limit the caller set for the whole request is final
+        ureq::Error::Timeout(timeout) => *timeout != ureq::Timeout::Global,
+        ureq::Error::StatusCode(status) => matches!(status, 408 | 429 | 500..=599),
+        ureq::Error::Io(_) | ureq::Error::HostNotFound | ureq::Error::ConnectionFailed => true,
+        _ => false,
+    }
 }
 
 /// Mozilla's root certificates plus the OS trust store. The bundled Mozilla roots let out-of-date systems
@@ -119,34 +153,32 @@ fn root_certs() -> Arc<Vec<Certificate<'static>>> {
         .clone()
 }
 
-/// The TLS configuration shared by every agent: see [`root_certs`].
-fn tls_config() -> TlsConfig {
-    TlsConfig::builder().root_certs(RootCerts::Specific(root_certs())).build()
+/// The configuration shared by every agent: the TLS roots (see [`root_certs`]) and the timeouts.
+fn agent_config() -> ConfigBuilder<AgentScope> {
+    ureq::Agent::config_builder()
+        .tls_config(TlsConfig::builder().root_certs(RootCerts::Specific(root_certs())).build())
+        .timeout_connect(Some(CONNECT_TIMEOUT))
+        .timeout_recv_response(Some(RESPONSE_HEADERS_TIMEOUT))
+        .timeout_per_read(Some(STALL_TIMEOUT))
 }
 
-fn get_download_agent(options: Option<&HttpOptions>) -> Result<ureq::Agent, Error> {
-    let mut config = ureq::Agent::config_builder().tls_config(tls_config());
+fn get_download_agent(options: Option<&HttpOptions>) -> ureq::Agent {
+    let mut config = agent_config();
     let timeout_ms = options.map(|o| o.TimeoutMilliseconds).unwrap_or(0);
     if timeout_ms > 0 {
         config = config.timeout_global(Some(Duration::from_millis(timeout_ms)));
     }
-    Ok(config.build().into())
+    config.build().into()
 }
 
-/// Builds the pooled agent for ranged chunk requests (§5.5, pinned literally). Statuses and redirects are
-/// returned as responses so the reader can classify them itself. Each request raises the whole-request
-/// timeouts to [`range_request_timeout`] of its length.
+/// Builds the pooled agent for ranged requests. Statuses and redirects are returned as responses so the reader can
+/// classify them itself.
 pub fn create_range_agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .tls_config(tls_config())
+    agent_config()
         .http_status_as_error(false)
         .max_redirects(0)
         .max_redirects_will_error(false)
         .max_idle_connections_per_host(8)
-        .timeout_connect(Some(Duration::from_secs(30)))
-        .timeout_recv_response(Some(Duration::from_secs(30)))
-        .timeout_recv_body(Some(Duration::from_secs(REQUEST_TIMEOUT_SECS)))
-        .timeout_global(Some(Duration::from_secs(REQUEST_TIMEOUT_SECS)))
         .accept_encoding("identity")
         .build()
         .into()
@@ -173,13 +205,6 @@ pub struct HttpRangeReader {
     refresh_lock: Mutex<()>,
     len: Mutex<Option<u64>>,
     consecutive_refreshes: AtomicU32,
-}
-
-/// The whole-request timeout of a ranged request of `len` bytes: 300 s plus the time the body takes at
-/// 16 KiB/s, so a large coalesced request on a slow link can still complete instead of timing out on every
-/// attempt.
-pub fn range_request_timeout(len: u64) -> Duration {
-    Duration::from_secs(REQUEST_TIMEOUT_SECS + len / MIN_RANGE_THROUGHPUT_BYTES_PER_SEC)
 }
 
 /// Whether two URLs have the same origin (scheme, host and effective port). `Authorization` is only ever sent
@@ -254,16 +279,11 @@ impl HttpRangeReader {
     fn request(&self, start_url: &str, offset: u64, len: usize) -> Result<(String, ureq::http::Response<ureq::Body>), RangeError> {
         let mut url = start_url.to_string();
         let mut hops = 0u32;
-        let timeout = Some(range_request_timeout(len as u64));
         loop {
             let same_origin = same_origin(&url, &self.original_url);
             let mut req = self
                 .agent
                 .get(&url)
-                .config()
-                .timeout_global(timeout)
-                .timeout_recv_body(timeout)
-                .build()
                 .header("Range", format!("bytes={}-{}", offset, offset + len as u64 - 1))
                 .header("Accept-Encoding", "identity");
             for h in &self.headers {
@@ -478,13 +498,85 @@ mod range_tests {
         assert!(!same_origin("https://git.example.com/a", "https://cdn.example.com/a"), "another host");
         assert!(!same_origin("file:///c:/a", "file:///c:/a"));
     }
+}
+
+#[cfg(test)]
+mod request_tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    /// Answers one connection per entry of `responses`; an empty response stalls. Returns the URL and the number of requests so far.
+    fn serve(responses: &'static [&'static str]) -> (String, Arc<AtomicU32>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/releases.json", listener.local_addr().unwrap());
+        let requests = Arc::new(AtomicU32::new(0));
+        let count = requests.clone();
+        std::thread::spawn(move || {
+            let mut stalled = Vec::new();
+            for response in responses {
+                let (mut stream, _) = listener.accept().unwrap();
+                count.fetch_add(1, Ordering::Relaxed);
+                let _ = stream.read(&mut [0; 4096]);
+                let _ = stream.write_all(response.as_bytes());
+                if response.is_empty() {
+                    stalled.push(stream);
+                }
+            }
+        });
+        (url, requests)
+    }
+
+    fn download(url: &str) -> (Result<String, Error>, Vec<u64>) {
+        let agent = agent_config().timeout_per_read(Some(Duration::from_millis(200))).build().into();
+        let mut sleeps = Vec::new();
+        let result = download_string_with_retries(&agent, url, None, |delay| sleeps.push(delay.as_secs()));
+        (result, sleeps)
+    }
+
+    const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
+    const NOT_FOUND: &str = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    const TOO_MANY_REQUESTS: &str = "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    const UNAVAILABLE: &str = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    const TRUNCATED: &str = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\nok";
 
     #[test]
-    fn range_request_timeout_scales_with_length() {
-        assert_eq!(range_request_timeout(0), Duration::from_secs(300));
-        assert_eq!(range_request_timeout(64 * 1024), Duration::from_secs(304));
-        // an 8 MiB request has room for 16 KiB/s
-        assert_eq!(range_request_timeout(8 * 1024 * 1024), Duration::from_secs(300 + 512));
+    fn small_requests_survive_two_temporary_failures() {
+        for responses in [&[UNAVAILABLE, TOO_MANY_REQUESTS, OK], &[TRUNCATED, "", OK]] {
+            let (url, requests) = serve(responses);
+            let (result, sleeps) = download(&url);
+            assert_eq!(result.unwrap(), "ok");
+            assert_eq!(sleeps, [1, 3]);
+            assert_eq!(requests.load(Ordering::Relaxed), 3);
+        }
+    }
+
+    #[test]
+    fn small_requests_give_up_after_three_attempts() {
+        let (url, requests) = serve(&[UNAVAILABLE, UNAVAILABLE, UNAVAILABLE, OK]);
+        let (result, sleeps) = download(&url);
+        assert!(result.is_err());
+        assert_eq!(sleeps, [1, 3]);
+        assert_eq!(requests.load(Ordering::Relaxed), 3);
+    }
+
+    #[test]
+    fn small_requests_do_not_retry_a_permanent_failure() {
+        let (url, requests) = serve(&[NOT_FOUND, OK]);
+        let (result, sleeps) = download(&url);
+        assert!(result.is_err());
+        assert!(sleeps.is_empty());
+        assert_eq!(requests.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn every_agent_limits_stalls_but_not_the_whole_request() {
+        for agent in [get_download_agent(None), create_range_agent()] {
+            let timeouts = agent.config().timeouts();
+            assert_eq!(timeouts.connect, Some(CONNECT_TIMEOUT));
+            assert_eq!(timeouts.recv_response, Some(RESPONSE_HEADERS_TIMEOUT));
+            assert_eq!(agent.config().timeout_per_read(), Some(STALL_TIMEOUT));
+            assert_eq!((timeouts.global, timeouts.per_call, timeouts.recv_body), (None, None, None));
+        }
     }
 }
 

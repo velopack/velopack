@@ -153,13 +153,13 @@ class HttpOptions:
     def TimeoutMilliseconds(self) -> builtins.int:
         r"""
         Timeout applied to the entire request (connection + transfer), in milliseconds.
-        The default of 0 means requests never time out.
+        The default of 0 means a request may take any time as long as it keeps receiving data.
         """
     @TimeoutMilliseconds.setter
     def TimeoutMilliseconds(self, value: builtins.int) -> None:
         r"""
         Timeout applied to the entire request (connection + transfer), in milliseconds.
-        The default of 0 means requests never time out.
+        The default of 0 means a request may take any time as long as it keeps receiving data.
         """
     def __new__(cls, Headers: typing.Sequence[HttpHeader], TimeoutMilliseconds: builtins.int) -> HttpOptions: ...
 

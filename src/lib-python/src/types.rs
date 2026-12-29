@@ -61,7 +61,7 @@ pub struct PyHttpOptions {
     #[pyo3(get, set)]
     pub Headers: Vec<PyHttpHeader>,
     /// Timeout applied to the entire request (connection + transfer), in milliseconds.
-    /// The default of 0 means requests never time out.
+    /// The default of 0 means a request may take any time as long as it keeps receiving data.
     #[pyo3(get, set)]
     pub TimeoutMilliseconds: u64,
 }
