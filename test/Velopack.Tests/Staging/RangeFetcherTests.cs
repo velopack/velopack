@@ -135,14 +135,13 @@ public class RangeFetcherTests
             if (call == 9) {
                 // the ninth failure in a row would be the end
                 firstFailedEightTimes.Set();
-                SpinWait.SpinUntil(() => env.Source.Delivered.Count == 1, TimeSpan.FromSeconds(30));
-                Thread.Sleep(100);
+                Assert.True(secondArrived.Wait(TimeSpan.FromSeconds(30)));
             }
 
             return call == 17 ? bytes : throw new IOException("reset");
         };
 
-        Assert.True(await env.FetchAsync());
+        Assert.True(await env.FetchAsync(_ => secondArrived.Set()));
         Assert.Equal(17, calls);
         Assert.Equal(2, env.ReadOffsets().Count);
         // the wait begins again too
