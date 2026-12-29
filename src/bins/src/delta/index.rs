@@ -3,9 +3,10 @@
 //! can be used as they are. A package whose index breaks a rule can still be installed from a whole download.
 
 use super::cdc::CdcParams;
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{bail, ensure, Context, Error, Result};
 use std::collections::HashSet;
 use std::ops::Range;
+use velopack::names::{self, PathRules};
 
 /// The largest index vpk writes.
 pub const MAX_INDEX_LEN: u64 = 64 * 1024 * 1024;
@@ -24,27 +25,7 @@ const MAX_PATH_LEN: usize = 1024;
 const MAX_SEGMENT_LEN: usize = 255;
 const UPDATER_PATH: &str = "Squirrel.exe";
 /// What the name of a stub ends with in a package. It is installed as `<name>.exe`.
-pub const STUB_SUFFIX: &str = "_ExecutionStub.exe";
-const RESERVED_NAMES: [&str; 24] = [
-    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3",
-    "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-];
-
-/// The rules for the paths of an index, which are those of the OS its package targets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PathRules {
-    Windows,
-    Unix,
-}
-
-impl PathRules {
-    /// The rules of the OS this binary runs on.
-    pub const NATIVE: PathRules = if cfg!(windows) {
-        PathRules::Windows
-    } else {
-        PathRules::Unix
-    };
-}
+const STUB_SUFFIX: &str = "_ExecutionStub.exe";
 
 /// Where a file is installed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -325,65 +306,38 @@ fn windows_disposition(path: &str) -> Result<Disposition> {
         Ok(Disposition::Updater)
     } else if path.ends_with(STUB_SUFFIX) {
         ensure!(!path.contains('/') && path != STUB_SUFFIX, "'{}' would be taken for a stub", path);
+        names::check_path(&stub_name(path), PathRules::Windows).map_err(Error::msg)?;
         Ok(Disposition::Stub)
     } else {
         Ok(Disposition::AppFile)
     }
 }
 
+/// The name that the stub at `path` of a package is installed with.
+pub fn stub_name(path: &str) -> String {
+    path.replace(STUB_SUFFIX, ".exe")
+}
+
 fn check_path(path: &str, rules: PathRules) -> Result<()> {
     ensure!(path.len() <= MAX_PATH_LEN, "the path '{}' is too long", path);
-    for segment in path.split('/') {
-        ensure!(
-            !matches!(segment, "" | "." | ".."),
-            "the path '{}' has an empty, '.' or '..' segment",
-            path
-        );
-        check_segment(segment, rules)?;
-    }
-    Ok(())
+    names::check_path(path, rules).map_err(Error::msg)?;
+    path.split('/').try_for_each(|segment| check_length(segment, rules))
 }
 
-/// A target must be relative and, joined to the directory of the link as text, stay inside the package.
 fn check_symlink_target(link: &str, target: &str) -> Result<()> {
     ensure!(target.len() <= MAX_PATH_LEN, "the target of '{}' is too long", link);
-    let mut depth = link.matches('/').count();
     // a link to a directory ends in '/'
-    for segment in target.strip_suffix('/').unwrap_or(target).split('/') {
-        match segment {
-            "" => bail!("the target '{}' of '{}' is absolute or has an empty segment", target, link),
-            "." => {}
-            ".." => {
-                depth = depth
-                    .checked_sub(1)
-                    .with_context(|| format!("the target '{}' of '{}' is outside the package", target, link))?
-            }
-            _ => {
-                check_segment(segment, PathRules::Unix)?;
-                depth += 1;
-            }
-        }
-    }
-    Ok(())
+    let target = target.strip_suffix('/').unwrap_or(target);
+    names::check_link_target(link, target, PathRules::Unix).map_err(Error::msg)?;
+    target.split('/').try_for_each(|segment| check_length(segment, PathRules::Unix))
 }
 
-fn check_segment(segment: &str, rules: PathRules) -> Result<()> {
-    if rules == PathRules::Unix {
-        ensure!(!segment.contains('\0'), "the name '{}' contains NUL", segment);
-        ensure!(segment.len() <= MAX_SEGMENT_LEN, "the name '{}' is too long", segment);
-        return Ok(());
-    }
-
-    let illegal = |c: char| c.is_ascii_control() || r#"\:*?"<>|"#.contains(c);
-    ensure!(!segment.contains(illegal), "the name '{}' contains an illegal character", segment);
-    ensure!(!segment.ends_with(['.', ' ']), "the name '{}' ends with '.' or space", segment);
-    // UTF-16 code units, the unit NTFS limits a name to
-    ensure!(segment.encode_utf16().count() <= MAX_SEGMENT_LEN, "the name '{}' is too long", segment);
-    let stem = segment.split('.').next().unwrap_or_default();
-    ensure!(
-        !RESERVED_NAMES.iter().any(|r| r.eq_ignore_ascii_case(stem)),
-        "the name '{}' is reserved",
-        segment
-    );
+fn check_length(segment: &str, rules: PathRules) -> Result<()> {
+    let length = match rules {
+        // UTF-16 code units, the unit NTFS limits a name to
+        PathRules::Windows => segment.encode_utf16().count(),
+        PathRules::Unix => segment.len(),
+    };
+    ensure!(length <= MAX_SEGMENT_LEN, "the name '{}' is too long", segment);
     Ok(())
 }

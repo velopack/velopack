@@ -976,6 +976,141 @@ fn a_package_that_cannot_be_an_app_is_refused() {
     }
 }
 
+/// A package without a chunk index that has `tree` as its app and the `extra` entries after it.
+fn package_with(tree: &Tree, extra: &[(&str, &str)]) -> Package {
+    let mut zip = Zip::default();
+    let manifest = manifest_of(APP, "1.1.0");
+    zip.add(&format!("{APP}.nuspec"), 0, manifest.as_bytes(), manifest.as_bytes());
+    for (path, item) in tree {
+        match item {
+            Item::File(content) => zip.add(&format!("lib/app/{path}"), 0, content, content),
+            Item::Link(target) => zip.add(&format!("lib/app/{path}.__symlink"), 0, target.as_bytes(), target.as_bytes()),
+        };
+    }
+    for (name, content) in extra {
+        zip.add(name, 0, content.as_bytes(), content.as_bytes());
+    }
+    let bytes = zip.finish();
+    Package {
+        asset: asset_of(APP, "1.1.0", &bytes),
+        bytes,
+    }
+}
+
+/// Runs `stage` and downloads what it asks for until it asks for nothing more. Returns the last run.
+#[cfg(not(target_os = "linux"))]
+fn stage_to_the_end(app: &Installed, package: &Package, whole: bool) -> Run {
+    let mut run = stage(app, &package.asset, whole);
+    for _ in 0..4 {
+        if run.code == NEEDS_MORE {
+            download(&run, &package.bytes);
+            run = stage(app, &package.asset, whole);
+        }
+    }
+    run
+}
+
+/// The app of a package is in one folder below `lib`. Nothing else of the package becomes a file of the app.
+#[test]
+fn only_the_folder_of_the_app_is_installed() {
+    let (old, new, _) = two_versions(76);
+    let extra = [
+        ("xlib/app/one.txt", "one"),
+        ("package/lib/app/two.txt", "two"),
+        ("lib/other/three.txt", "three"),
+        ("lib/four.txt", "four"),
+    ];
+    let app = installed(&old);
+    update(&app, &package_with(&new, &extra), true);
+    app.assert_ready(APP, &new);
+}
+
+/// A link of a package leads to a place in the app, and nothing is created through a link: whichever way the package
+/// comes, and whatever the disk makes of two names that differ by case.
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn a_package_with_a_link_that_leaves_the_app_is_refused() {
+    let (old, new, _) = two_versions(77);
+    let elsewhere = tempdir().unwrap();
+    let outside = elsewhere.path().to_str().unwrap();
+    let link = |path: &str, target: &str| (app_file(path), Item::Link(target.to_owned()));
+    let mut cases = vec![
+        ("an absolute target", vec![link("out", outside)]),
+        ("a target above the app", vec![link("out", &format!("{}outside", "../".repeat(8)))]),
+        ("a target that goes up after a name", vec![link("up", "data/../../../..")]),
+        ("a target on another machine", vec![link("out", "//localhost/share")]),
+        ("a link below a link", vec![link("d", "nothing here"), link("d/planted", "x")]),
+    ];
+    if cfg!(windows) {
+        cases.push(("a target on a drive", vec![link("out", "C:/outside")]));
+        cases.push(("a target on a share", vec![link("out", "\\\\localhost\\share\\x")]));
+    }
+    for (name, links) in cases {
+        let mut tree = new.clone();
+        tree.extend(links);
+        let package = pack(APP, "1.1.0", &tree);
+        for whole in [true, false] {
+            let app = installed(&old);
+            let run = stage_to_the_end(&app, &package, whole);
+            assert_eq!(run.code, INVALID, "{name}, whole {whole}: {run:?}");
+            assert!(app.records().is_empty() && app.directories().is_empty(), "{name}");
+            assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 0, "{name}");
+        }
+    }
+
+    // a link in the place of a file
+    let app = installed(&old);
+    let empty = format!("lib/app/{}.__symlink", app_file("empty.txt"));
+    let run = stage_to_the_end(&app, &package_with(&new, &[(&empty, "data")]), true);
+    assert_eq!(run.code, INVALID, "{run:?}");
+}
+
+/// What a run finds in the tree can be what an earlier run left of another index. A file is not written through a
+/// link, and a link in the place of a file is replaced by the file.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_file_is_not_written_through_a_link_that_is_in_the_tree() {
+    let mut rng = Rng(78);
+    let old = random_tree(&mut rng, APP, "1.0.0", 3);
+    let mut new = next_version(&mut rng, APP, "1.1.0", &old);
+    new.insert(app_file("sub/new.bin"), noise(&mut rng, 10_000));
+    let package = pack(APP, "1.1.0", &new);
+    let elsewhere = tempdir().unwrap();
+
+    let app = installed(&old);
+    let folder = stage(&app, &package.asset, false).dir().join(place(APP, &app_file("sub"), true));
+    fs::create_dir_all(folder.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(elsewhere.path(), &folder).unwrap();
+    let run = stage_to_the_end(&app, &package, false);
+    assert_eq!(run.code, INVALID, "{run:?}");
+    assert!(app.records().is_empty() && app.directories().is_empty());
+    assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 0);
+
+    let app = installed(&old);
+    let file = stage(&app, &package.asset, false).dir().join(place(APP, &app_file("sub/new.bin"), true));
+    let other = elsewhere.path().join("other.bin");
+    fs::write(&other, "elsewhere").unwrap();
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&other, &file).unwrap();
+    update(&app, &package, false);
+    app.assert_ready(APP, &new);
+    assert_eq!(fs::read(&other).unwrap(), b"elsewhere");
+}
+
+/// Windows: a name that the system does not keep as it is written is refused in a whole package as it is in a chunk
+/// index.
+#[cfg(windows)]
+#[test]
+fn a_package_with_a_name_that_windows_does_not_keep_is_refused() {
+    let (old, new, _) = two_versions(79);
+    for name in ["COM1", "sub/nul.txt", "a.", "a /b", "a:b", "a\\..\\b", "CON_ExecutionStub.exe"] {
+        let app = installed(&old);
+        let run = stage_to_the_end(&app, &package_with(&new, &[(&format!("lib/app/{name}"), "content")]), true);
+        assert_eq!(run.code, INVALID, "{name}: {run:?}");
+        assert!(app.records().is_empty() && app.directories().is_empty(), "{name}");
+    }
+}
+
 /// The list of a tree that was built from ranges has the checksums of the index. What changes a file after it was
 /// built is therefore found when the update is applied. The tree of an AppImage is one file, which the last run builds.
 #[cfg(not(target_os = "linux"))]

@@ -13,6 +13,7 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::Path;
 use velopack::misc::to_hex;
+use velopack::names::{self, PathRules};
 use walkdir::WalkDir;
 
 const FILE_NAME: &str = "files.txt";
@@ -33,16 +34,6 @@ pub struct Entry {
 pub enum Kind {
     File { sha256: [u8; 32], length: u64 },
     Link { target: String },
-}
-
-/// Fails unless `path` (with `/` separators) names something below the directory it is joined to: relative, without
-/// `.` or `..`, and on Windows without a drive, a stream or a backslash.
-pub fn check_relative_path(path: &str) -> Result<()> {
-    for segment in path.split('/') {
-        let leaves = segment.is_empty() || segment == "." || segment == ".." || (cfg!(windows) && segment.contains([':', '\\']));
-        ensure!(!leaves, "'{path}' is not a path inside the directory.");
-    }
-    Ok(())
 }
 
 /// Writes the list into `dir` and flushes it. Returns its SHA-256 (uppercase hex), which the record keeps.
@@ -83,7 +74,7 @@ fn parse_line(line: &str) -> Result<Entry> {
     let [kind, value, length, path] = fields[..] else {
         return Err(invalid());
     };
-    check_relative_path(path)?;
+    names::check_path(path, PathRules::NATIVE).map_err(|_| invalid())?;
     let part = path.split('/').next().unwrap_or_default();
     ensure!(LISTED.contains(&part), "'{path}' is outside the listed parts.");
     let kind = match kind {
@@ -264,17 +255,16 @@ mod tests {
             },
         });
         // a tab is part of a path, and macOS has names that end with a carriage return
-        entries.push(Entry {
-            path: "current/Icon\r".to_owned(),
-            kind: Kind::File {
-                sha256: [0xAB; 32],
-                length: u64::MAX,
-            },
-        });
-        entries.push(Entry {
-            path: "current/a\tb".to_owned(),
-            kind: Kind::File { sha256: [0; 32], length: 0 },
-        });
+        #[cfg(unix)]
+        for path in ["current/Icon\r", "current/a\tb"] {
+            entries.push(Entry {
+                path: path.to_owned(),
+                kind: Kind::File {
+                    sha256: [0xAB; 32],
+                    length: u64::MAX,
+                },
+            });
+        }
         let sha256 = write(&dir, &entries).unwrap();
 
         assert_eq!(sha256, to_hex(&Sha256::digest(fs::read(dir.join(FILE_NAME)).unwrap())));
@@ -300,36 +290,6 @@ mod tests {
     }
 
     #[test]
-    fn paths_must_stay_inside_the_directory() {
-        for path in ["current", "current/app.exe", "current/a b/c.d", "current/..hidden", "current/a..b"] {
-            check_relative_path(path).unwrap();
-        }
-        for path in [
-            "",
-            "/",
-            "/etc/passwd",
-            "current//app.exe",
-            "current/",
-            "..",
-            "../x",
-            "current/../../x",
-            "current/./x",
-            ".",
-        ] {
-            assert!(check_relative_path(path).is_err(), "{path}");
-        }
-        for path in [
-            "C:/Windows/x",
-            "C:x",
-            "current\\..\\..\\x",
-            "\\\\server\\share\\x",
-            "current/a.txt:stream",
-        ] {
-            assert_eq!(check_relative_path(path).is_err(), cfg!(windows), "{path}");
-        }
-    }
-
-    #[test]
     fn invalid_lines_are_refused() {
         let tmp = tempfile::tempdir().unwrap();
         let hash = to_hex(&[1; 32]);
@@ -352,6 +312,10 @@ mod tests {
             fs::write(tmp.path().join(FILE_NAME), &text).unwrap();
             assert!(read(tmp.path(), &to_hex(&Sha256::digest(&text))).is_err(), "{line:?}");
         }
+        // a name that Windows does not keep as it is written
+        let text = format!("file\t{hash}\t5\tcurrent/nul.txt\n");
+        fs::write(tmp.path().join(FILE_NAME), &text).unwrap();
+        assert_eq!(read(tmp.path(), &to_hex(&Sha256::digest(&text))).is_err(), cfg!(windows));
     }
 
     #[test]

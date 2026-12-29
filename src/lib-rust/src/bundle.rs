@@ -9,20 +9,16 @@ use std::{
     rc::Rc,
 };
 
-#[cfg(not(target_os = "linux"))]
-use regex::Regex;
 use semver::Version;
 use xml::reader::XmlEvent;
 use xml::EventReader;
 use zip::ZipArchive;
 
+use crate::names::{self, PathRules};
 use crate::{misc, Error};
 
 #[cfg(target_os = "macos")]
 use std::os::unix::fs::PermissionsExt;
-
-#[cfg(target_os = "windows")]
-use normpath::PathExt;
 
 pub trait ReadSeek: Read + Seek {}
 
@@ -218,38 +214,6 @@ impl BundleZip<'_> {
         Ok(files)
     }
 
-    #[cfg(not(target_os = "linux"))]
-    fn create_symlink(link_path: &PathBuf, target_path: &PathBuf) -> Result<(), Error> {
-        #[cfg(target_os = "windows")]
-        {
-            let absolute_path = link_path.parent().unwrap().join(target_path);
-            trace!(
-                "Creating symlink '{:?}' -> '{:?}', target isfile={}, isdir={}, relative={:?}",
-                link_path,
-                absolute_path,
-                absolute_path.is_file(),
-                absolute_path.is_dir(),
-                target_path
-            );
-            if absolute_path.is_file() {
-                std::os::windows::fs::symlink_file(target_path, link_path)?;
-            } else if absolute_path.is_dir() {
-                std::os::windows::fs::symlink_dir(target_path, link_path)?;
-            } else {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::NotFound,
-                    format!("Target path '{:?}' does not exist or is of an invalid type", absolute_path),
-                )
-                .into());
-            }
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            std::os::unix::fs::symlink(target_path, link_path)?;
-        }
-        Ok(())
-    }
-
     /// Extracts all `_ExecutionStub.exe` files from the archive to the given directory,
     /// renaming them by stripping the `_ExecutionStub` suffix (e.g. `Blah_ExecutionStub.exe` -> `Blah.exe`).
     pub fn extract_stubs_to_dir<P: AsRef<Path>>(&self, dir: P) -> Result<(), Error> {
@@ -266,6 +230,7 @@ impl BundleZip<'_> {
                 _ => continue,
             };
             let dest_name = file_name.replace(stub_suffix, ".exe");
+            names::check_path(&dest_name, PathRules::NATIVE).map_err(Error::InvalidPackage)?;
             let dest_path = dir.join(&dest_name);
             drop(archive);
             info!("Extracting stub '{}' to '{:?}'", file_name, dest_path);
@@ -278,6 +243,8 @@ impl BundleZip<'_> {
         Ok(())
     }
 
+    /// Extracts the files and links of the app, which a package has in a folder below `lib`, to `current_path`. A
+    /// package has one such folder; of several, the first counts.
     #[cfg(not(target_os = "linux"))]
     pub fn extract_lib_contents_to_path<P: AsRef<Path>, F: Fn(i16)>(&self, current_path: P, progress: F) -> Result<(), Error> {
         let current_path = current_path.as_ref();
@@ -285,9 +252,6 @@ impl BundleZip<'_> {
         let num_files = files.len();
 
         info!("Extracting {} app files to '{:?}'...", num_files, current_path);
-        let re = Regex::new(r"lib[\\\/][^\\\/]*[\\\/]").unwrap();
-        let stub_regex = Regex::new("_ExecutionStub.exe$").unwrap();
-        let symlink_regex = Regex::new(".__symlink$").unwrap();
         let updater_idx = self.find_zip_file(|name| name.ends_with("Squirrel.exe"));
 
         // for legacy support, we still extract the nuspec file to the current dir.
@@ -307,34 +271,34 @@ impl BundleZip<'_> {
         }
 
         // we extract the symlinks after, because the target must exist.
-        let mut symlinks: Vec<(usize, PathBuf)> = Vec::new();
+        let mut symlinks: Vec<(usize, String)> = Vec::new();
+        let mut lib_folder = None;
 
         for (i, key) in files.iter().enumerate() {
-            if Some(i) == updater_idx || !re.is_match(key) || key.ends_with("/") || key.ends_with("\\") {
+            let path = match split_lib_name(key) {
+                Some((folder, path)) if *lib_folder.get_or_insert(folder) == folder => path,
+                _ => "",
+            };
+            if Some(i) == updater_idx || path.is_empty() || path.ends_with(['/', '\\']) {
                 debug!("    {} Skipped '{}'", i, key);
                 continue;
             }
+            // on windows, both separators are one
+            #[cfg(target_os = "windows")]
+            let path = &path.replace('\\', "/");
 
-            let file_path_in_zip = re.replace(key, "").to_string();
-            let file_path_on_disk = Path::new(&current_path).join(&file_path_in_zip);
-
-            if symlink_regex.is_match(&file_path_in_zip) {
-                let sym_key = symlink_regex.replace(&file_path_in_zip, "").to_string();
-                let file_path_on_disk = Path::new(&current_path).join(&sym_key);
-                symlinks.push((i, file_path_on_disk));
+            if let Some(link) = path.strip_suffix(".__symlink") {
+                symlinks.push((i, link.to_owned()));
                 continue;
             }
 
-            if stub_regex.is_match(&file_path_in_zip) {
-                // let stub_key = stub_regex.replace(&file_path_in_zip, ".exe").to_string();
-                // file_path_on_disk = root_path.join(&stub_key);
+            if path.ends_with("_ExecutionStub.exe") {
                 debug!("    {} Skipped Stub (obsolete) '{}'", i, key);
                 continue;
             }
 
-            // on windows, the zip paths are / and should be \ instead
-            #[cfg(target_os = "windows")]
-            let file_path_on_disk = file_path_on_disk.normalize_virtually()?.into_path_buf();
+            names::check_path(path, PathRules::NATIVE).map_err(Error::InvalidPackage)?;
+            let file_path_on_disk = current_path.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
 
             debug!("    {} Extracting '{}' to '{:?}'", i, key, file_path_on_disk);
             self.extract_zip_idx_to_path(i, &file_path_on_disk)?;
@@ -352,29 +316,24 @@ impl BundleZip<'_> {
             progress(((i as f32 / num_files as f32) * 100.0) as i16);
         }
 
-        // we extract the symlinks after, because the target must exist.
-        for (i, link_path) in symlinks {
-            let mut archive = self.zip.borrow_mut();
-            let mut file = archive.by_index(i)?;
-            let mut contents = String::new();
-            file.read_to_string(&mut contents)?;
-            info!("    {} Creating symlink '{:?}' -> '{}'", i, link_path, contents);
-
-            let contents = contents.trim_end_matches('/');
-            #[cfg(target_os = "windows")]
-            let contents = contents.replace("/", "\\");
-            let contents = PathBuf::from(contents);
-
-            let parent = link_path.parent().unwrap();
-            if !parent.exists() {
-                debug!("Creating parent directory: {:?}", parent);
-                misc::retry_io(|| fs::create_dir_all(parent))?;
-            }
-            misc::retry_io(|| Self::create_symlink(&link_path, &contents))?;
+        for (i, link) in symlinks {
+            let mut target = String::new();
+            self.zip.borrow_mut().by_index(i)?.read_to_string(&mut target)?;
+            info!("    {} Creating symlink '{}' -> '{}'", i, link, target);
+            // the target of a link to a folder ends with a separator
+            names::create_link(current_path, &link, target.trim_end_matches('/'))?;
         }
 
         Ok(())
     }
+}
+
+/// The folder below `lib` that the zip entry `name` is in, and its path in that folder. Older packages have
+/// backslashes.
+#[cfg(not(target_os = "linux"))]
+fn split_lib_name(name: &str) -> Option<(&str, &str)> {
+    let below_lib = name.strip_prefix("lib/").or_else(|| name.strip_prefix("lib\\"))?;
+    below_lib.split_once(['/', '\\']).filter(|(folder, _)| !folder.is_empty())
 }
 
 #[derive(Debug, Clone)]

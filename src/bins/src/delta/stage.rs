@@ -3,7 +3,7 @@
 //! tree once its content is right, so whatever is in the tree after a kill is complete.
 
 use super::cdc;
-use super::index::{ChunkIndex, Disposition, IndexChunk, IndexFile, PathRules, MAX_INDEX_LEN, STUB_SUFFIX};
+use super::index::{stub_name, ChunkIndex, Disposition, IndexChunk, IndexFile, MAX_INDEX_LEN};
 use super::inflate::decode_chunk;
 use super::ranges::{self, Ranges};
 use crate::prepared::files::{self, Entry, Kind};
@@ -16,6 +16,7 @@ use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use velopack::bundle::{self, BundleZip};
 use velopack::misc::{calculate_sha1_sha256, retry_io, to_hex};
+use velopack::names::{self, PathRules};
 use velopack::{store, VelopackAsset};
 
 /// The whole package in a prepared directory.
@@ -91,11 +92,6 @@ pub fn from_bundle(dir: &Path, bundle: &BundleZip, progress: &dyn Fn(i16)) -> Re
 
 /// Extracts the parts of the tree from a package into `to`.
 fn extract(bundle: &BundleZip, to: &Path, progress: &dyn Fn(i16)) -> Result<()> {
-    for name in bundle.get_file_names().map_err(package_error)? {
-        // older packages have backslashes, and the name of a folder ends with a separator
-        let name = name.replace('\\', "/");
-        files::check_relative_path(name.strip_suffix('/').unwrap_or(&name)).map_err(|e| Invalid(e.to_string()))?;
-    }
     let current = to.join("current");
     #[cfg(target_os = "linux")]
     {
@@ -166,7 +162,9 @@ pub fn from_ranges(dir: &Path, root: &Path, asset: &VelopackAsset, report: &dyn 
         return Ok(None);
     };
 
-    let is_missing = |file: &&IndexFile| file.symlink_target.is_none() && !dir.join(tree_path(file)).exists();
+    // a link in the place of a file is what an earlier run left of another index
+    let is_file = |path: PathBuf| fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file());
+    let is_missing = |file: &&IndexFile| file.symlink_target.is_none() && !is_file(dir.join(tree_path(file)));
     let missing: Vec<&IndexFile> = index.files.iter().filter(is_missing).collect();
     let total: u64 = index.files.iter().map(|file| file.length).sum();
     let to_write: u64 = missing.iter().map(|file| file.length).sum();
@@ -204,8 +202,7 @@ pub fn from_ranges(dir: &Path, root: &Path, asset: &VelopackAsset, report: &dyn 
             Some(target) => {
                 // the target of a link to a folder ends with a separator in the index
                 let target = target.trim_end_matches('/');
-                #[cfg(unix)]
-                link(&dir.join(&path), target)?;
+                names::create_link(&dir.join("current"), &file.path, target).map_err(package_error)?;
                 Kind::Link { target: target.to_owned() }
             }
             None => Kind::File {
@@ -249,7 +246,7 @@ fn tree_path(file: &IndexFile) -> String {
     match file.disposition {
         Disposition::AppFile => format!("current/{}", file.path),
         Disposition::Updater => "updater/Update.exe".to_owned(),
-        Disposition::Stub => format!("stubs/{}", stub_name(file)),
+        Disposition::Stub => format!("stubs/{}", stub_name(&file.path)),
     }
 }
 
@@ -261,24 +258,8 @@ fn installed_path(root: &Path, file: &IndexFile) -> PathBuf {
     match file.disposition {
         Disposition::AppFile => store::app_path(root).join(&file.path),
         Disposition::Updater => root.join("Update.exe"),
-        Disposition::Stub => root.join(stub_name(file)),
+        Disposition::Stub => root.join(stub_name(&file.path)),
     }
-}
-
-/// The name that a stub is installed with.
-fn stub_name(file: &IndexFile) -> String {
-    file.path.replace(STUB_SUFFIX, ".exe")
-}
-
-#[cfg(unix)]
-fn link(path: &Path, target: &str) -> io::Result<()> {
-    if fs::symlink_metadata(path).is_ok() {
-        return Ok(());
-    }
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    std::os::unix::fs::symlink(target, path)
 }
 
 /// The bytes that this user can still write on the disk of `path`, if that can be told.
@@ -450,10 +431,7 @@ impl<'a> Builder<'a> {
         written.sync_all()?;
         drop(written);
 
-        let target = self.dir.join(tree_path(file));
-        if let Some(folder) = target.parent() {
-            fs::create_dir_all(folder)?;
-        }
+        let target = names::create_parents(self.dir, &tree_path(file)).map_err(package_error)?;
         retry_io(|| fs::rename(&part, &target))?;
         failpoint::hit("file-staged");
         Ok(Vec::new())

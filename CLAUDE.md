@@ -109,7 +109,8 @@ of it is for apps with a library before v2: the `patch` command (`commands/patch
 
 **Format** (byte-exact, little-endian, SHA-256 everywhere). vpk writes it with `Velopack.Packaging/Chunking/ChunkIndex.cs`; the one reader
 is `src/bins/src/delta/` (with a port of vpk's FastCDC). It follows the path rules of the package's OS (`PathRules`) and is tested by
-`src/bins/tests/delta_index.rs`:
+`src/bins/tests/delta_index.rs`. The rules for names and link targets are in `src/lib-rust/src/names.rs`, for the index, a whole
+package and `files.txt` alike; `names::create_link` is the one place that makes a link of a package:
 - Section A (content map: paths, dispositions AppFile/Updater/Stub, FastCDC chunk lengths + hashes) and Section B (transport
   map: zip method, entry data offset, the byte range of every chunk in the nupkg) are the trailer `package/velopack/chunks.idx`,
   the **last, stored** zip entry. vpk writes no `sq.chunks` any more: `stage` chunks the installed files itself.
@@ -192,8 +193,9 @@ libraries and Setup go through a prepared directory too.
     the same run. Renames into the tree are retried (`misc::retry_io`): on Windows antivirus reads a file that was just written.
     Content that the index has more than once is downloaded once. Needed ranges that are closer than 32 KiB become one request of at
     most 1 MiB; a single index or chunk can be larger. `files.txt` gets the hashes of the index, not of the disk.
-  - **`--whole`**: `<dir>/package.nupkg` missing or short gives `VPK:NEED-PACKAGE`. Its size and checksum are checked, and every entry
-    name, then `bundle.rs` extracts it into `part/`, the parts are renamed into place and hashed for `files.txt`. The index is not read.
+  - **`--whole`**: `<dir>/package.nupkg` missing or short gives `VPK:NEED-PACKAGE`. Its size and checksum are checked, then `bundle.rs`
+    extracts it into `part/` (the one folder below `lib`, every name and link by the rules of `names.rs`), the parts are renamed
+    into place and hashed for `files.txt`. The index is not read.
   - **Finish**: the tree must have its manifest, `files.txt` is written, the record becomes `Ready` with `FilesSHA256` and the
     `BaseStamp` of the installed app, and only then `ranges.bin`, `package.nupkg` (and the `.partial` of the C# library) and `part/`
     are deleted and the other records of the root are discarded. A run that finds the update `Ready` does these two as well, so a

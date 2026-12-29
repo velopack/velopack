@@ -105,6 +105,7 @@ maybe_pub!(
     lockfile,
     logging,
     misc,
+    names,
     scratch,
     staging,
     store,

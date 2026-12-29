@@ -6,8 +6,9 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Read;
 use std::path::PathBuf;
+use velopack::names::PathRules;
 use velopack_bins::delta::cdc::{split, CdcParams};
-use velopack_bins::delta::index::{ChunkIndex, Disposition, PathRules, MAX_INDEX_LEN};
+use velopack_bins::delta::index::{ChunkIndex, Disposition, MAX_INDEX_LEN};
 use velopack_bins::delta::inflate::decode_chunk;
 use PathRules::{Unix, Windows};
 
@@ -285,6 +286,8 @@ fn windows_path_rules() {
         ("a/Squirrel.exe", "taken for the updater"),
         ("a/b_ExecutionStub.exe", "taken for a stub"),
         ("b_ExecutionStub.exe", "wrong disposition"),
+        // a stub is installed without the suffix
+        ("CON_ExecutionStub.exe", "reserved"),
     ] {
         let message = reject(&windows_index(file(path)), Windows);
         assert!(message.contains(error), "{}: {}", path, message);
@@ -306,7 +309,7 @@ fn unix_path_rules() {
         "foo",
         "x/Squirrel.exe",
         "x_ExecutionStub.exe",
-        "line\nbreak",
+        "tab\tand return\r",
         &"ü".repeat(127),
     ];
     let index = ChunkIndex::parse(&index_of(paths.iter().map(|p| file(p)).collect()), PACKAGE_LEN, Unix).unwrap();
@@ -317,6 +320,8 @@ fn unix_path_rules() {
         ("a//b", "empty, '.' or '..' segment"),
         ("a/../../b", "empty, '.' or '..' segment"),
         ("a\0b", "NUL"),
+        // the list of a prepared tree has a line for each file
+        ("line\nbreak", "line break"),
         (&"ü".repeat(128), "too long"),
         (&"ab/".repeat(400), "too long"),
     ] {
@@ -329,7 +334,7 @@ fn unix_path_rules() {
 
 #[test]
 fn symlink_targets_stay_inside_the_package() {
-    for target in ["b", "../b", "./b/../c", "b/"] {
+    for target in ["b", "../b", "./b/c", "b/"] {
         let index = ChunkIndex::parse(&index_of(vec![link("a/link", target)]), PACKAGE_LEN, Unix).unwrap();
         assert_eq!(index.files[0].symlink_target.as_deref(), Some(target));
     }
@@ -338,8 +343,14 @@ fn symlink_targets_stay_inside_the_package() {
         ("b//c", "absolute or has an empty segment"),
         ("../../b", "outside the package"),
         ("b/../../../c", "outside the package"),
+        // the name before `..` can be a link, and then the text does not say where the target is
+        ("./b/../c", "'..' after a name"),
+        ("b/..", "'..' after a name"),
         ("", "absolute or has an empty segment"),
         ("a\0", "NUL"),
+        ("a\nb", "line break"),
+        ("a\tb", "tab"),
+        (&"a".repeat(256), "too long"),
         (&"ab/".repeat(400), "too long"),
     ] {
         let message = reject(&index_of(vec![link("a/link", target)]), Unix);
