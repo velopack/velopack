@@ -366,10 +366,10 @@ The library only downloads: the updater builds, checks, applies and deletes upda
 - **`LegacyUpdater`**: with an updater that is older than the library (no `stage`, or none at all as with most `TestVelopackLocator`s) the
   whole package goes to `Root\.velopack-legacy` (Windows), else `{store}/apps/<AppId>/legacy`, and the `apply` command installs it. An elevated
   process never looks into the one in the store. The rules are those of `staging/legacy.rs`: a package that is there already is used
-  only when `VerifyPackageChecksumAsync` accepts it; on Windows the updater of the package is extracted over `Root\Update.exe` when the
-  folder is the one in the root (an updater that is too old to know `--rootDir` finds the app only from there), else beside the
-  package; `UpdateExe.Apply` passes `--rootDir`, `--storeDir` and `--packageDir` last, because such an updater reads no argument
-  after one that it does not know, and like the Rust library it passes no root to the `apply` command on Linux.
+  only when `VerifyPackageChecksumAsync` accepts it; on Windows the updater of the package is extracted when the app applies it, over
+  `Root\Update.exe` when the folder is the one in the root (an updater that is too old to know `--rootDir` finds the app only from
+  there), else beside the package; `UpdateExe.Apply` passes `--rootDir`, `--storeDir` and `--packageDir` last, because such an updater
+  reads no argument after one that it does not know, and like the Rust library it passes no root to the `apply` command on Linux.
 - **Start** (`VelopackApp.Run`): applies a pending update that is newer, deletes the folders of legacy mode when nothing in them is, and on
   the first run and once a day starts `sweep` with its output redirected, so its log does not get into the output of a console app.
   `.betaId` is in `apps/<AppId>/`; it is taken over from the old packages directory before the first sweep deletes that.

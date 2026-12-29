@@ -479,18 +479,14 @@ public partial class UpdateManagerTests
         Assert.Equal(1, source.WholeDownloads);
         Assert.Equal(app.Asset.Version, um.UpdatePendingRestart?.Version);
 
-        // on Windows the updater of the package has to install it, so it has taken the place of the installed one
-        Assert.Equal(VelopackRuntimeInfo.IsWindows, File.Exists(installedUpdater));
-        File.Delete(installedUpdater);
-
         // the package is downloaded again only when it is not the one of the feed
         await app.DownloadAsync(um);
         Assert.Equal(1, source.WholeDownloads);
-        File.Delete(installedUpdater);
         File.WriteAllText(package, "the release was published again");
         await app.DownloadAsync(um);
         Assert.Equal(2, source.WholeDownloads);
         Assert.Equal(app.Package, File.ReadAllBytes(package));
+        Assert.False(File.Exists(installedUpdater));
 
         // the places come last, for the updaters that do not know them
         locator = new RecordingLocator(app.Store, null, app.Root, app.Locator.UpdateExePath, app.Locator.Log);
@@ -499,6 +495,16 @@ public partial class UpdateManagerTests
         Assert.Equal(app.Locator.UpdateExePath, exe);
         Assert.Equal(["apply", "--package", package, .. RootArguments(app), "--packageDir", folder], args);
         Assert.Equal(0, locator.ExitCode);
+        if (VelopackRuntimeInfo.IsWindows) {
+            // the updater of the package has to install it, and takes the place of the installed one only now
+            Assert.Equal(app.ReadPackageFile("Squirrel.exe"), File.ReadAllBytes(app.Locator.UpdateExePath!));
+        }
+
+        // it is checked again when the app names the update of the feed
+        File.WriteAllText(package, "changed since");
+        Assert.Throws<ChecksumFailedException>(() => UpdateExe.Apply(locator, app.Asset, silent: true, 0, restart: true));
+        Assert.Single(locator.Started);
+        File.WriteAllBytes(package, app.Package);
 
         // a download of another process is not disturbed
         var updated = new TestVelopackLocator(InstalledApp.AppId, "1.0.0", app.Store, null, app.Root, null, null, app.Locator.Log);
@@ -529,7 +535,8 @@ public partial class UpdateManagerTests
         // outside the root the updater of the package is beside it, and the installed one stays
         var installedUpdater = File.ReadAllBytes(app.Locator.UpdateExePath!);
         await normal.DownloadAsync(app.Asset, _ => Task.CompletedTask, _ => throw new InvalidOperationException("It is there."));
-        Assert.Equal(Path.Combine(inStore, "Update.exe"), normal.GetUpdater(Path.Combine(inStore, app.Asset.FileName)));
+        Assert.Equal(Path.Combine(inStore, "Update.exe"), normal.PrepareUpdater(Path.Combine(inStore, app.Asset.FileName)));
+        Assert.Equal(app.ReadPackageFile("Squirrel.exe"), File.ReadAllBytes(Path.Combine(inStore, "Update.exe")));
         Assert.Equal(installedUpdater, File.ReadAllBytes(app.Locator.UpdateExePath!));
 
         // its own download is in the root

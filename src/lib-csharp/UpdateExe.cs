@@ -87,11 +87,16 @@ namespace Velopack
 
                 var package = legacy.FindPackage(toApply)
                     ?? throw new InvalidOperationException($"The update {toApply.Version} was not downloaded, or not for the installed version.");
+                // one that the start of the app found has no checksum of a feed
+                if (!string.IsNullOrEmpty(toApply.SHA1) || !string.IsNullOrEmpty(toApply.SHA256)) {
+                    UpdateManager.VerifyChecksumAsync(toApply, package).GetAwaiterResult();
+                }
+
                 args.AddRange(new[] { "apply", "--package", package });
                 // On Linux every updater finds the app from its own path, and those of vpk 1.0 and 1.1 do not find it in an AppImage file.
                 if (!VelopackRuntimeInfo.IsLinux) places.AddRange(new[] { "--rootDir", locator.RootAppDir! });
                 places.AddRange(new[] { "--packageDir", Path.GetDirectoryName(package)! });
-                updatePath = legacy.GetUpdater(package);
+                updatePath = legacy.PrepareUpdater(package);
             }
 
             if (waitPid > 0) {

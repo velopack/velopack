@@ -73,6 +73,24 @@ public class ZipPackageTests
     }
 
     [Fact]
+    public void UpdaterIsTheOneAtItsPlaceInThePackage()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var dir);
+        var file = Path.Combine(dir, "test.nupkg");
+        using (var zip = ZipFile.Open(file, ZipArchiveMode.Create)) {
+            foreach (var name in new[] { "tools/Squirrel.exe", "lib/app/NotSquirrel.exe", "lib/app/Squirrel.exe" }) {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(name);
+            }
+
+            using var manifest = new StreamWriter(zip.CreateEntry("App.nuspec").Open());
+            manifest.Write("<package><metadata><id>App</id><version>1.0.0</version></metadata></package>");
+        }
+
+        Assert.Equal("lib/app/Squirrel.exe"u8.ToArray(), new ZipPackage(file, loadUpdateExe: true).UpdateExeBytes);
+    }
+
+    [Fact]
     public void HasSameFilesAndDependenciesAsPackaging()
     {
         using var _1 = TempUtil.GetTempDirectory(out var tempDir);

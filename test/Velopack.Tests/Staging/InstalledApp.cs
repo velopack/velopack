@@ -92,7 +92,7 @@ internal sealed class InstalledApp : IDisposable
     private static string Manifest =>
         $"<package><metadata><id>{AppId}</id><version>0.9.0</version><mainExe>{AppId}</mainExe></metadata></package>";
 
-    private byte[] ReadPackageFile(string path)
+    public byte[] ReadPackageFile(string path)
     {
         using var zip = new ZipArchive(new MemoryStream(Package));
         using var stream = zip.GetEntry("lib/app/" + path)!.Open();

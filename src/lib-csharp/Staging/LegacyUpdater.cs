@@ -57,8 +57,7 @@ namespace Velopack.Staging
 
         /// <summary>
         /// Downloads the package of <paramref name="asset"/> with <paramref name="download"/>, which gets the path to write,
-        /// unless it is there already and <paramref name="verify"/> accepts it. On Windows its updater is extracted too, because
-        /// that one has to install it.
+        /// unless it is there already and <paramref name="verify"/> accepts it.
         /// </summary>
         public async Task DownloadAsync(VelopackAsset asset, Func<string, Task> verify, Func<string, Task> download)
         {
@@ -69,17 +68,6 @@ namespace Velopack.Staging
             }
 
             DeletePackagesExcept(package);
-            if (VelopackRuntimeInfo.IsWindows) {
-                // In the root it takes the place of the installed updater, because one that is too old to know --rootDir
-                // finds the app only from there. That one has just run, so antivirus can still hold it.
-                var updaterPath = folder == _folderInRoot ? StorePaths.OrNull(() => _locator.UpdateExePath) : Path.Combine(folder, "Update.exe");
-                try {
-                    var updater = new ZipPackage(package, loadUpdateExe: true).UpdateExeBytes;
-                    if (updater != null && updaterPath != null) IoUtil.Retry(() => File.WriteAllBytes(updaterPath, updater));
-                } catch (Exception ex) {
-                    _locator.Log.Error(ex, "Failed to extract the updater of the package.");
-                }
-            }
         }
 
         /// <summary> Whether the file is there and is the package: a release can be published again under the same name. </summary>
@@ -95,11 +83,28 @@ namespace Velopack.Staging
             }
         }
 
-        /// <summary> The updater that installs <paramref name="package"/>: the one that was extracted beside it, or the installed one. </summary>
-        public string? GetUpdater(string package)
+        /// <summary>
+        /// The updater that has to install <paramref name="package"/>: on Windows the one of the package, which this extracts, else
+        /// the installed one.
+        /// </summary>
+        public string? PrepareUpdater(string package)
         {
-            var extracted = Path.Combine(Path.GetDirectoryName(package)!, "Update.exe");
-            return File.Exists(extracted) ? extracted : StorePaths.OrNull(() => _locator.UpdateExePath);
+            var installed = StorePaths.OrNull(() => _locator.UpdateExePath);
+            if (!VelopackRuntimeInfo.IsWindows) return installed;
+
+            // In the root it takes the place of the installed updater, because one that is too old to know --rootDir
+            // finds the app only from there. Antivirus can hold that one for a moment after it has run.
+            var inRoot = _folderInRoot != null && PathUtil.IsFileInDirectory(package, _folderInRoot);
+            var updaterPath = inRoot ? installed : Path.Combine(Path.GetDirectoryName(package)!, "Update.exe");
+            try {
+                var updater = new ZipPackage(package, loadUpdateExe: true).UpdateExeBytes;
+                if (updater == null || updaterPath == null) return installed;
+                IoUtil.Retry(() => File.WriteAllBytes(updaterPath, updater));
+                return updaterPath;
+            } catch (Exception ex) {
+                _locator.Log.Error(ex, "Failed to extract the updater of the package.");
+                return installed;
+            }
         }
 
         private void DeletePackagesExcept(string package)

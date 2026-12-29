@@ -277,9 +277,14 @@ namespace Velopack
         /// <param name="release">The entry to check</param>
         /// <param name="filePathOverride">The path of the package, if it is not the one that was downloaded for an updater which is too old
         /// to prepare an update.</param>
-        protected internal virtual async Task VerifyPackageChecksumAsync(VelopackAsset release, string? filePathOverride = null)
+        protected internal virtual Task VerifyPackageChecksumAsync(VelopackAsset release, string? filePathOverride = null)
         {
-            var targetPackage = new FileInfo(filePathOverride ?? new LegacyUpdater(Locator).FindPackage(release) ?? release.FileName);
+            return VerifyChecksumAsync(release, filePathOverride ?? new LegacyUpdater(Locator).FindPackage(release) ?? release.FileName);
+        }
+
+        internal static async Task VerifyChecksumAsync(VelopackAsset release, string path)
+        {
+            var targetPackage = new FileInfo(path);
 
             if (!targetPackage.Exists) {
                 throw new ChecksumFailedException(targetPackage.FullName, "File doesn't exist.");
