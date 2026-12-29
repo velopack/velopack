@@ -1,8 +1,9 @@
 //! An installed app with an update that is ready for it, as a download leaves them.
 
 use super::package::*;
-use std::fs;
+use std::fs::{self, File};
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
 use tempfile::{tempdir, TempDir};
 use velopack::locator::VelopackLocator;
 use velopack::store::{self, Record};
@@ -30,6 +31,10 @@ pub fn prepare_update(app_id: &str) -> Update {
     let mut rng = Rng(7);
     let installed = random_tree(&mut rng, app_id, "1.0.0", 3);
     let root = install(&folder.join("apps"), app_id, &installed);
+    // An installed app is older than its update. The manifests of both versions have the same size, so only their times differ.
+    let manifest = store::manifest_path(&store::app_path(&root));
+    let a_minute_ago = SystemTime::now() - Duration::from_secs(60);
+    File::options().write(true).open(manifest).unwrap().set_modified(a_minute_ago).unwrap();
     let tree = next_version(&mut rng, app_id, "2.0.0", &installed);
     let package = pack(app_id, "2.0.0", &tree);
 
