@@ -668,10 +668,8 @@ internal static class ChunkE2E
     }
 
     /// <summary> The download prepared one update in the install folder, and kept nothing of what it was built from. </summary>
-    public static void AssertPrepared(string variant, string installDir)
+    public static void AssertPrepared(string installDir)
     {
-        // the Rust library still keeps an update in the packages folder
-        if (variant == Rust) return;
         var dir = Assert.Single(Directory.GetDirectories(installDir, ".velopack-*"));
         Assert.Equal(["current", "files.txt", "stubs", "updater"], Directory.GetFileSystemEntries(dir).Select(Path.GetFileName).Order());
         Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
@@ -755,7 +753,7 @@ public class WindowsChunkUpdateTests
 
         Assert.EndsWith(Environment.NewLine + "update: 3.0.0", run(["check", releaseDir]));
         run(["download", releaseDir]);
-        ChunkE2E.AssertPrepared(variant, installDir);
+        ChunkE2E.AssertPrepared(installDir);
         logger.Info($"TEST ({variant}): v3 prepared from ranges");
 
         // the rust testapp has no such command
@@ -814,7 +812,7 @@ public class WindowsChunkUpdateTests
 
         // a plain start with auto-apply applies what the download prepared
         ChunkE2E.Run(variant, installDir, ["download", releaseDir], logger);
-        ChunkE2E.AssertPrepared(variant, installDir);
+        ChunkE2E.AssertPrepared(installDir);
 
         WindowsTestHelper.RunNoCoverage(ChunkE2E.AppPath(variant, installDir), ["--autoupdate"], installDir, logger, exitCode: null);
         ChunkE2E.WaitForVersion(variant, installDir, "2.0.0", logger);
@@ -873,7 +871,7 @@ public class WindowsChunkUpdateHttpTests
         }
 
         ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
-        ChunkE2E.AssertPrepared(variant, installDir);
+        ChunkE2E.AssertPrepared(installDir);
 
         // the TestApp binaries are identical across versions, so only a sliver of the package goes over the wire
         long requested = ChunkE2E.AssertNupkgRequestsRangedOnly(server);
@@ -920,7 +918,7 @@ public class WindowsChunkUpdateHttpTests
 
         using var server = new StaticFileServer(releaseDir, logger);
         ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
-        ChunkE2E.AssertPrepared(variant, installDir);
+        ChunkE2E.AssertPrepared(installDir);
 
         long requested = ChunkE2E.AssertNupkgRequestsRangedOnly(server);
         logger.Info($"TEST: {requested} package bytes requested of {v2.Size}; {server.BodyBytesSent} body bytes sent");
@@ -972,7 +970,7 @@ public class WindowsChunkUpdateHttpTests
 
         using var server = new StaticFileServer(releaseDir, logger);
         ChunkE2E.Run(variant, installDir, ["download", server.BaseUrl], logger);
-        ChunkE2E.AssertPrepared(variant, installDir);
+        ChunkE2E.AssertPrepared(installDir);
         ChunkE2E.AssertNupkgRequestsRangedOnly(server);
         Assert.Contains(server.Requests, r => r.Path.EndsWith("releases.beta.json", StringComparison.Ordinal));
 
@@ -1014,7 +1012,7 @@ public class WindowsChunkUpdateHttpTests
 
         Assert.Contains(server.Requests, r => r.Path.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) && r.IsRanged);
         Assert.Contains(server.Requests, r => r.Path.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) && !r.IsRanged);
-        ChunkE2E.AssertPrepared(variant, installDir);
+        ChunkE2E.AssertPrepared(installDir);
 
         ChunkE2E.Run(variant, installDir, ["apply", server.BaseUrl], logger, exitCode: null);
         ChunkE2E.WaitForVersion(variant, installDir, "2.0.0", logger);
