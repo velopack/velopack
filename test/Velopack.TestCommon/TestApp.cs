@@ -152,29 +152,26 @@ public static class TestApp
     }
 
     /// <summary>
-    /// Packs the rust testapp (src/bins/src/testapp.rs) for win-x64 or win-x86. It has no .NET runtime dependency
-    /// and links src/win7-shims, so unlike TestApp its packages can also be installed on Windows 7.
+    /// Packs the rust testapp (src/bins/src/testapp.rs), by default for this OS. Windows packages can be made on every OS.
+    /// It has no .NET runtime dependency and links src/win7-shims, so unlike TestApp its packages can also be installed on
+    /// Windows 7.
     /// </summary>
-    public static void PackRustTestAppWindows(string id, string version, string testString, string releaseDir, ILogger logger,
-        RuntimeCpu arch = RuntimeCpu.x64)
+    public static void PackRustTestApp(string id, string version, string testString, string releaseDir, ILogger logger,
+        string? channel = null, RID? targetRid = null)
     {
-        var rustBinary = FindRustTestAppWindows(arch)
-            ?? throw new FileNotFoundException($"Rust testapp ({arch}) not found in {PathHelper.GetRustBuildOutputDir()}.");
+        targetRid ??= RID.Parse(VelopackRuntimeInfo.SystemRid);
+        var isWindows = targetRid.BaseRID == RuntimeOs.Windows;
+        var rustBinary = isWindows ? FindRustTestAppWindows(targetRid.Architecture) : PathHelper.GetRustAsset("testapp");
+        if (!File.Exists(rustBinary)) {
+            throw new FileNotFoundException(
+                $"Rust testapp for {targetRid} not found in {PathHelper.GetRustBuildOutputDir()}. Run 'cargo build -p velopack_bins' first.");
+        }
 
         using var _ = TempUtil.GetTempDirectory(out var packDir);
-        File.Copy(rustBinary, Path.Combine(packDir, "testapp.exe"));
+        var mainExe = isWindows ? "testapp.exe" : "testapp";
+        File.Copy(rustBinary, Path.Combine(packDir, mainExe));
         File.WriteAllText(Path.Combine(packDir, TestStringFileName), testString);
-
-        var options = new WindowsPackOptions {
-            EntryExecutableName = "testapp.exe",
-            ReleaseDir = new DirectoryInfo(releaseDir),
-            PackId = id,
-            TargetRuntime = RID.Parse($"win-{arch}"),
-            PackVersion = version,
-            PackDirectory = packDir,
-        };
-        var console = new BasicConsole(logger, new VelopackDefaults(false));
-        new WindowsPackCommandRunner(logger, console).Run(options).GetAwaiterResult();
+        Pack(targetRid, packDir, mainExe, id, version, releaseDir, logger, channel: channel);
     }
 
     /// <summary>
@@ -214,66 +211,61 @@ public static class TestApp
         try {
             PreparePublishDir(targetRid, testString, publishDir, logger, framework: framework);
             preparePublishDir?.Invoke(publishDir);
-
-            var console = new BasicConsole(logger, new VelopackDefaults(false));
-
-            if (targetRid.BaseRID == RuntimeOs.Windows) {
-                var options = new WindowsPackOptions {
-                    EntryExecutableName = "TestApp.exe",
-                    ReleaseDir = new DirectoryInfo(releaseDir),
-                    PackTitle = packTitle,
-                    PackId = id,
-                    TargetRuntime = targetRid,
-                    PackVersion = version,
-                    PackDirectory = publishDir,
-                    ReleaseNotes = releaseNotes,
-                    Channel = channel,
-                    AzureTrustedSignFile = azureTrustedSignFile,
-                    BuildMsi = buildMsi,
-                };
-                var runner = new WindowsPackCommandRunner(logger, console);
-                runner.Run(options).GetAwaiterResult();
-            } else if (targetRid.BaseRID == RuntimeOs.OSX) {
-                var options = new OsxPackOptions {
-                    EntryExecutableName = "TestApp",
-                    ReleaseDir = new DirectoryInfo(releaseDir),
-                    PackTitle = packTitle,
-                    PackId = id,
-                    TargetRuntime = targetRid,
-                    PackVersion = version,
-                    PackDirectory = publishDir,
-                    ReleaseNotes = releaseNotes,
-                    Channel = channel,
-                };
-                if (VelopackRuntimeInfo.IsOSX) {
-                    var runner = new OsxPackCommandRunner(logger, console);
-                    runner.Run(options).GetAwaiterResult();
-                } else {
-                    throw new PlatformNotSupportedException();
-                }
-            } else if (targetRid.BaseRID == RuntimeOs.Linux) {
-                var options = new LinuxPackOptions {
-                    EntryExecutableName = "TestApp",
-                    ReleaseDir = new DirectoryInfo(releaseDir),
-                    PackTitle = packTitle,
-                    PackId = id,
-                    TargetRuntime = targetRid,
-                    PackVersion = version,
-                    PackDirectory = publishDir,
-                    ReleaseNotes = releaseNotes,
-                    Channel = channel
-                };
-                var runner = new LinuxPackCommandRunner(logger, console);
-                runner.Run(options).GetAwaiterResult();
-            } else {
-                throw new PlatformNotSupportedException();
-            }
+            var mainExe = targetRid.BaseRID == RuntimeOs.Windows ? "TestApp.exe" : "TestApp";
+            Pack(targetRid, publishDir, mainExe, id, version, releaseDir, logger, releaseNotes, channel, packTitle, azureTrustedSignFile, buildMsi);
         } finally {
             try {
                 Directory.Delete(workDir, true);
             } catch {
                 // best effort — abandoned temp dirs are cleaned by the OS eventually
             }
+        }
+    }
+
+    private static void Pack(RID targetRid, string packDir, string mainExe, string id, string version, string releaseDir, ILogger logger,
+        string? releaseNotes = null, string? channel = null, string? packTitle = null, string? azureTrustedSignFile = null, bool buildMsi = false)
+    {
+        var console = new BasicConsole(logger, new VelopackDefaults(false));
+        if (targetRid.BaseRID == RuntimeOs.Windows) {
+            new WindowsPackCommandRunner(logger, console).Run(new WindowsPackOptions {
+                EntryExecutableName = mainExe,
+                ReleaseDir = new DirectoryInfo(releaseDir),
+                PackTitle = packTitle,
+                PackId = id,
+                TargetRuntime = targetRid,
+                PackVersion = version,
+                PackDirectory = packDir,
+                ReleaseNotes = releaseNotes,
+                Channel = channel,
+                AzureTrustedSignFile = azureTrustedSignFile,
+                BuildMsi = buildMsi,
+            }).GetAwaiterResult();
+        } else if (targetRid.BaseRID == RuntimeOs.OSX && VelopackRuntimeInfo.IsOSX) {
+            new OsxPackCommandRunner(logger, console).Run(new OsxPackOptions {
+                EntryExecutableName = mainExe,
+                ReleaseDir = new DirectoryInfo(releaseDir),
+                PackTitle = packTitle,
+                PackId = id,
+                TargetRuntime = targetRid,
+                PackVersion = version,
+                PackDirectory = packDir,
+                ReleaseNotes = releaseNotes,
+                Channel = channel,
+            }).GetAwaiterResult();
+        } else if (targetRid.BaseRID == RuntimeOs.Linux) {
+            new LinuxPackCommandRunner(logger, console).Run(new LinuxPackOptions {
+                EntryExecutableName = mainExe,
+                ReleaseDir = new DirectoryInfo(releaseDir),
+                PackTitle = packTitle,
+                PackId = id,
+                TargetRuntime = targetRid,
+                PackVersion = version,
+                PackDirectory = packDir,
+                ReleaseNotes = releaseNotes,
+                Channel = channel,
+            }).GetAwaiterResult();
+        } else {
+            throw new PlatformNotSupportedException();
         }
     }
 }

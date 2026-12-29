@@ -355,43 +355,6 @@ public class WindowsPackTests
         Assert.Throws<UserInfoException>(() => runner.Run(options).GetAwaiterResult());
     }
 
-    internal static async Task PackTestAppVariant(string variant, string id, string version, string testString, string releaseDir, ILogger logger)
-    {
-        if (variant == "csharp") {
-            await PackTestApp(id, version, testString, releaseDir, logger);
-        } else if (variant == "rust") {
-            await PackRustTestApp(id, version, testString, releaseDir, logger);
-        } else {
-            throw new ArgumentException($"Unknown variant: {variant}");
-        }
-    }
-
-    internal static async Task PackRustTestApp(string id, string version, string testString, string releaseDir, ILogger logger)
-    {
-        using var _ = TempUtil.GetTempDirectory(out var packDir);
-
-        var rustBinary = PathHelper.GetRustAsset("testapp.exe");
-        if (!File.Exists(rustBinary))
-            throw new FileNotFoundException($"Rust testapp not found at: {rustBinary}. Run 'cargo build -p velopack_bins' first.");
-        File.Copy(rustBinary, Path.Combine(packDir, "testapp.exe"));
-
-        File.WriteAllText(Path.Combine(packDir, "test_string.txt"), testString);
-
-        logger.Info($"TEST: Packing Rust testapp v{version} with test string '{testString}'");
-
-        var options = new WindowsPackOptions {
-            EntryExecutableName = "testapp.exe",
-            ReleaseDir = new DirectoryInfo(releaseDir),
-            PackId = id,
-            PackVersion = version,
-            TargetRuntime = RID.Parse("win-x64"),
-            PackDirectory = packDir,
-        };
-
-        var runner = WindowsTestHelper.GetPackRunner(logger);
-        await runner.Run(options);
-    }
-
     internal static async Task PackTestApp(string id, string version, string testString, string releaseDir, ILogger logger,
         string assemblyNameOverride = null, string mainExeSubfolder = null)
     {

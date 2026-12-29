@@ -28,20 +28,74 @@ public static class TestHelper
         }
     }
 
+    /// <summary> The records of the updates of an app in the directory of Velopack for this user. </summary>
+    public static string[] GetUpdateRecords(string id)
+    {
+        var updates = new DirectoryInfo(Path.Combine(StorePaths.GetDefaultStoreDir()!, "updates"));
+        if (!updates.Exists) return [];
+        return updates.GetFiles("*.json").Select(file => file.FullName).Where(IsOfApp).ToArray();
+
+        bool IsOfApp(string record)
+        {
+            try {
+                return ReadAllTextShared(record).Contains($"\"AppId\": \"{id}\"");
+            } catch (IOException) {
+                // the updater of another app deleted it just now
+                return false;
+            }
+        }
+    }
+
+    /// <summary> When an updater last removed what no app of this user needs. </summary>
+    public static DateTime GetTimeOfLastSweep() => File.GetLastWriteTimeUtc(Path.Combine(StorePaths.GetDefaultStoreDir()!, "sweep.stamp"));
+
+    /// <summary> What the libraries keep of an app in the directory of Velopack for this user. </summary>
+    public static string GetAppStateDir(string id) => StorePaths.GetAppDir(StorePaths.GetDefaultStoreDir()!, id);
+
+    /// <summary> The log of the updater of an app. </summary>
+    public static string GetUpdaterLogPath(string id)
+    {
+        var folder = VelopackRuntimeInfo.SystemOs switch {
+            RuntimeOs.Windows => StorePaths.GetDefaultStoreDir()!,
+            RuntimeOs.OSX => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs"),
+            _ => Path.GetTempPath(),
+        };
+        return Path.Combine(folder, $"velopack_{id}.log");
+    }
+
+    /// <summary> Where versions before 2.0 kept the packages of an app when they did not keep them in the install folder. </summary>
+    public static string GetOldPackagesDir(string id) => VelopackRuntimeInfo.SystemOs switch {
+        RuntimeOs.Windows => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), id, "packages"),
+        RuntimeOs.OSX => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", "velopack", id),
+        _ => Path.Combine("/var/tmp/velopack", id),
+    };
+
     /// <summary> Deletes what the libraries keep of an app outside of its install (best effort). </summary>
     public static void DeleteAppState(string id)
     {
-        // the last one is that of older versions of the libraries
-        var oldPackagesDir = VelopackRuntimeInfo.IsOSX
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", "velopack", id)
-            : Path.Combine("/var/tmp/velopack", id);
-        foreach (var dir in new[] { StorePaths.GetAppDir(StorePaths.GetDefaultStoreDir()!, id), oldPackagesDir }) {
-            try {
-                Directory.Delete(dir, true);
-            } catch {
-                // it is not there, or in use
-            }
+        try {
+            foreach (var record in GetUpdateRecords(id)) File.Delete(record);
+        } catch (IOException) {
+            // a sweep is at it
         }
+
+        IoUtil.DeleteFileOrDirectoryHard(GetAppStateDir(id), throwOnFailure: false);
+        IoUtil.DeleteFileOrDirectoryHard(GetOldPackagesDir(id), throwOnFailure: false);
+    }
+
+    /// <summary>
+    /// Waits until the updater has applied an update: it deletes the prepared directory in <paramref name="installDir"/> when
+    /// everything else is done. Nothing may be started in an install folder on Windows before that, not even to ask for the
+    /// version, because the updater stops whatever runs there and has to move the files.
+    /// </summary>
+    public static void WaitUntilApplied(string installDir)
+    {
+        WaitUntil(
+            () => {
+                var prepared = Directory.GetDirectories(installDir, ".velopack-*");
+                if (prepared.Length > 0) throw new TimeoutException($"The updater has not deleted {String.Join(", ", prepared)}.");
+            },
+            timeoutMs: 60_000);
     }
 
     private static readonly Random _random = Random.Shared;

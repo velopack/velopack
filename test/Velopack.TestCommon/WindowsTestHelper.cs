@@ -20,14 +20,6 @@ public static class WindowsTestHelper
         return new WindowsPackCommandRunner(logger, console);
     }
 
-    public static string GetLogFilePath(string appId)
-    {
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "velopack",
-            $"velopack_{appId}.log");
-    }
-
     public static string ReadFileWithRetry(string path, ILogger logger)
         => TestHelper.ReadFileWithRetry(path, logger);
 

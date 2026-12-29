@@ -46,7 +46,7 @@ public class CrossCompile
         void pack(string version, string testString)
         {
             if (variant == "rust") {
-                TestApp.PackRustTestAppWindows(id, version, testString, tempDir, logger, rid.Architecture);
+                TestApp.PackRustTestApp(id, version, testString, tempDir, logger, targetRid: rid);
             } else {
                 TestApp.PackTestApp(id, version, testString, tempDir, logger, targetRid: rid);
             }
