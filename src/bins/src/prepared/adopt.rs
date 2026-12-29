@@ -143,13 +143,17 @@ pub fn adopt(dir: &Path) -> Result<()> {
 /// The owner and the access list that a new folder and a new file get in `dir`. Windows works them out from what
 /// the folders above `dir` pass on, and they are the same at every depth below it.
 fn inherited(dir: &Path) -> Result<Inherited> {
-    let probe = dir.join(store::new_id());
-    fs::create_dir(&probe)?;
-    let folder = descriptor(&probe);
-    fs::remove_dir(&probe)?;
-    File::options().write(true).create_new(true).open(&probe)?;
-    let file = descriptor(&probe);
-    fs::remove_file(&probe)?;
+    // two names: a folder that antivirus still holds keeps its name for a while after it is removed
+    let (new_folder, new_file) = (dir.join(store::new_id()), dir.join(store::new_id()));
+    fs::create_dir(&new_folder)?;
+    let folder = descriptor(&new_folder);
+    let removed_folder = fs::remove_dir(&new_folder);
+    File::options().write(true).create_new(true).open(&new_file)?;
+    let file = descriptor(&new_file);
+    if let Err(e) = removed_folder.and(fs::remove_file(&new_file)) {
+        // what is left goes with the directory
+        warn!("Failed to remove what was created in {:?} to read its access list: {}", dir, e);
+    }
     Ok(Inherited {
         folder: folder?,
         file: file?,
