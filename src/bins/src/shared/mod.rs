@@ -1,4 +1,5 @@
 mod app_icon;
+pub mod failpoint;
 pub mod fastzip;
 mod remove_dir;
 pub mod runtime_arch;

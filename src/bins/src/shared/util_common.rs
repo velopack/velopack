@@ -25,6 +25,14 @@ pub fn operation_wait(wait: OperationWait) {
     }
 }
 
+/// Whether this process has an elevated token (Windows) or runs as root.
+pub fn is_elevated() -> bool {
+    #[cfg(windows)]
+    return process::is_current_process_elevated();
+    #[cfg(unix)]
+    return unsafe { libc::geteuid() } == 0;
+}
+
 pub fn retry_io<F, T, E>(op: F) -> Result<T, E>
 where
     F: Fn() -> Result<T, E>,

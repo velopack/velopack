@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod delta;
+pub mod prepared;
 pub mod setup_errors;
 pub mod shared;
 #[cfg(target_os = "windows")]

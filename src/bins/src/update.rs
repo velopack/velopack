@@ -10,6 +10,7 @@ use std::ffi::OsString;
 use std::{env, path::PathBuf};
 use velopack::locator::{auto_locate_app_manifest, LocationContext};
 use velopack::logging::*;
+use velopack::store;
 use velopack_bins::{shared::OperationWait, *};
 
 // Lets the x86/x64 build start on Windows 7 (see src/win7-shims).
@@ -53,6 +54,29 @@ fn root_command() -> Command {
         .arg(arg!(--elevatedChild "Internal: this process is the elevated child of apply-staged").hide(true))
         .arg(arg!([EXE_ARGS] "Arguments to pass to the started executable. Must be preceded by '--'.").required(false).last(true).num_args(0..).value_parser(value_parser!(OsString)))
     )
+    .subcommand(Command::new("stage")
+        .about("Builds the new version of the app in its prepared directory, from installed files and downloaded data")
+        .hide(true)
+        .arg(arg!(--parentPid <PID> "Exit as soon as the specified process exits").value_parser(value_parser!(u32)))
+        .arg(arg!(--whole "Build from the whole package instead of ranges of it"))
+    )
+    .subcommand(Command::new("apply-prepared")
+        .about("Applies an update that a download prepared")
+        .arg(arg!(--id <ID> "The id of the prepared update"))
+        .arg(arg!(--norestart "Do not restart the application after the update"))
+        .arg(arg!(--waitPid <PID> "Wait for the specified process to terminate before applying the update").value_parser(value_parser!(u32)))
+        .arg(arg!(--elevatedChild "Internal: this process is the elevated child of apply-prepared").hide(true))
+        .arg(arg!(--from <DIR> "Internal: the prepared directory to copy").hide(true).value_parser(value_parser!(PathBuf)))
+        .arg(arg!(--filesSha <HEX> "Internal: the checksum of the file list to copy").hide(true))
+        .arg(arg!(--baseStamp <STAMP> "Internal: the stamp of the app the update is for").hide(true))
+        .arg(arg!(--parentPid <PID> "Internal: the process that started this one").hide(true).value_parser(value_parser!(u32)))
+        .arg(arg!([EXE_ARGS] "Arguments to pass to the started executable. Must be preceded by '--'.").required(false).last(true).num_args(0..).value_parser(value_parser!(OsString)))
+    )
+    .subcommand(Command::new("sweep")
+        .about("Removes the updates and temporary files that nobody needs any more")
+        .hide(true)
+        .arg(arg!(--elevatedChild "Internal: repair the app in --rootDir, started elevated by another command").hide(true))
+    )
     .subcommand(Command::new("patch")
         .about("Applies a series of delta bundles to a base file")
         .arg(arg!(--old <FILE> "Base / old file to apply the patch to").required(true).value_parser(value_parser!(PathBuf)))
@@ -63,6 +87,7 @@ fn root_command() -> Command {
     .arg(arg!(-s --silent "Don't show any prompts / dialogs").global(true))
     .arg(arg!(--rootDir <PATH> "Override the default locator root directory").alias("root").global(true).value_parser(value_parser!(PathBuf)))
     .arg(arg!(--packageDir <PATH> "Override the default packages directory").global(true).value_parser(value_parser!(PathBuf)))
+    .arg(arg!(--storeDir <PATH> "Override the default Velopack directory of this user").global(true).value_parser(value_parser!(PathBuf)))
     .arg(arg!(-l --log <PATH> "Override the default log file location").global(true).value_parser(value_parser!(PathBuf)))
         // Legacy arguments should not be fully removed if it's possible to keep them
         // Reason being is clap.ignore_errors(true) is not 100%, and sometimes old args can trip things up.
@@ -232,6 +257,9 @@ fn main_inner() -> Result<()> {
     let result = match subcommand {
         "assemble" => assemble(location_context, subcommand_matches),
         "apply-staged" => apply_staged(location_context, subcommand_matches, &elevation_flags).map_err(|e| anyhow!("Apply-staged error: {}", e)),
+        "stage" => stage(&matches, subcommand_matches).map_err(|e| anyhow!("Stage error: {}", e)),
+        "apply-prepared" => apply_prepared(&matches, subcommand_matches).map_err(|e| anyhow!("Apply-prepared error: {}", e)),
+        "sweep" => sweep(&matches, subcommand_matches).map_err(|e| anyhow!("Sweep error: {:#}", e)),
         #[cfg(target_os = "windows")]
         "uninstall" => uninstall(location_context, subcommand_matches).map_err(|e| anyhow!("Uninstall error: {}", e)),
         #[cfg(target_os = "windows")]
@@ -357,6 +385,61 @@ fn apply_staged(context: LocationContext, matches: &ArgMatches, flags: &commands
     // The lock is acquired inside apply_staged_impl, after the self-elevation check (see `apply`).
     let _ = commands::apply_staged(&locator, staged, restart, wait, exe_args, commands::HookRunMode::All, &flags)?;
     Ok(())
+}
+
+/// The store this run works in: `--storeDir`, else the default one.
+fn get_store_dir(matches: &ArgMatches) -> Result<PathBuf> {
+    let store = match matches.get_one::<PathBuf>("storeDir") {
+        Some(dir) => dir.clone(),
+        None => store::default_store_dir()?,
+    };
+    store::check_owner(&store)?;
+    Ok(store)
+}
+
+fn stage(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
+    let root = matches.get_one::<PathBuf>("rootDir");
+    let parent_pid = sub_matches.try_get_one::<u32>("parentPid").unwrap_or(None);
+    let whole = get_flag_or_false(sub_matches, "whole");
+    info!("Command: Stage");
+    info!("    Parent Pid: {:?}", parent_pid);
+    info!("    Whole: {:?}", whole);
+
+    let (Some(root), Some(_)) = (root, parent_pid) else {
+        bail!("Missing required arguments. Please provide --rootDir and --parentPid.")
+    };
+    commands::stage(root, &get_store_dir(matches)?, whole)
+}
+
+fn apply_prepared(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
+    let root = matches.get_one::<PathBuf>("rootDir");
+    let id = sub_matches.get_one::<String>("id");
+    info!("Command: Apply-prepared");
+    info!("    Id: {:?}", id);
+    info!("    Restart: {:?}", !get_flag_or_false(sub_matches, "norestart"));
+    info!("    Wait: {:?}", get_op_wait(sub_matches));
+    info!("    Exe Args: {:?}", get_exe_args(sub_matches));
+    info!("    Elevated child: {:?}", get_flag_or_false(sub_matches, "elevatedChild"));
+
+    if root.is_none() || !id.is_some_and(|id| store::is_id(id)) {
+        bail!("Missing required arguments. Please provide --rootDir and --id.");
+    }
+    bail!("The apply-prepared command is not available yet.");
+}
+
+fn sweep(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
+    let root = matches.get_one::<PathBuf>("rootDir");
+    let elevated_child = get_flag_or_false(sub_matches, "elevatedChild");
+    info!("Command: Sweep");
+    info!("    Elevated child: {:?}", elevated_child);
+
+    if elevated_child {
+        let Some(root) = root else {
+            bail!("Missing required argument --rootDir.")
+        };
+        return commands::sweep_elevated_child(root);
+    }
+    commands::sweep(&get_store_dir(matches)?, root.map(|root| root.as_path()))
 }
 
 fn get_start_args(matches: &ArgMatches) -> (OperationWait, Option<&OsString>, Option<&OsString>, Option<Vec<OsString>>) {
@@ -612,6 +695,126 @@ fn test_cli_parse_assemble_with_global_flags() {
     let (staged, parent_pid) = get_assemble_args(matches.subcommand_matches("assemble").unwrap());
     assert_eq!(staged, Some(&PathBuf::from("C:\\x")));
     assert_eq!(parent_pid, None);
+}
+
+#[test]
+fn test_cli_parse_stage() {
+    let command = vec![
+        "Update.exe",
+        "--silent",
+        "stage",
+        "--rootDir",
+        "C:\\App",
+        "--storeDir",
+        "C:\\Store",
+        "--parentPid",
+        "4321",
+        "--whole",
+    ];
+    let matches = root_command().try_get_matches_from(command).unwrap();
+    assert!(get_flag_or_false(&matches, "silent"));
+    assert_eq!(matches.get_one::<PathBuf>("rootDir"), Some(&PathBuf::from("C:\\App")));
+    assert_eq!(matches.get_one::<PathBuf>("storeDir"), Some(&PathBuf::from("C:\\Store")));
+    let (name, sub) = matches.subcommand().unwrap();
+    assert_eq!(name, "stage");
+    assert_eq!(sub.try_get_one::<u32>("parentPid").unwrap(), Some(&4321));
+    assert!(get_flag_or_false(sub, "whole"));
+
+    let matches = root_command()
+        .try_get_matches_from(vec!["Update.exe", "stage", "--rootDir", "C:\\App"])
+        .unwrap();
+    let sub = matches.subcommand_matches("stage").unwrap();
+    assert_eq!(matches.get_one::<PathBuf>("storeDir"), None);
+    assert_eq!(sub.try_get_one::<u32>("parentPid").unwrap(), None);
+    assert!(!get_flag_or_false(sub, "whole"));
+}
+
+#[test]
+fn test_cli_parse_apply_prepared() {
+    let id = "0123456789abcdef0123456789abcdef";
+    let command = vec![
+        "Update.exe",
+        "apply-prepared",
+        "--id",
+        id,
+        "--rootDir",
+        "C:\\App",
+        "--storeDir",
+        "C:\\Store",
+        "--waitPid",
+        "77",
+        "--norestart",
+        "--silent",
+        "--",
+        "--restarted",
+        "value",
+    ];
+    let matches = root_command().try_get_matches_from(command).unwrap();
+    assert!(get_flag_or_false(&matches, "silent"));
+    assert_eq!(matches.get_one::<PathBuf>("rootDir"), Some(&PathBuf::from("C:\\App")));
+    assert_eq!(matches.get_one::<PathBuf>("storeDir"), Some(&PathBuf::from("C:\\Store")));
+    let (name, sub) = matches.subcommand().unwrap();
+    assert_eq!(name, "apply-prepared");
+    assert_eq!(sub.get_one::<String>("id").map(String::as_str), Some(id));
+    assert_eq!(get_op_wait(sub), OperationWait::WaitPid(77));
+    assert!(get_flag_or_false(sub, "norestart"));
+    assert!(!get_flag_or_false(sub, "elevatedChild"));
+    assert_eq!(get_exe_args(sub), Some(vec!["--restarted".into(), "value".into()]));
+
+    // what the elevated child gets: every path by argument, and no store
+    let command = vec![
+        "Update.exe",
+        "apply-prepared",
+        "--elevatedChild",
+        "--id",
+        id,
+        "--from",
+        "C:\\Store\\areas\\.velopack-0123456789abcdef0123456789abcdef",
+        "--filesSha",
+        "ABCDEF",
+        "--baseStamp",
+        "412:1766966400",
+        "--parentPid",
+        "4321",
+        "--rootDir",
+        "C:\\App",
+        "--norestart",
+        "--silent",
+    ];
+    let matches = root_command().try_get_matches_from(command).unwrap();
+    assert_eq!(matches.get_one::<PathBuf>("storeDir"), None);
+    let sub = matches.subcommand_matches("apply-prepared").unwrap();
+    assert!(get_flag_or_false(sub, "elevatedChild"));
+    assert_eq!(
+        sub.get_one::<PathBuf>("from"),
+        Some(&PathBuf::from("C:\\Store\\areas\\.velopack-0123456789abcdef0123456789abcdef"))
+    );
+    assert_eq!(sub.get_one::<String>("filesSha").map(String::as_str), Some("ABCDEF"));
+    assert_eq!(sub.get_one::<String>("baseStamp").map(String::as_str), Some("412:1766966400"));
+    assert_eq!(sub.try_get_one::<u32>("parentPid").unwrap(), Some(&4321));
+    assert_eq!(get_op_wait(sub), OperationWait::NoWait);
+}
+
+#[test]
+fn test_cli_parse_sweep() {
+    let command = vec!["Update.exe", "sweep", "--storeDir", "C:\\Store", "--rootDir", "C:\\App"];
+    let matches = root_command().try_get_matches_from(command).unwrap();
+    assert_eq!(matches.get_one::<PathBuf>("rootDir"), Some(&PathBuf::from("C:\\App")));
+    assert_eq!(matches.get_one::<PathBuf>("storeDir"), Some(&PathBuf::from("C:\\Store")));
+    let (name, sub) = matches.subcommand().unwrap();
+    assert_eq!(name, "sweep");
+    assert!(!get_flag_or_false(sub, "elevatedChild"));
+
+    // a sweep of the store alone, and the elevated repair of one root
+    let matches = root_command()
+        .try_get_matches_from(vec!["Update.exe", "sweep", "--storeDir", "C:\\Store"])
+        .unwrap();
+    assert_eq!(matches.get_one::<PathBuf>("rootDir"), None);
+    let matches = root_command()
+        .try_get_matches_from(vec!["Update.exe", "sweep", "--elevatedChild", "--rootDir", "C:\\App"])
+        .unwrap();
+    assert_eq!(matches.get_one::<PathBuf>("storeDir"), None);
+    assert!(get_flag_or_false(matches.subcommand_matches("sweep").unwrap(), "elevatedChild"));
 }
 
 #[test]

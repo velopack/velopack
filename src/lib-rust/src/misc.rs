@@ -2,7 +2,7 @@ use crate::Error;
 use rand::distr::{Alphanumeric, SampleString};
 use sha2::Digest;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Read, Write};
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -67,6 +67,27 @@ pub fn calculate_sha1_sha256<P: AsRef<Path>>(file: P) -> Result<(String, String)
     let sha1_hash = to_hex(&sha1.finalize());
 
     Ok((sha1_hash, sha256_hash))
+}
+
+/// Replaces the file at `path` with `contents` so that a crash leaves either the old or the new file: the contents are
+/// written to a sibling with a unique name, flushed to disk and renamed over `path`.
+pub fn replace_file(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let mut sibling = path.as_os_str().to_owned();
+    sibling.push(format!(".{}", uuid::Uuid::new_v4().simple()));
+    let written = File::options()
+        .write(true)
+        .create_new(true)
+        .open(&sibling)
+        .and_then(|mut file| {
+            file.write_all(contents)?;
+            file.sync_all()
+        })
+        // on Windows the rename fails while another process reads the file
+        .and_then(|()| retry_io(|| std::fs::rename(&sibling, path)));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&sibling);
+    }
+    written
 }
 
 #[cfg(target_os = "windows")]
@@ -259,6 +280,19 @@ mod tests {
         // verify they are uppercase hex (consistent with C# BitConverter.ToString)
         assert!(sha1.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_lowercase()));
         assert!(sha256.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_lowercase()));
+    }
+
+    #[test]
+    fn test_replace_file_leaves_only_the_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.json");
+        replace_file(&path, b"first").unwrap();
+        replace_file(&path, b"second").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"second");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        let missing_dir = dir.path().join("missing").join("file.json");
+        assert!(replace_file(&missing_dir, b"x").is_err());
     }
 
     #[test]

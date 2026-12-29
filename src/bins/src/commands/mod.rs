@@ -10,6 +10,12 @@ pub use patch::*;
 mod assemble;
 pub use assemble::*;
 
+mod stage;
+pub use stage::*;
+
+mod sweep;
+pub use sweep::*;
+
 mod apply_staged;
 pub use apply_staged::*;
 
