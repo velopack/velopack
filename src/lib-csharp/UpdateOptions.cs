@@ -22,11 +22,5 @@
         /// without having to reinstall the application.
         /// </summary>
         public string? ExplicitChannel { get; set; }
-
-        /// <summary>
-        /// Set to a negative number to always download the full update package, instead of only the parts of it that
-        /// differ from the installed version. Any other value has no effect.
-        /// </summary>
-        public int? MaximumDeltasBeforeFallback { get; set; }
     }
 }

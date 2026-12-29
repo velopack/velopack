@@ -83,9 +83,6 @@ namespace Velopack
         /// <summary> If true, UpdateManager should return the latest asset in the feed, even if that version is lower than the current version. </summary>
         protected bool ShouldAllowVersionDowngrade { get; }
 
-        /// <summary> If negative, the full update package is always downloaded (<see cref="UpdateOptions.MaximumDeltasBeforeFallback"/>). </summary>
-        protected int MaximumDeltasBeforeFallback { get; }
-
         /// <summary> Waits before a failed download is tried again. Tests replace this. </summary>
         internal Func<TimeSpan, CancellationToken, Task> RetryDelay { get; set; } = Task.Delay;
 
@@ -127,7 +124,6 @@ namespace Velopack
             Log = Locator.Log;
             Channel = options?.ExplicitChannel ?? DefaultChannel;
             ShouldAllowVersionDowngrade = options?.AllowVersionDowngrade ?? false;
-            MaximumDeltasBeforeFallback = options?.MaximumDeltasBeforeFallback ?? 10;
         }
 
         /// <inheritdoc cref="CheckForUpdatesAsync()"/>
@@ -224,7 +220,7 @@ namespace Velopack
 
             // a check that the app adds would not see an update that is made from parts of the package
             Func<VelopackAsset, string?, Task> verify = VerifyPackageChecksumAsync;
-            bool ranged = MaximumDeltasBeforeFallback >= 0 && verify.Method.DeclaringType == typeof(UpdateManager);
+            bool ranged = verify.Method.DeclaringType == typeof(UpdateManager);
             var downloader = new UpdateDownloader(Locator, Source) {
                 VerifyPackage = path => VerifyPackageChecksumAsync(targetRelease, path),
                 Delay = RetryDelay,

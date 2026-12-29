@@ -16,26 +16,12 @@
         public bool IsDowngrade { get; }
 
         /// <summary>
-        /// No longer used: <see cref="UpdateManager"/> leaves this null, because every update is made directly from the
-        /// installed version.
-        /// </summary>
-        public VelopackAsset? BaseRelease { get; }
-
-        /// <summary>
-        /// No longer used: <see cref="UpdateManager"/> leaves this empty, because every update is made directly from the
-        /// installed version.
-        /// </summary>
-        public VelopackAsset[] DeltasToTarget { get; } = new VelopackAsset[0];
-
-        /// <summary>
         /// Create a new instance of <see cref="UpdateInfo"/>
         /// </summary>
-        public UpdateInfo(VelopackAsset targetRelease, bool isDowngrade, VelopackAsset? deltaBaseRelease = null, VelopackAsset[]? deltasToTarget = null)
+        public UpdateInfo(VelopackAsset targetRelease, bool isDowngrade)
         {
             TargetFullRelease = targetRelease;
             IsDowngrade = isDowngrade;
-            BaseRelease = deltaBaseRelease;
-            DeltasToTarget = deltasToTarget ?? new VelopackAsset[0];
         }
 
         /// <summary>

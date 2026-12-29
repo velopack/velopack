@@ -174,14 +174,15 @@ public partial class UpdateManagerTests
     public async Task WholePackageIsTriedThreeTimes()
     {
         using var app = new InstalledApp(_output);
-        var source = new ScriptedSource(app.Asset, app.Package) {
+        var source = new ScriptedSource(app.Asset with { ChunkIndexSHA256 = null }, app.Package) {
             OnWhole = (attempt, bytes) => attempt switch {
                 1 => throw new IOException("reset"),
                 2 => new byte[bytes.Length],
                 _ => bytes,
             },
         };
-        var um = app.CreateManager(source, new UpdateOptions { MaximumDeltasBeforeFallback = -1 });
+        // a feed that an older vpk wrote does not say where the index of the package is
+        var um = app.CreateManager(source);
 
         await app.DownloadAsync(um);
         app.AssertReady(um);
