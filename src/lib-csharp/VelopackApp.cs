@@ -239,6 +239,7 @@ namespace Velopack
             // if we've not just been restarted via Velopack apply, and there is a local update available,
             // we should install it first.
             try {
+                UpdateExe.EnsureExecutable(locator);
                 var legacy = new LegacyUpdater(locator);
                 var pending = PendingUpdate.Find(locator)?.Asset ?? legacy.FindPending();
                 if (pending != null && pending.Version > myVersion) {

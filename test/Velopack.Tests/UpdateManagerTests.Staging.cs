@@ -423,6 +423,18 @@ public partial class UpdateManagerTests
     }
 
     [Fact]
+    public void StartMakesTheUpdaterExecutable()
+    {
+        Assert.SkipWhen(VelopackRuntimeInfo.IsWindows, "Windows has no such right");
+        using var app = new InstalledApp(_output);
+        var updater = app.Locator.UpdateExePath!;
+        const UnixFileMode executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+        File.SetUnixFileMode(updater, File.GetUnixFileMode(updater) & ~executable);
+        RunVelopackApp(app.Locator);
+        Assert.Equal(executable, File.GetUnixFileMode(updater) & executable);
+    }
+
+    [Fact]
     public void StartSweepsOncePerDay()
     {
         using var app = new InstalledApp(_output);

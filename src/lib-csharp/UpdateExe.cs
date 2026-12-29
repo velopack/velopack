@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using Velopack.Locators;
 using Velopack.Logging;
 using Velopack.Staging;
@@ -124,6 +125,26 @@ namespace Velopack
             locator.Process.StartProcess(updatePath!, args, workingDir, false);
             locator.Log.Info("Update.exe was started to apply updates.");
         }
+
+        /// <summary>
+        /// Makes the updater executable. The updater of macOS apps with Velopack 0.0.359 does not recognise a universal binary,
+        /// so it installs this version with an updater that cannot be started. No other library is that old.
+        /// </summary>
+        internal static void EnsureExecutable(IVelopackLocator locator)
+        {
+            const int X_OK = 1;
+            var updatePath = StorePaths.OrNull(() => locator.UpdateExePath);
+            if (VelopackRuntimeInfo.IsWindows || !File.Exists(updatePath) || access(updatePath!, X_OK) == 0) return;
+            if (chmod(updatePath!, Convert.ToInt32("755", 8)) != 0) {
+                locator.Log.Warn($"Failed to make '{updatePath}' executable, errno: {Marshal.GetLastWin32Error()}");
+            }
+        }
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int access(string path, int mode);
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int chmod(string path, int mode);
 
         /// <summary>
         /// Lets the updater delete what no app of this user needs any more: on the first run, and then once a day.
