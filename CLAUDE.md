@@ -199,6 +199,44 @@ update is pending** (a download put the target's newer updater there on purpose;
 - E2E and cross-compile tests that must prove the chunk path ran zero the Full assets' SHA1/SHA256 in the feed
   (`ReleaseFeedHelper.CorruptFullAssetChecksums` in TestCommon), so the silent full-download fallback cannot pass.
 
+### Store, records and prepared directories
+
+The replacement for the packages directory, built beside the engine described above. The store, the records, the guarded delete,
+recovery and `sweep` exist; `stage` and `apply-prepared` are stubs in `update.rs`, and no library uses any of it yet.
+
+- **Store** (`src/lib-rust/src/store.rs`): Windows `%LocalAppData%\velopack`, macOS `~/Library/Application Support/velopack`, Linux
+  `${XDG_STATE_HOME:-~/.local/state}/velopack`, or `--storeDir`. It holds `updates/<id>.json` (records), `areas/` (prepared directories
+  whose home may not be written), `apps/<AppId>/lock` (the one lock per app), `tmp/` (scratch) and `sweep.stamp`. On Linux/macOS the
+  update binary refuses a store that another user owns (`check_owner`: `sudo` that keeps `$HOME`).
+- **Record** (`store::Record`, format 1): `Format`, `AppId`, `Root`, `State` (`Downloading`, `Ready`, `Garbage`), `BaseStamp`,
+  `FilesSHA256`, `Asset`. Only the update binary writes records (`misc::replace_file`); libraries read them. Apps with different Velopack
+  versions share one store, so the format is a contract pinned by `test/fixtures/store-v1/`: a record with another `Format` and its
+  directory are left alone by everybody. `Root` is `store::resolve_root` (links resolved on Linux/macOS, compared ignoring case on
+  Windows/macOS). `BaseStamp` is `<size>:<mtime in whole seconds>` of the app's manifest file (Windows `current\sq.version`, macOS
+  `Contents/MacOS/sq.version`, Linux the AppImage file); an app is **complete** when that file exists, and a `Ready` record is
+  **pending** (`store::find_pending`) while its `BaseStamp` is the stamp of the installed app.
+- **Prepared directory** (`src/bins/src/prepared/`): `.velopack-<32 hex id>` at **home** (Windows inside the root, macOS/Linux in the
+  folder that contains it) or, only when creating it there is denied and the process is not elevated, in `{store}/areas`. The record is
+  written before the directory is created (`dir::create`) and deleted after the directory is gone (`dir::remove`), so no kill leaves a
+  directory without a record. `files.rs` is the `files.txt` list of a prepared tree: write, verify, copy by list.
+- **Deleting** goes through `dir::remove_dir` alone. It takes only an entry named exactly `.velopack-<32 hex>` that is a real directory
+  (never a link or junction; on Linux also a plain file), and an elevated process deletes with plain `std::fs::remove_dir_all`. The
+  guard: a directory that holds `old/` with its manifest while the app is not complete puts `old` back (`recover::restore`, on Windows
+  under `Root\.velopack_swap_lock`) and deletes nothing; otherwise the manifest in `old` is deleted first. A directory with such an
+  `old` and no known root (no record, beside the app on macOS) is left alone.
+- **`sweep --storeDir S [--rootDir R]`** (`commands/sweep.rs`, `prepared/sweep.rs`) never waits for a lock, and what fails is only
+  logged. With a root it recovers the app and deletes what older versions left (the packages directory at its default places, legacy
+  folders, `Update.exe.old`, and `*.nupkg`/`staged`/`VelopackTemp` in the store), never a folder that holds the store in use. Then,
+  per record and under the app lock (held: skipped): `Garbage` goes; `Downloading` goes when untouched for 30 days; `Ready` goes when
+  `BaseStamp` differs; a root that is gone while its folder exists makes any record garbage; with the folder gone too (disk not
+  connected) the record is kept. Directories without a record go after 30 days, in `areas` and at the home of the own root only. An
+  elevated process handles only the records of its own root and leaves `areas` alone. `sweep --elevatedChild --rootDir R` only recovers
+  inside `R` and opens no store.
+- **Tests**: `src/bins/tests/sweep.rs`. `elevated` and the current time are arguments of the `prepared` functions, so tests need neither
+  privileges nor old files. Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code
+  99), and `VELOPACK_TEST_STORE` replaces the default store. A test that runs the binary passes `--rootDir`: where tests run elevated
+  or as root, a sweep handles only the records of its own root.
+
 ### Update Flow
 
 1. **`VelopackApp.Run()`** executes at app startup. It handles fast-exit lifecycle hooks invoked by the update binary (`--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete`, `--veloapp-uninstall` — each with a version arg). These hooks have strict time limits (15-30s) and the process is killed if exceeded. It also auto-applies pending updates if a newer local package or ready staged tree exists, fires `OnFirstRun`/`OnRestarted` callbacks based on environment variables (`VELOPACK_FIRSTRUN`, `VELOPACK_RESTART`), and cleans up old packages.
