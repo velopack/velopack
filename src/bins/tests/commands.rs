@@ -221,6 +221,31 @@ pub fn test_patch_apply() {
     assert_eq!(expected_sha1, tmp_sha1);
 }
 
+/// The `patch` command of old libraries works in a scratch directory of the store, which it leaves empty.
+#[test]
+pub fn test_patch_command() {
+    let fixtures = find_fixtures();
+    let tmp_dir = tempdir().unwrap();
+    let store = tmp_dir.path().join("store");
+    let output = tmp_dir.path().join("Clowd-3.4.288-full.nupkg");
+    let mut patch = std::process::Command::new(env!("CARGO_BIN_EXE_update"));
+    patch.arg("patch").arg("--old").arg(fixtures.join("Clowd-3.4.287-full.nupkg"));
+    patch
+        .arg("--delta")
+        .arg(fixtures.join("Clowd-3.4.288-delta.nupkg"))
+        .arg("--output")
+        .arg(&output);
+    patch
+        .arg("--log")
+        .arg(tmp_dir.path().join("update.log"))
+        .env("VELOPACK_TEST_STORE", &store);
+    assert!(patch.output().unwrap().status.success());
+
+    let manifest = load_bundle_from_file(&output).unwrap().read_manifest().unwrap();
+    assert_eq!(manifest.version, semver::Version::parse("3.4.288").unwrap());
+    assert_eq!(fs::read_dir(store.join("tmp")).unwrap().count(), 0);
+}
+
 #[cfg(target_os = "windows")]
 #[test]
 #[serial_test::file_serial(shortcuts)]

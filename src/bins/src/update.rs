@@ -10,6 +10,7 @@ use std::ffi::OsString;
 use std::{env, path::PathBuf};
 use velopack::locator::{auto_locate_app_manifest, LocationContext};
 use velopack::logging::*;
+use velopack::scratch::ScratchDir;
 use velopack::store;
 use velopack_bins::{shared::OperationWait, *};
 
@@ -292,23 +293,8 @@ fn patch(_context: LocationContext, matches: &ArgMatches) -> Result<()> {
         bail!("Missing required arguments. Please provide --old, --delta, and --output.");
     }
 
-    let temp_dir = match auto_locate_app_manifest(LocationContext::IAmUpdateExe) {
-        Ok(locator) => locator.get_temp_dir_rand16(),
-        Err(_) => {
-            let mut temp_dir = std::env::temp_dir();
-            let rand = shared::random_string(16);
-            temp_dir.push("velopack_".to_owned() + &rand);
-            temp_dir
-        }
-    };
-
-    let result = commands::delta(old_file.unwrap(), deltas, &temp_dir, output_file.unwrap());
-    let _ = shared::remove_dir_all(temp_dir);
-
-    if let Err(e) = result {
-        bail!("Delta error: {}", e);
-    }
-    Ok(())
+    let scratch = ScratchDir::create_in(&store::default_store_dir()?.join("tmp"))?;
+    commands::delta(old_file.unwrap(), deltas, scratch.path(), output_file.unwrap()).map_err(|e| anyhow!("Delta error: {}", e))
 }
 
 fn get_exe_args(matches: &ArgMatches) -> Option<Vec<OsString>> {
