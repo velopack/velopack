@@ -21,6 +21,9 @@ internal interface IWindowsHost
     bool Exists(string path);
 
     void Delete(string path);
+
+    /// <summary> Copies a file of the host over another one. </summary>
+    void Copy(string from, string to);
 }
 
 internal static class WindowsHostExtensions
@@ -51,6 +54,8 @@ internal sealed class LocalWindowsHost : IWindowsHost
     public bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
     public void Delete(string path) => IoUtil.DeleteFileOrDirectoryHard(path);
+
+    public void Copy(string from, string to) => File.Copy(from, to, overwrite: true);
 }
 
 /// <summary>
@@ -136,6 +141,13 @@ internal sealed class SshWindowsHost : IWindowsHost
 
     public void Delete(string path) =>
         Shell($"if exist \"{path}\\*\" (rmdir /s /q \"{path}\") else if exist \"{path}\" (del /f /q \"{path}\")");
+
+    public void Copy(string from, string to)
+    {
+        var (exitCode, output) = Shell($"copy /y /b \"{from}\" \"{to}\"");
+        if (exitCode != 0)
+            throw new Exception($"copy of {from} to {to} failed ({exitCode}): {output}");
+    }
 
     private (int ExitCode, string StdOutput) Shell(string command)
     {

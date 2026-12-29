@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Velopack.Core;
 using Velopack.Packaging;
 using Velopack.Packaging.Unix;
@@ -214,6 +215,23 @@ public class CrossCompile
             pollDelayMs: 1000);
         Assert.EndsWith(artifactId + "-v2", host.RunAndThrowIfNonZero(appExe, "test").Trim());
         logger.Info($"TEST: {artifactId} updated to v2");
+
+        // An updater cannot overwrite itself while it runs, it can only rename itself. With another updater than the one
+        // of the package in its place, applying the package once more must put the one of the package there.
+        var packageName = Path.GetFileName(Directory.GetFiles(feedPath, "*-2.0.0-full.nupkg").Single());
+        using var _2 = TempUtil.GetTempDirectory(out var updaterDir);
+        var otherUpdater = Path.Combine(updaterDir, "other-updater.exe");
+        using (var package = ZipFile.OpenRead(Path.Combine(feedPath, packageName))) {
+            package.Entries.Single(e => e.FullName.EndsWith("Squirrel.exe")).ExtractToFile(otherUpdater);
+        }
+        File.AppendAllText(otherUpdater, "other");
+        var stagedUpdater = host.Stage(otherUpdater);
+        // the updater that applied the update may still be running
+        TestHelper.WaitUntil(() => host.Copy(stagedUpdater, appUpdate));
+        host.RunAndThrowIfNonZero(appUpdate, "apply", "--norestart", "--silent", "--package", host.Combine(feed, packageName));
+        Assert.True(host.Exists(host.Combine(appRoot, "Update.exe.old")), "The running updater was not renamed");
+        Assert.EndsWith("2.0.0", host.RunAndThrowIfNonZero(appExe, "version").Trim());
+        logger.Info($"TEST: {artifactId} replaced its running updater");
 
         // uninstall
         host.Run(appUpdate, "--uninstall", "--silent");
