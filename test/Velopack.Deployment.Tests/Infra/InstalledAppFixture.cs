@@ -144,7 +144,7 @@ public sealed class InstalledAppFixture
         var mountedBinDir = Path.Combine(tempDir, "mount", "usr", "bin");
         Directory.CreateDirectory(mountedBinDir);
         var updateNix = Path.Combine(mountedBinDir, "UpdateNix");
-        File.Move(PathHelper.CopyUpdateTo(mountedBinDir), updateNix);
+        PathHelper.CopyUpdateTo(updateNix);
         var manifestPath = Path.Combine(mountedBinDir, "sq.version");
         File.Copy(Directory.GetFiles(packageDir, "*.nuspec").Single(), manifestPath);
         return new LocatorSpec(appImage, updateNix, storeDir, manifestPath, mountedBinDir, IsPortable: true);

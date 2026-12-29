@@ -20,7 +20,7 @@ internal sealed class InstalledApp : IDisposable
     private static readonly Lazy<string> SharedLinuxDir = new(() => {
         TempUtil.GetTempDirectory(out var dir);
         var bin = Directory.CreateDirectory(Path.Combine(dir, "usr", "bin")).FullName;
-        CopyUpdater(Path.Combine(bin, "UpdateNix"));
+        PathHelper.CopyUpdateTo(Path.Combine(bin, "UpdateNix"));
         File.WriteAllText(Path.Combine(bin, CoreUtil.SpecVersionFileName), Manifest);
         return bin;
     });
@@ -78,7 +78,7 @@ internal sealed class InstalledApp : IDisposable
             File.WriteAllText(Path.Combine(appDir, CoreUtil.SpecVersionFileName), Manifest);
         }
 
-        if (!VelopackRuntimeInfo.IsLinux) CopyUpdater(updateExe);
+        if (!VelopackRuntimeInfo.IsLinux) PathHelper.CopyUpdateTo(updateExe);
         var large = ReadPackageFile(largeFile);
         Array.Clear(large, 0, 1000);
         var installedPath = VelopackRuntimeInfo.IsLinux ? Root : Path.Combine(VelopackRuntimeInfo.IsOSX ? Root : appDir, largeFile);
@@ -91,19 +91,6 @@ internal sealed class InstalledApp : IDisposable
 
     private static string Manifest =>
         $"<package><metadata><id>{AppId}</id><version>0.9.0</version><mainExe>{AppId}</mainExe></metadata></package>";
-
-    private static void CopyUpdater(string path)
-    {
-        string[] names = VelopackRuntimeInfo.SystemOs switch {
-            RuntimeOs.Windows => ["update.exe"],
-            RuntimeOs.OSX => ["update", "UpdateMac"],
-            _ => ["update", $"UpdateNix_{VelopackRuntimeInfo.SystemArch}"],
-        };
-        var built = names.Select(name => PathHelper.GetRustAsset(name)).FirstOrDefault(File.Exists)
-            ?? throw new FileNotFoundException("The updater was not built. Run 'cargo build' (on Windows with '--features windows') first.");
-        File.Copy(built, path);
-        if (!VelopackRuntimeInfo.IsWindows) Chmod.ChmodFileAsExecutable(path);
-    }
 
     private byte[] ReadPackageFile(string path)
     {

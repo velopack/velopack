@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using Velopack;
+using Velopack.Core;
 
 public static class PathHelper
 {
@@ -60,33 +61,18 @@ public static class PathHelper
         return newPath;
     }
 
-    public static string CopyUpdateTo(string dir)
+    /// <summary> Copies the update binary of this OS to <paramref name="path"/>. CI has it under the name it is released with. </summary>
+    public static void CopyUpdateTo(string path)
     {
-        static string GetUpdatePath()
-        {
-            if (VelopackRuntimeInfo.IsWindows && File.Exists(GetRustAsset("update.exe"))) {
-                return GetRustAsset("update.exe");
-            }
-
-            if (VelopackRuntimeInfo.IsLinux && File.Exists(GetRustAsset("UpdateNix"))) {
-                return GetRustAsset("UpdateNix");
-            }
-
-            if (VelopackRuntimeInfo.IsOSX && File.Exists(GetRustAsset("UpdateMac"))) {
-                return GetRustAsset("UpdateMac");
-            }
-
-            if (!VelopackRuntimeInfo.IsWindows && File.Exists(GetRustAsset("update"))) {
-                return GetRustAsset("update");
-            }
-
-            throw new FileNotFoundException("update.exe not found");
-        }
-
-        var path = GetUpdatePath();
-        var newPath = Path.Combine(dir, Path.GetFileName(path));
-        File.Copy(path, newPath);
-        return newPath;
+        string[] names = VelopackRuntimeInfo.SystemOs switch {
+            RuntimeOs.Windows => ["update.exe"],
+            RuntimeOs.OSX => ["update", "UpdateMac"],
+            _ => ["update", $"UpdateNix_{VelopackRuntimeInfo.SystemArch}"],
+        };
+        var built = names.Select(name => GetRustAsset(name)).FirstOrDefault(File.Exists)
+            ?? throw new FileNotFoundException("The updater was not built. Run 'cargo build' (on Windows with '--features windows') first.");
+        File.Copy(built, path);
+        Chmod.ChmodFileAsExecutable(path);
     }
 
     public static string GetTestRoot()
