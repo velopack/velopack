@@ -483,13 +483,19 @@ fn the_update_binary_applies_what_the_library_downloaded() {
 #[test]
 fn the_start_of_an_app_lets_the_update_binary_clean_up() {
     let app = app();
+    // the time of a directory can be set only where a directory opens like a file
+    #[cfg(unix)]
     let leftover = dir::home(&app.root).unwrap().join(dir::dir_name(&"a".repeat(32)));
-    fs::create_dir_all(&leftover).unwrap();
-    let long_ago = SystemTime::now() - Duration::from_secs(40 * 24 * 60 * 60);
-    File::open(&leftover).unwrap().set_modified(long_ago).unwrap();
+    #[cfg(unix)]
+    {
+        fs::create_dir_all(&leftover).unwrap();
+        let long_ago = SystemTime::now() - Duration::from_secs(40 * 24 * 60 * 60);
+        File::open(&leftover).unwrap().set_modified(long_ago).unwrap();
+    }
 
     VelopackApp::build().set_locator(app.config()).set_args(Vec::new()).run();
     wait_until("the sweep did not run", || app.store.join("sweep.stamp").exists());
+    #[cfg(unix)]
     assert!(!leftover.exists(), "the sweep left a directory that nobody needs");
     assert!(app.store.join("apps").join(APP).join(".betaId").exists());
 }
