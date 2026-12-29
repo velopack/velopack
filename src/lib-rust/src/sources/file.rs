@@ -23,6 +23,22 @@ impl FileSource {
         let path = path.as_ref();
         FileSource { path: PathBuf::from(path) }
     }
+
+    /// The file of `asset`. The feed can name one in a folder below the directory, but none outside of it.
+    fn asset_path(&self, asset: &VelopackAsset) -> Result<PathBuf, Error> {
+        #[cfg(windows)]
+        let name = &asset.FileName.replace('\\', "/");
+        #[cfg(not(windows))]
+        let name = &asset.FileName;
+        match names::check_path(name, names::PathRules::NATIVE) {
+            Ok(()) => Ok(self.path.join(&asset.FileName)),
+            Err(e) => Err(Error::NotSupported(format!(
+                "The package is not in the directory '{}': {}",
+                self.path.display(),
+                e
+            ))),
+        }
+    }
 }
 
 impl UpdateSource for FileSource {
@@ -37,7 +53,7 @@ impl UpdateSource for FileSource {
     }
 
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error> {
-        let asset_path = self.path.join(&asset.FileName);
+        let asset_path = self.asset_path(asset)?;
         info!("About to copy from file '{:?}' to file '{:?}'", asset_path, local_file);
         if let Some(progress_sender) = &progress_sender {
             let _ = progress_sender.send(50);
@@ -50,7 +66,7 @@ impl UpdateSource for FileSource {
     }
 
     fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
-        let asset_path = self.path.join(&asset.FileName);
+        let asset_path = self.asset_path(asset)?;
         let mut file = File::open(&asset_path).map_err(|e| match e.kind() {
             // to try again does not help
             ErrorKind::NotFound => Error::NotSupported(format!("The file '{:?}' does not exist.", asset_path)),

@@ -189,11 +189,15 @@ fn is_plain_win32_name(name: &str) -> bool {
 /// Reduces an asset's FileName from a release feed to a name that is safe to store directly in a folder of
 /// Velopack. Only the last path segment is kept, so `1.2.0/App-1.2.0-full.nupkg`,
 /// `https://cdn.example.com/App-1.2.0-full.nupkg` and `../../App-1.2.0-full.nupkg` all become
-/// `App-1.2.0-full.nupkg`, and characters the OS does not allow in file names are replaced with `_`.
+/// `App-1.2.0-full.nupkg`, and characters the OS does not allow in file names are replaced with `_`. What is left is
+/// always the name of a file: `_` for nothing, `.` and `..`.
 /// This mirrors `PathUtil.GetSafeFilename` in the C# library (`Path.GetFileName` followed by
 /// `Path.GetInvalidFileNameChars` replacement) so that both libraries pick the same local file for an asset.
 pub fn get_safe_filename(file_name: &str) -> String {
     let name = file_name.rsplit(is_path_separator).next().unwrap_or("");
+    if matches!(name, "" | "." | "..") {
+        return "_".to_owned();
+    }
     name.chars()
         .map(|c| {
             if is_invalid_filename_char(c) {
@@ -274,7 +278,13 @@ mod tests {
     #[test]
     fn test_get_safe_filename_keeps_plain_names() {
         assert_eq!(get_safe_filename("App-1.0.0-full.nupkg"), "App-1.0.0-full.nupkg");
-        assert_eq!(get_safe_filename(""), "");
+    }
+
+    #[test]
+    fn test_get_safe_filename_is_always_the_name_of_a_file() {
+        for name in ["", ".", "..", "releases/", "a/.", "a/..", "../.."] {
+            assert_eq!(get_safe_filename(name), "_", "{name}");
+        }
     }
 
     #[test]
