@@ -223,11 +223,15 @@ public class ChunkIndexWriterTests
         // paths that differ by more than ASCII case are accepted by this rule
         ChunkIndexBuilder.AssignDispositions(["lib/Foo.dll", "lib/Foo2.dll"]);
 
-        if (!VelopackRuntimeInfo.IsWindows) {
-            using var _1 = TempUtil.GetTempDirectory(out var packDir);
-            ChunkTestTree.WriteFile(packDir, "Foo.dll", new byte[10]);
-            ChunkTestTree.WriteFile(packDir, "foo.dll", new byte[10]);
+        // the same on disk. Case sensitivity belongs to the file system, not the OS (macOS is usually case-insensitive):
+        // where the second write lands in the first file there is no duplicate to reject, and the dir must index as one file
+        using var _1 = TempUtil.GetTempDirectory(out var packDir);
+        ChunkTestTree.WriteFile(packDir, "Foo.dll", new byte[10]);
+        ChunkTestTree.WriteFile(packDir, "foo.dll", new byte[10]);
+        if (Directory.GetFiles(packDir).Length == 2) {
             Assert.Throws<UserInfoException>(() => ChunkIndexBuilder.Build(packDir));
+        } else {
+            Assert.Equal("Foo.dll", Assert.Single(ChunkIndexBuilder.Build(packDir).Files).Path, ignoreCase: true);
         }
     }
 
