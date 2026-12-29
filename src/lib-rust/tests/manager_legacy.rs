@@ -330,6 +330,8 @@ fn the_start_of_the_app_leaves_the_package_of_a_running_download() {
     fs::create_dir_all(&packages).unwrap();
     let partial = packages.join("Test.Squirrel-App-2.0.0-full.partial");
     fs::write(&partial, "half a package").unwrap();
+    // no sweep is due: on macOS a process that is being started holds the locks of this one for a moment
+    fs::write(config.PackagesDir.join("sweep.stamp"), "").unwrap();
 
     let lock = velopack::store::try_lock_app(&config.PackagesDir, APP).unwrap();
     start_app(&config);
