@@ -3,6 +3,7 @@
 use super::apply_prepared::{discard, lock_app};
 use super::{stage_bundle, HookRunMode};
 use crate::delta::stage::{package_error, Invalid};
+use crate::dialogs::progress::ProgressReporter;
 use crate::prepared::{dir, files, recover};
 use crate::shared::{self, swap_windows};
 use crate::{dialogs, windows};
@@ -64,7 +65,18 @@ pub fn apply_package_impl(locator: &VelopackLocator, package: &PathBuf, hook_mod
 fn stage_package(store: &Path, root: &Path, package: &Path, elevated: bool) -> Result<(String, Record, PathBuf)> {
     let mut bundle = bundle::load_bundle_from_file(package).map_err(package_error)?;
     let manifest = bundle.read_manifest().map_err(package_error)?;
-    stage_bundle(store, root, &manifest, &bundle, elevated, &|_| {})
+    // the app has exited by now, and this takes as long as the package is large
+    with_progress(&manifest, |reporter| {
+        stage_bundle(store, root, &manifest, &bundle, elevated, &|p| reporter.set_progress(p))
+    })
+}
+
+/// Runs `work` while the progress dialog of the update to the version of `manifest` is open.
+fn with_progress<T>(manifest: &Manifest, work: impl FnOnce(&dyn ProgressReporter) -> T) -> T {
+    let reporter = dialogs::progress::show_apply_progress(&manifest.title, &manifest.version.to_string());
+    let result = work(reporter.as_ref());
+    reporter.close();
+    result
 }
 
 fn prepared<'a>(root: &'a Path, id: &'a str, dir: &'a Path, record: &'a Record) -> Prepared<'a> {
@@ -154,7 +166,11 @@ fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_m
         // a copy that was killed left goes first.
         dir::remove_dir(&dir, Some(root), elevated)?;
         info!("Copying the update from {:?} to {:?}.", update.from, dir);
-        files::copy(update.from, &dir, update.files_sha)?
+        // the manifest there is not checked yet: only the dialog takes its words from it
+        with_progress(&manifest_of(update.from)?, |reporter| {
+            reporter.set_indeterminate();
+            files::copy(update.from, &dir, update.files_sha)
+        })?
     };
     let manifest = manifest_of(&dir)?;
     let new_locator = locator.clone_self_with_new_manifest(&manifest);
@@ -170,9 +186,8 @@ fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_m
         bail!("Stopping apply. Pre-requisites are missing and user cancelled.");
     }
 
-    let reporter = dialogs::progress::show_apply_progress(&new_locator.get_manifest_title(), &new_locator.get_manifest_version_full_string());
-    reporter.set_indeterminate();
-    let replaced = (|| -> Result<()> {
+    with_progress(&manifest, |reporter| -> Result<()> {
+        reporter.set_indeterminate();
         if hook_mode == HookRunMode::All {
             windows::run_hook(locator, constants::HOOK_CLI_OBSOLETE, 15);
         }
@@ -193,9 +208,7 @@ fn replace(locator: &VelopackLocator, update: &Prepared, _lock: LockFile, hook_m
             windows::create_or_update_manifest_lnks(&new_locator, Some(locator));
         }
         Ok(())
-    })();
-    reporter.close();
-    replaced?;
+    })?;
     Ok(new_locator)
 }
 
