@@ -136,6 +136,11 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 On bash, `{{file}}` is replaced with `'\''`-escaped single-quoted paths, closing any `"`/`'` string the
 placeholder sits in so each path stays one word. Do not reintroduce template escaping.
 
+**`--packTitle` / `--packAuthors` are free text**: escape them for whatever they are written into (XML in the nuspec,
+single quotes in the macOS postinstall script, `\\` in the `.desktop` file, `$$` in WiX sources). A Windows title also
+names the launcher stub, so `WindowsPackOptionsValidator` rejects titles which are not valid Windows file names.
+`PackTitleTests` packs special characters for every target OS; add new uses of the title there.
+
 ## Dialogs (src/l18n, xdialog 4)
 
 All Setup/Update dialogs go through `velopack_l18n` (`dialogs.rs`, `progress.rs`) on xdialog 4. At startup the

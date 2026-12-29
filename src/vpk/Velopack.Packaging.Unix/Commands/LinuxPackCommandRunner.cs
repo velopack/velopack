@@ -69,14 +69,16 @@ public class LinuxPackCommandRunner : PackageBuilder<LinuxPackOptions, LinuxPack
             // https://specifications.freedesktop.org/desktop-entry-spec/desktop-entry-spec-1.0.html
             mainExeName = mainExeName.Replace(" ", "\\s");
 
+            var desktopTitle = EscapeDesktopEntryString(GetEffectiveTitle());
+
             File.WriteAllText(
                 Path.Combine(dir.FullName, Options.PackId + ".desktop"),
                 $"""
                     [Desktop Entry]
                     Type=Application
-                    Name={Options.PackTitle ?? Options.PackId}
+                    Name={desktopTitle}
                     X-AppImage-Version={Options.PackVersion}
-                    Comment={Options.PackTitle ?? Options.PackId} {Options.PackVersion}
+                    Comment={desktopTitle} {Options.PackVersion}
                     Icon={Options.PackId}
                     Exec={mainExeName}
                     StartupWMClass={Options.PackId}
@@ -99,6 +101,11 @@ public class LinuxPackCommandRunner : PackageBuilder<LinuxPackOptions, LinuxPack
         progress(100);
         return Task.FromResult(dir.FullName);
     }
+
+    // In desktop entry strings a backslash starts an escape sequence and a line break ends the value.
+    // https://specifications.freedesktop.org/desktop-entry-spec/latest/value-types.html
+    private static string EscapeDesktopEntryString(string value)
+        => value.Replace("\\", "\\\\").Replace("\r", "\\r").Replace("\n", "\\n");
 
     protected override string[] GetMainExeSearchPaths(string packDirectory, string mainExeName)
     {

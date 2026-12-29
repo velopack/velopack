@@ -106,8 +106,10 @@ public class WindowsInstallTests
         logger.Info("TEST: uninstalled / complete");
     }
 
-    [Fact]
-    public void PackBuildsPackageWhichIsInstallable()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Hello & App's $(id) 100% 日本語 🚀")]
+    public void PackBuildsPackageWhichIsInstallable(string title)
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
 
@@ -130,6 +132,7 @@ public class WindowsInstallTests
             ReleaseDir = new DirectoryInfo(tmpReleaseDir),
             PackId = id,
             PackVersion = version,
+            PackTitle = title,
             TargetRuntime = RID.Parse("win-x64"),
             PackDirectory = tmpOutput,
             Shortcuts = "Desktop,StartMenuRoot",
@@ -163,8 +166,8 @@ public class WindowsInstallTests
             Assert.Equal(appPath, lnk.Target);
         }
 
-        var startLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", id + ".lnk");
-        var desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), id + ".lnk");
+        var startLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", (title ?? id) + ".lnk");
+        var desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), (title ?? id) + ".lnk");
         CheckShortcut(startLnk);
         CheckShortcut(desktopLnk);
 
@@ -174,6 +177,7 @@ public class WindowsInstallTests
         using (var key = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Default)
                    .CreateSubKey(uninstallRegSubKey + "\\" + id, RegistryKeyPermissionCheck.ReadWriteSubTree)) {
             installDate = key.GetValue("InstallDate") as string;
+            Assert.Equal(title ?? id, (key.GetValue("DisplayName") as string).Trim('\0'));
         }
 
         var date = DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);

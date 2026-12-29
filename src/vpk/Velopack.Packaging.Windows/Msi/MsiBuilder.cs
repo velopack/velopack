@@ -34,7 +34,10 @@ public static class MsiBuilder
 
         var templateContent = GetResourceContent("MsiTemplate.hbs");
         var template = Handlebars.Compile(templateContent);
-        return template(data);
+
+        // The WiX preprocessor expands $(...) in our values (eg. a pack title), and reads $$ as a literal $.
+        // The template itself does not use any preprocessor variables.
+        return template(data).Replace("$", "$$");
     }
 
     private static string GetPlainTextMessage(string? filePath)

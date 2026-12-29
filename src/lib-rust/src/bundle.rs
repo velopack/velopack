@@ -690,3 +690,26 @@ Notes with special chars: & < > " '
     assert_eq!(manifest.channel, "stable");
     assert!(manifest.release_notes.contains("& < > \" '"));
 }
+
+#[test]
+fn test_read_manifest_unescapes_title() {
+    // the escaping written by vpk (PackageBuilder.GenerateNuspecContent) for: a & b < c > "d" 'e' ]]> &amp; $(id) é 日本 🚀
+    let title = "a &amp; b &lt; c &gt; &quot;d&quot; &apos;e&apos; ]]&gt; &amp;amp; $(id) é 日本 🚀";
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
+<metadata>
+<id>TestApp</id>
+<title>{title}</title>
+<authors>Smith &amp; Sons</authors>
+<version>1.0.0</version>
+<mainExe>a &amp; b.exe</mainExe>
+</metadata>
+</package>"#
+    );
+
+    let manifest = read_manifest_from_string(&xml).unwrap();
+    assert_eq!(manifest.title, "a & b < c > \"d\" 'e' ]]> &amp; $(id) é 日本 🚀");
+    assert_eq!(manifest.authors, "Smith & Sons");
+    assert_eq!(manifest.main_exe, "a & b.exe");
+}

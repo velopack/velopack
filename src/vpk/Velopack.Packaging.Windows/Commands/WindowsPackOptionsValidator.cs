@@ -10,6 +10,8 @@ public sealed class WindowsPackOptionsValidator : PackOptionsValidator<WindowsPa
     public WindowsPackOptionsValidator()
     {
         RuleFor(x => x.EntryExecutableName).MustHaveExtension(".exe");
+        // names the launcher stub, and the shortcuts in an msi
+        RuleFor(x => x.PackTitle).MustBeValidWindowsFileName().When(x => !x.NoStub || x.BuildMsi);
         RuleFor(x => x.Icon).MustHaveExtension(".ico");
         RuleFor(x => x.SplashImage).MustBeExistingFile();
         RuleFor(x => x.SignParallel).InclusiveBetween(1, 1000);
