@@ -39,7 +39,20 @@ fn app_with_update_to(version: &str) -> App {
     let tmp = tempdir().unwrap();
     let folder = store::resolve_root(tmp.path());
     let mut rng = Rng(11);
-    let installed = random_tree(&mut rng, APP, "1.0.0", 4);
+    let mut installed = random_tree(&mut rng, APP, "1.0.0", 4);
+    let mut tree = next_version(&mut rng, APP, version, &installed);
+    // Most of the app is one file that no version changes. Without it, all that could be reused can be in gaps that are
+    // too small to be left out of a request. An AppImage has a single file, and that is large enough.
+    if !cfg!(target_os = "linux") {
+        let path = if cfg!(target_os = "macos") {
+            "Contents/Resources/large.bin"
+        } else {
+            "large.bin"
+        };
+        let large = Item::File(rng.bytes(300_000));
+        installed.insert(path.to_owned(), large.clone());
+        tree.insert(path.to_owned(), large);
+    }
     let root = install(&folder.join("apps"), APP, &installed);
     // an installed app is older than its update, and so is its manifest
     let manifest = store::manifest_path(&store::app_path(&root));
@@ -48,7 +61,6 @@ fn app_with_update_to(version: &str) -> App {
     // applying an update leaves the registry and the shortcuts of this machine alone
     #[cfg(windows)]
     fs::write(root.join(".portable"), "").unwrap();
-    let tree = next_version(&mut rng, APP, version, &installed);
     let package = pack(APP, version, &tree);
     let updater = install_updater(tmp.path(), &root, APP);
     App {
