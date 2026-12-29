@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readFileSync } from "fs";
+import { copyFileSync, readFileSync, writeFileSync } from "fs";
 import http from "http";
 import { AddressInfo } from "net";
 import { FileSource, HttpSource, UpdateManager, UpdateOptions, VelopackApp, VelopackFlowSource, VelopackLocatorConfig } from "../src";
@@ -106,13 +106,17 @@ test("UpdateManager detects update from HttpSource with custom headers", async (
   });
 });
 
+// The update binary of this app cannot be run, like one that is too old to build an update: the whole package is
+// downloaded for its apply command.
 test("UpdateManager downloads full update", async () => {
   await tempd3(async (feedDir, packagesDir, rootDir) => {
+    const oldUpdateExe = path.join(rootDir, "Update.exe");
+    writeFileSync(oldUpdateExe, "");
     const locator: VelopackLocatorConfig = {
       ManifestPath: "../../test/fixtures/Test.Squirrel-App.nuspec",
       PackagesDir: packagesDir,
       RootAppDir: rootDir,
-      UpdateExePath: updateExe(),
+      UpdateExePath: oldUpdateExe,
       CurrentBinaryDir: path.join(rootDir, "current"),
       IsPortable: true,
     };
@@ -129,11 +133,11 @@ test("UpdateManager downloads full update", async () => {
     copyFileSync(fixture("AvaloniaCrossPlat-1.0.11-win-full.nupkg"), path.join(feedDir, "AvaloniaCrossPlat-1.0.11-full.nupkg"));
 
     const update = await um.checkForUpdatesAsync();
+    expect(um.getUpdatePendingRestart()).toBeNull();
 
-    console.log(`about to download update from ${feedDir} to ${packagesDir} ...`);
     await um.downloadUpdateAsync(update!, () => {});
 
-    expect(existsSync(path.join(packagesDir, "AvaloniaCrossPlat-1.0.11-full.nupkg"))).toBe(true);
+    expect(um.getUpdatePendingRestart()?.Version).toBe("1.0.11");
   });
 });
 

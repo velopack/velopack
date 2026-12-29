@@ -1,5 +1,21 @@
+import {writeFileSync} from "fs";
+import path from "path";
 import {VelopackApp, VelopackLocatorConfig} from "../src";
-import {isWindows, updateExe} from "./helper";
+import {isWindows, tempd3, updateExe} from "./helper";
+
+// An installed app in temporary folders. Its store says that the update binary has just cleaned up, so the start of
+// the app does not run it in the background.
+function tempLocator(storeDir: string, rootDir: string): VelopackLocatorConfig {
+  writeFileSync(path.join(storeDir, "sweep.stamp"), "");
+  return {
+    ManifestPath: "../../test/fixtures/Test.Squirrel-App.nuspec",
+    PackagesDir: storeDir,
+    RootAppDir: rootDir,
+    UpdateExePath: updateExe(),
+    CurrentBinaryDir: path.join(rootDir, "current"),
+    IsPortable: true,
+  };
+}
 
 class HookTester {
   public afterInstall = false;
@@ -42,24 +58,18 @@ class HookTester {
 }
 
 test("VelopackApp should handle restarted event", async () => {
-  let [builder, tester] = HookTester.build();
-  let locator: VelopackLocatorConfig = {
-    ManifestPath: "../../test/fixtures/Test.Squirrel-App.nuspec",
-    PackagesDir: "",
-    RootAppDir: "",
-    UpdateExePath: updateExe(),
-    CurrentBinaryDir: "",
-    IsPortable: true,
-  };
-  builder.setLocator(locator).run();
+  await tempd3(async (storeDir, rootDir, _) => {
+    let [builder, tester] = HookTester.build();
+    builder.setLocator(tempLocator(storeDir, rootDir)).run();
 
-  expect(tester.afterInstall).toBe(false);
-  expect(tester.beforeUninstall).toBe(false);
-  expect(tester.beforeUpdate).toBe(false);
-  expect(tester.afterUpdate).toBe(false);
-  expect(tester.restarted).toBe(true);
-  expect(tester.firstRun).toBe(false);
-  expect(tester.version).toBe("1.0.0");
+    expect(tester.afterInstall).toBe(false);
+    expect(tester.beforeUninstall).toBe(false);
+    expect(tester.beforeUpdate).toBe(false);
+    expect(tester.afterUpdate).toBe(false);
+    expect(tester.restarted).toBe(true);
+    expect(tester.firstRun).toBe(false);
+    expect(tester.version).toBe("1.0.0");
+  });
 });
 
 test("VelopackApp should handle after-install hook", async () => {
@@ -119,21 +129,15 @@ test("VelopackApp should handle before-update hook", async () => {
 });
 
 test("VelopackApp should forward library logs to the logger callback", async () => {
-  let messages: string[] = [];
-  let locator: VelopackLocatorConfig = {
-    ManifestPath: "../../test/fixtures/Test.Squirrel-App.nuspec",
-    PackagesDir: "",
-    RootAppDir: "",
-    UpdateExePath: updateExe(),
-    CurrentBinaryDir: "",
-    IsPortable: true,
-  };
-  VelopackApp.build()
-    .setLogger((_level, msg) => messages.push(msg))
-    .setLocator(locator)
-    .run();
+  await tempd3(async (storeDir, rootDir, _) => {
+    let messages: string[] = [];
+    VelopackApp.build()
+      .setLogger((_level, msg) => messages.push(msg))
+      .setLocator(tempLocator(storeDir, rootDir))
+      .run();
 
-  await vi.waitFor(() => {
-    expect(messages.some((msg) => msg.includes("VelopackApp: Running with args"))).toBe(true);
+    await vi.waitFor(() => {
+      expect(messages.some((msg) => msg.includes("VelopackApp: Running with args"))).toBe(true);
+    });
   });
 });
