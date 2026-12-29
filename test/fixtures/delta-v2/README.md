@@ -2,7 +2,11 @@
 
 Hand-built fixtures for the chunk-based ("delta v2") update format. They are the cross-language contract:
 the C# reader (`src/lib-csharp/Chunks`) and the Rust reader (`src/lib-rust/src/chunks`) are both checked
-against them, so a change here is a format change.
+against them, so a change here is a format change. The update binary's reader (`src/bins/src/delta`), which will replace
+both, reads `cdc_vectors.json`, the `index_invalid_*.bin` files and the packed packages. It is stricter where this
+document says otherwise: a Windows index must have an updater record, symlinks are only accepted in macOS and Linux
+packages, empty directory records are not accepted, and the CDC header fields are checked because the installed files are
+chunked with them. It has no rule about `sq.chunks`.
 
 Every file in this directory except the packed `ChunkTestApp-*` packages and `releases.win.json` is produced
 by the generator `test/Velopack.Tests/Chunks/DeltaV2Fixtures.cs`:
@@ -69,15 +73,23 @@ asset with a real pointer, and a third without the keys. Readers must accept all
 
 ## Packed packages
 
-`ChunkTestApp-1.0.0-win-full.nupkg`, `ChunkTestApp-1.1.0-win-full.nupkg` and `releases.win.json` are produced by
-the vpk chunk-aligned writer (`ChunkIndexBuilder` + `ChunkedZipWriter`), not by this generator. The generator is
-`test/Velopack.Packaging.Tests/Chunking/DeltaV2PackageFixtures.cs`: a synthetic tree whose 1.1.0 has a modified large
-file (1 KiB inserted), a renamed file, a deleted file and an added file, plus a stub and a `Squirrel.exe` placeholder
-(no empty directories, no symlinks). Compressed bytes depend on the runtime's zlib, so regenerate on net8 only:
+`ChunkTestApp-1.0.0-win-full.nupkg`, `ChunkTestApp-1.1.0-win-full.nupkg`, `releases.win.json`,
+`ChunkTestApp-1.0.0-osx-full.nupkg` and `ChunkTestApp-1.0.0-linux-full.nupkg` are produced by the vpk chunk-aligned
+writer (`ChunkIndexBuilder` + `ChunkedZipWriter`), not by this generator. The generator is
+`test/Velopack.Packaging.Tests/Chunking/DeltaV2PackageFixtures.cs`:
+
+- Windows: a synthetic tree whose 1.1.0 has a modified large file (1 KiB inserted), a renamed file, a deleted file and an
+  added file, plus a stub and a `Squirrel.exe` placeholder (no empty directories, no symlinks);
+- macOS: a small bundle with a symlinked `sq.version` and a framework with a directory link and a link through it;
+- Linux: one file, the AppImage placeholder.
+
+Compressed bytes depend on the runtime's zlib. Regenerate on macOS or Linux (the macOS tree has symlinks), and commit only
+the files whose content really changed:
 
 ```
-dotnet test --project test/Velopack.Packaging.Tests -f net8.0 -- --filter-method "*RegenerateChunkTestAppFixtures*" -explicit only
+dotnet test --project test/Velopack.Packaging.Tests -- --filter-method "*RegenerateChunkTestAppFixtures*" -explicit only
 ```
 
-`ChunkTestAppFixturesMatchGenerator` (always runs) checks the runtime-independent parts: Section A, every entry's
-content, the entry order, and the feed's pointer and checksums.
+`ChunkTestAppFixturesMatchGenerator` and `UnixFixturesMatchGenerator` (always run) check the runtime-independent parts:
+Section A, the entries and their order, and for Windows every entry's content and the feed's pointer and checksums.
+`src/bins/tests/delta_index.rs` decodes each package through its index with the update binary's reader.
