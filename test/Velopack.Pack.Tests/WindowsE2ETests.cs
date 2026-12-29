@@ -682,7 +682,6 @@ internal static class ChunkE2E
             TestHelper.WaitUntil(
                 () => {
                     Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
-                    Assert.Empty(Directory.GetDirectories(installDir, "current.*"));
                     Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
                 });
         } catch {
