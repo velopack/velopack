@@ -59,7 +59,7 @@ fn old_updater(root: &Path) -> Option<PathBuf> {
 /// of legacy mode (an updater that sweeps has ended it), and the previous updater that an apply left.
 fn old_state(store: &Path, root: &Path) -> Vec<PathBuf> {
     // a store that is an old packages directory still has what was kept there
-    let mut paths = vec![store.join("staged"), store.join("VelopackTemp")];
+    let mut paths = vec![store.join("VelopackTemp")];
     if let Ok(entries) = fs::read_dir(store) {
         paths.extend(
             entries

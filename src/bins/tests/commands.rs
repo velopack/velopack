@@ -376,7 +376,7 @@ pub fn test_patch_apply() {
     assert_eq!(expected_sha1, tmp_sha1);
 }
 
-/// The `patch` command of old libraries works in a scratch directory of the store, which it leaves empty.
+/// The `patch` command, for apps with a library before v2, works in a scratch directory of the store, which it leaves empty.
 #[test]
 pub fn test_patch_command() {
     let fixtures = find_fixtures();
@@ -397,8 +397,11 @@ pub fn test_patch_command() {
         .env("VELOPACK_TEST_STORE", &store);
     assert!(patch.output().unwrap().status.success());
 
-    let manifest = load_bundle_from_file(&output).unwrap().read_manifest().unwrap();
+    let mut bundle = load_bundle_from_file(&output).unwrap();
+    let manifest = bundle.read_manifest().unwrap();
+    assert_eq!(manifest.id, "Clowd");
     assert_eq!(manifest.version, semver::Version::parse("3.4.293").unwrap());
+    assert!(bundle.find_zip_file(|name| name.ends_with("/Clowd.dll")).is_some());
     assert_eq!(fs::read_dir(store.join("tmp")).unwrap().count(), 0);
 }
 
@@ -524,38 +527,6 @@ pub fn test_apply_holds_the_swap_lock() {
     // the lock is released once the swap is done
     drop(velopack::lockfile::LockFile::try_acquire_lock_once(tmp_buf.join(prepared::recover::SWAP_LOCK_NAME)).unwrap());
     commands::uninstall(&locator, false).unwrap();
-}
-
-#[test]
-pub fn test_delta_apply_legacy() {
-    dialogs::set_silent(true);
-    let fixtures = find_fixtures();
-    let base = fixtures.join("Clowd-3.4.287-full.nupkg");
-    let d1 = fixtures.join("Clowd-3.4.288-delta.nupkg");
-    let d2 = fixtures.join("Clowd-3.4.291-delta.nupkg");
-    let d3 = fixtures.join("Clowd-3.4.292-delta.nupkg");
-    let d4 = fixtures.join("Clowd-3.4.293-delta.nupkg");
-
-    let deltas = vec![&d1, &d2, &d3, &d4];
-
-    let tmp_dir = tempdir().unwrap();
-    let temp_output = tmp_dir.path().join("Clowd-3.4.293-full.nupkg");
-    commands::delta(&base, deltas, tmp_dir.path(), &temp_output).unwrap();
-
-    let mut bundle = load_bundle_from_file(temp_output).unwrap();
-    let manifest = bundle.read_manifest().unwrap();
-
-    assert_eq!(manifest.id, "Clowd");
-    assert_eq!(manifest.version, semver::Version::parse("3.4.293").unwrap());
-
-    #[cfg(not(target_os = "linux"))]
-    {
-        let extract_dir = tmp_dir.path().join("_extracted");
-        bundle.extract_lib_contents_to_path(&extract_dir, |_| {}).unwrap();
-
-        let extracted = extract_dir.join("Clowd.dll");
-        assert!(extracted.exists());
-    }
 }
 
 /// Setup and the `apply` command of old libraries install a package that has a chunk index as a whole, without the index.

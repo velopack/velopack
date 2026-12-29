@@ -65,7 +65,7 @@ fn root_command() -> Command {
         .arg(arg!(--elevatedChild "Internal: repair the app in --rootDir, started elevated by another command").hide(true))
     )
     .subcommand(Command::new("patch")
-        .about("Applies a series of delta bundles to a base file")
+        .about("Applies the delta packages of an app with a library before v2 to its full package")
         .arg(arg!(--old <FILE> "Base / old file to apply the patch to").required(true).value_parser(value_parser!(PathBuf)))
         .arg(arg!(--delta <FILE> "The delta bundle to apply to the base package").required(true).action(ArgAction::Append).value_parser(value_parser!(PathBuf)))
         .arg(arg!(--output <FILE> "The file to create with the patch applied").required(true).value_parser(value_parser!(PathBuf)))
@@ -73,7 +73,7 @@ fn root_command() -> Command {
     .arg(arg!(--verbose "Print debug messages to console / log").global(true))
     .arg(arg!(-s --silent "Don't show any prompts / dialogs").global(true))
     .arg(arg!(--rootDir <PATH> "Override the default locator root directory").alias("root").global(true).value_parser(value_parser!(PathBuf)))
-    .arg(arg!(--packageDir <PATH> "Override the default packages directory").global(true).value_parser(value_parser!(PathBuf)))
+    .arg(arg!(--packageDir <PATH> "Where an app with a library before v2 keeps its packages").global(true).value_parser(value_parser!(PathBuf)))
     .arg(arg!(--storeDir <PATH> "Override the default Velopack directory of this user").global(true).value_parser(value_parser!(PathBuf)))
     .arg(arg!(-l --log <PATH> "Override the default log file location").global(true).value_parser(value_parser!(PathBuf)))
         // Legacy arguments should not be fully removed if it's possible to keep them

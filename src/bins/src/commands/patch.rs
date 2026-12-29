@@ -158,7 +158,7 @@ pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
         }
     }
 
-    info!("All delta patches applied. Asembling output package at: {:?}", output_file);
+    info!("All delta patches applied. Assembling output package at: {:?}", output_file);
 
     fastzip::compress_directory(&work_dir, &output_file)?;
 

@@ -957,14 +957,13 @@ fn the_sweep_command_removes_the_legacy_folder_of_its_app() {
 fn the_sweep_command_removes_old_packages_from_its_store() {
     let (tmp, store) = setup();
     let root = install_app(&tmp.path().join("apps"), APP);
-    fs::create_dir_all(store.join("staged").join("abc")).unwrap();
     fs::create_dir_all(store.join("VelopackTemp").join("tmp_1")).unwrap();
     fs::write(store.join("SweepTestApp-1.0.0-full.nupkg"), "a package").unwrap();
     fs::write(store.join(".betaId"), "an id").unwrap();
     let (ready, ready_dir) = prepare(&store, &root, APP, RecordState::Ready);
 
     commands::sweep(&store, Some(&root)).unwrap();
-    for gone in ["staged", "VelopackTemp", "SweepTestApp-1.0.0-full.nupkg"] {
+    for gone in ["VelopackTemp", "SweepTestApp-1.0.0-full.nupkg"] {
         assert!(!store.join(gone).exists(), "{gone}");
     }
     assert!(store.join(".betaId").exists());
