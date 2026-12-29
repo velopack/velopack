@@ -139,8 +139,8 @@ assets of an old vpk (the libraries ignore them).
   written before its directory is created and deleted after the directory is gone, so no kill leaves a directory that nobody knows.
 - **`BaseStamp`** is size and time of the manifest file of the installed app (Linux: of the AppImage) when the update became ready. The update
   is only for that installed version: with another stamp it is garbage. An app is **complete** when that file exists.
-- **One lock per app**, `apps/<AppId>/lock`: whoever downloads, applies or deletes an update holds it. Whoever replaces `current` on Windows
-  also holds `Root\.velopack_swap_lock`.
+- **One lock per app**, `apps/<AppId>/lock`: whoever downloads or applies an update, or marks one as garbage, holds it. The directory of garbage
+  can be deleted without it. Whoever replaces `current` on Windows also holds `Root\.velopack_swap_lock`.
 - **Contracts**: apps with different Velopack versions share one store, and the versions of library and updater differ. The record, the name
   of the directory, `old/` in it and `ranges.bin` are pinned by `test/fixtures/store-v1/`; a record of another `Format` is left alone. The
   `VPK:` lines and exit codes of `stage` are such a contract too.
@@ -179,7 +179,8 @@ assets of an old vpk (the libraries ignore them).
   install as it was.
 - **`uninstall`** and the `UserCleanupDeferred` action of the MSI delete the updates and the folder of the app in the store (`remove_updates`).
 - `recover` (`prepared/recover.rs`) runs before `start`, `apply`, `apply-prepared`, `uninstall` and Setup look for the app: after a kill
-  between the two renames of a swap there is none.
+  between the two renames of a swap there is none. In a root that the user may not write it runs `sweep --elevatedChild` with `runas`, the
+  only case in which starting an app prompts.
 
 #### The swap
 
@@ -244,9 +245,10 @@ An upload by an older vpk rewrites the feed without the pointers, and clients th
 - Nothing may be started in an install folder on Windows while an update is applied, not even to ask for the version. The updater deletes the
   prepared directory last, so wait for that (`TestHelper.WaitUntilApplied`).
 - The libraries in a test app use the real store of the user: give each app an id of its own and call `TestHelper.DeleteAppState`.
-- **Update binary** (`src/bins/tests/`): `stage`, `sweep`, `apply_prepared`, `apply_windows`, `apply_unix`, `commands` (Setup, `apply`,
-  `patch`; Setup needs `--features windows`), and `library`, which runs lib-rust against the built binary. `elevated` and the current time are arguments, so no test
-  needs rights or old files. The real prompts (`runas`, `pkexec`, `osascript` with administrator privileges) have no test.
+- **Update binary** (`src/bins/tests/`): `stage`, `delta_index`, `sweep`, `apply_prepared`, `apply_windows`, `apply_unix`, `commands` (Setup,
+  `apply`, `patch`; Setup needs `--features windows`), and `library`, which runs lib-rust against the built binary. `elevated` and the current
+  time are arguments, so no test needs rights or old files. The real prompts (`runas`, `pkexec`, `osascript` with administrator privileges)
+  have no test.
 - **Debug builds only**: `VELOPACK_FAILPOINT=<name>` ends the process at `failpoint::hit(name)`, and `VELOPACK_TEST_STORE` replaces the
   default store. A test that runs the binary passes `--rootDir` and `--storeDir`.
 - **C#** (`Velopack.Tests/Staging`, `UpdateManagerTests.Staging.cs`) runs the real updater: `cargo build` first (Windows:
