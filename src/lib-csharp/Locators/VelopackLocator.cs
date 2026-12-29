@@ -1,9 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using Velopack.Logging;
 using Velopack.Staging;
 using Velopack.Util;
@@ -77,10 +74,6 @@ namespace Velopack.Locators
         public virtual string? PackagesDir => StorePaths.GetDefaultStoreDir();
 
         /// <inheritdoc/>
-        [Obsolete("Velopack no longer keeps temporary files of the app. This is the temporary folder of the OS.")]
-        public virtual string? AppTempDir => Path.GetTempPath();
-
-        /// <inheritdoc/>
         public abstract string? UpdateExePath { get; }
 
         /// <inheritdoc/>
@@ -135,28 +128,6 @@ namespace Velopack.Locators
         public void AddLogger(IVelopackLogger logger)
         {
             CombinedLogger?.Add(logger);
-        }
-
-        /// <inheritdoc/>
-        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
-        public virtual List<VelopackAsset> GetLocalPackages() => new();
-
-        /// <inheritdoc/>
-        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
-        public virtual VelopackAsset? GetLatestLocalFullPackage() => null;
-
-        /// <summary>
-        /// Given a base dir and a directory name, will create a new sub directory of that name.
-        /// Will return null if baseDir is null, or if baseDir does not exist. 
-        /// </summary>
-        protected static string? CreateSubDirIfDoesNotExist(string? baseDir, string? newDir)
-        {
-            if (String.IsNullOrEmpty(baseDir) || string.IsNullOrEmpty(newDir)) return null;
-            var infoBase = new DirectoryInfo(baseDir);
-            if (!infoBase.Exists) return null;
-            var info = new DirectoryInfo(Path.Combine(baseDir, newDir));
-            if (!info.Exists) info.Create();
-            return info.FullName;
         }
 
         /// <inheritdoc/>

@@ -91,9 +91,6 @@ namespace Velopack.Locators
 
         public int? ExitCode { get; private set; }
 
-        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
-        public override VelopackAsset? GetLatestLocalFullPackage() => _asset;
-
         private readonly string? _updatePath;
         private readonly SemanticVersion? _version;
         private readonly string? _packages;
@@ -101,7 +98,6 @@ namespace Velopack.Locators
         private readonly string? _root;
         private readonly string? _appContent;
         private readonly string? _channel;
-        private readonly VelopackAsset? _asset;
         private readonly string? _processPath;
         private readonly string? _releaseNotesMarkdown;
         private readonly string? _releaseNotesHtml;
@@ -114,7 +110,7 @@ namespace Velopack.Locators
 
         /// <inheritdoc cref="TestVelopackLocator" />
         public TestVelopackLocator(string appId, string version, string packagesDir, string? appDir,
-            string? rootDir, string? updateExe, string? channel = null, IVelopackLogger? logger = null, VelopackAsset? localPackage = null,
+            string? rootDir, string? updateExe, string? channel = null, IVelopackLogger? logger = null,
             string processPath = null!, string? releaseNotesMarkdown = null, string? releaseNotesHtml = null)
         {
             _id = appId;
@@ -124,7 +120,6 @@ namespace Velopack.Locators
             _root = rootDir;
             _appContent = appDir;
             _channel = channel;
-            _asset = localPackage;
             _processPath = processPath;
             _releaseNotesMarkdown = releaseNotesMarkdown;
             _releaseNotesHtml = releaseNotesHtml;

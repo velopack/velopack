@@ -271,15 +271,6 @@ namespace Velopack
         }
 
         /// <summary>
-        /// Removes the packages (.nupkg) that were downloaded for an updater which is too old to prepare an update, except the
-        /// provided one. If assetToKeep is null, all packages will be deleted.
-        /// </summary>
-        protected virtual void CleanPackagesExcept(string? assetToKeep)
-        {
-            new LegacyUpdater(Locator).DeletePackagesExcept(assetToKeep);
-        }
-
-        /// <summary>
         /// Check a package checksum against the one in the release entry, and throws if the checksum does not match.
         /// </summary>
         /// <param name="release">The entry to check</param>

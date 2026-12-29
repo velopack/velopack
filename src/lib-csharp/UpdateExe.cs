@@ -21,7 +21,7 @@ namespace Velopack
         /// Combined with the `waitForExit` parameter, this can be used to gracefully restart the application.
         /// </summary>
         /// <param name="waitPid">Optionally wait for the specified process to exit before continuing.</param>
-        /// <param name="locator">The locator to use to find the path to Update.exe and the packages directory.</param>
+        /// <param name="locator">The locator to use to find the path to Update.exe.</param>
         /// <param name="startArgs">The arguments to pass to the application when it is restarted.</param>
         public static void Start(IVelopackLocator? locator = null, uint waitPid = 0, string[]? startArgs = null)
         {

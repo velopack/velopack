@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using Velopack.Logging;
 
 namespace Velopack.Locators
@@ -26,10 +25,6 @@ namespace Velopack.Locators
 
         /// <summary> The directory in which versioned application files are stored. </summary>
         string? AppContentDir { get; }
-
-        /// <summary> The temporary folder of the OS. </summary>
-        [Obsolete("Velopack no longer keeps temporary files of the app. This is the temporary folder of the OS.")]
-        string? AppTempDir { get; }
 
         /// <summary> The path to the current Update.exe or similar on other operating systems. </summary>
         string? UpdateExePath { get; }
@@ -69,18 +64,6 @@ namespace Velopack.Locators
         /// <param name="logger"></param>
         void AddLogger(IVelopackLogger logger);
         
-        /// <summary>
-        /// No longer used: packages are not kept. Returns an empty list.
-        /// </summary>
-        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
-        List<VelopackAsset> GetLocalPackages();
-
-        /// <summary>
-        /// No longer used: packages are not kept. Returns null.
-        /// </summary>
-        [Obsolete("Packages are no longer kept. See UpdateManager.UpdatePendingRestart for the update that is ready.")]
-        VelopackAsset? GetLatestLocalFullPackage();
-
         /// <summary>
         /// Unique identifier for this user which is used to calculate whether this user is eligible for 
         /// staged roll outs.

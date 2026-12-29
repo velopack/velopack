@@ -44,14 +44,6 @@ namespace Velopack.Locators
         /// <inheritdoc />
         public override bool IsPortable => true;
 
-        /// <summary> /var/tmp/{velopack}/{appid}, for storing app specific files which need to be preserved. </summary>
-        [Obsolete("Velopack no longer uses this folder.")]
-        public string? PersistentTempDir => CreateSubDirIfDoesNotExist(PersistentVelopackDir, AppId);
-
-        /// <summary> A pointer to /var/tmp/{velopack}, a location on linux which is semi-persistent. </summary>
-        [Obsolete("Velopack no longer uses this folder.")]
-        public string? PersistentVelopackDir => CreateSubDirIfDoesNotExist("/var/tmp", "velopack");
-
         /// <summary> File path of the .AppImage which mounted and ran this application. </summary>
         public string? AppImagePath => Environment.GetEnvironmentVariable("APPIMAGE");
 

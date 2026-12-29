@@ -147,6 +147,5 @@ namespace Velopack.Locators
                 initLog.Info($"Initialized {nameof(WindowsVelopackLocator)} for {AppId} v{CurrentlyInstalledVersion}");
             }
         }
-
     }
 }
