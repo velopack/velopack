@@ -8,7 +8,7 @@ using Velopack.Packaging.Signing;
 namespace Velopack.Packaging.Unix.Signing;
 
 /// <summary>What an app or a .pkg is signed with: a certificate with its key, or nothing, which means ad-hoc.</summary>
-public sealed class SigningIdentity
+public sealed class SigningIdentity : IDisposable
 {
     private const string AppleMarkerPrefix = "1.2.840.113635.100.6.1.";
     private const string ApplicationMarkerOid = AppleMarkerPrefix + "13";
@@ -19,6 +19,7 @@ public sealed class SigningIdentity
 
     private readonly Rfc3161Timestamper? _timestamper;
     private readonly Lock _lock = new();
+    private X509Certificate2Collection _owned = [];
 
     public static SigningIdentity AdHoc { get; } = new(null, [], null);
 
@@ -47,7 +48,8 @@ public sealed class SigningIdentity
     /// <summary>Opens a .p12 file with a certificate, its private key and optionally its issuers.</summary>
     public static SigningIdentity FromP12File(string path, string? password, Rfc3161Timestamper? timestamper)
     {
-        // Without EphemeralKeySet the key would be left on the disk of the build machine. macOS does not support it.
+        // Without EphemeralKeySet the key would be left on the disk of the build machine. macOS does not support it, and puts the key
+        // into a temporary keychain that is only deleted when the certificates are disposed.
         var flags = OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet;
         X509Certificate2Collection all;
         try {
@@ -56,17 +58,32 @@ public sealed class SigningIdentity
             throw new UserInfoException($"Could not open '{path}'. Is the password in --signP12PasswordFile right? {ex.Message}", ex);
         }
 
-        var withKey = all.Where(c => c.HasPrivateKey).ToList();
-        if (withKey.Count != 1) {
-            throw new UserInfoException($"'{path}' must have exactly one certificate with a private key, but has {withKey.Count}.");
-        }
+        try {
+            var withKey = all.Where(c => c.HasPrivateKey).ToList();
+            if (withKey.Count != 1) {
+                throw new UserInfoException($"'{path}' must have exactly one certificate with a private key, but has {withKey.Count}.");
+            }
 
-        var certificate = withKey[0];
-        if (certificate.NotAfter < DateTime.Now) {
-            throw new UserInfoException($"The certificate '{certificate.Subject}' in '{path}' expired on {certificate.NotAfter:yyyy-MM-dd}.");
-        }
+            var certificate = withKey[0];
+            if (certificate.NotAfter < DateTime.Now) {
+                throw new UserInfoException($"The certificate '{certificate.Subject}' in '{path}' expired on {certificate.NotAfter:yyyy-MM-dd}.");
+            }
 
-        return new SigningIdentity(certificate, all.Where(c => c != certificate), timestamper);
+            return new SigningIdentity(certificate, all.Where(c => c != certificate), timestamper) { _owned = all };
+        } catch {
+            DisposeAll(all);
+            throw;
+        }
+    }
+
+    /// <summary>Disposes the certificates which were read from a file, but not those that were given to the constructor.</summary>
+    public void Dispose() => DisposeAll(_owned);
+
+    private static void DisposeAll(X509Certificate2Collection certificates)
+    {
+        foreach (var certificate in certificates) {
+            certificate.Dispose();
+        }
     }
 
     /// <summary>Fails if Apple issued the certificate for the other purpose. Gatekeeper would only reject the result later.</summary>

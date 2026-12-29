@@ -148,7 +148,7 @@ public class FlatPackageWriterTests
         using var _1 = TempUtil.GetTempDirectory(out var dir);
         var p12 = Path.Combine(dir, "test.p12");
         OsxTestCertificates.WriteP12(p12);
-        var identity = SigningIdentity.FromP12File(p12, OsxTestCertificates.Password, null);
+        using var identity = SigningIdentity.FromP12File(p12, OsxTestCertificates.Password, null);
         Assert.Equal(2, identity.Issuers.Count);
         Pack(CreateApp(dir), Path.Combine(dir, "test.pkg"), identity: identity); // checks both signatures
     }

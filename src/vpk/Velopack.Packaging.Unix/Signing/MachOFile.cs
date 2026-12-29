@@ -15,7 +15,7 @@ public static class MachOFile
     /// <summary>The file header and one entry per architecture, in a universal file.</summary>
     internal const int UniversalHeaderSize = 8, UniversalEntrySize = 20;
 
-    private const uint Universal64 = 0xcafebabf;
+    internal const uint Universal64 = 0xcafebabf;
     private const uint ObjectType = 1, ExecutableType = 2, DebugSymbolsType = 10;
 
     // 0xcafebabe also starts a Java class, whose version is in this place and never this small.
@@ -41,7 +41,7 @@ public static class MachOFile
     public static IReadOnlyList<byte[]> ReadCdHashes(string path)
     {
         using var file = File.OpenRead(path);
-        return MachOSlice.ReadAll(file).Select(s => ReadCdHash(file, s)).ToList();
+        return MachOSlice.ReadAll(file, forSigning: false).Select(s => ReadCdHash(file, s)).ToList();
     }
 
     /// <summary>Reads exactly the given range, or returns false if the file ends before.</summary>
@@ -118,7 +118,7 @@ public static class MachOFile
 /// <summary>The code for one architecture: a thin Mach-O file, or a part of a universal one.</summary>
 internal sealed class MachOSlice
 {
-    private const int HeaderSize = 32, SignatureCommandSize = 16;
+    private const int HeaderSize = 32, HeaderSize32Bit = 28, SignatureCommandSize = 16;
     private const uint SegmentCommand = 0x19, SignatureCommandType = 0x1d, MinMacosCommand = 0x24, BuildVersionCommand = 0x32;
 
     /// <summary>Where the slice is in the file.</summary>
@@ -152,11 +152,19 @@ internal sealed class MachOSlice
     /// <summary>The Info.plist which a tool that is a single file has in it.</summary>
     public (long Offset, long Size)? InfoPlist { get; private set; }
 
-    private MachOSlice(FileStream file, long offset, long size)
+    private MachOSlice(FileStream file, long offset, long size, bool forSigning)
     {
         (Offset, Size) = (offset, size);
         Header = new byte[HeaderSize];
-        if (size < HeaderSize || !MachOFile.TryRead(file, offset, Header) || BinaryPrimitives.ReadUInt32BigEndian(Header) != 0xcffaedfe) {
+        var magic = size >= HeaderSize && MachOFile.TryRead(file, offset, Header) ? BinaryPrimitives.ReadUInt32BigEndian(Header) : 0;
+        if (magic is not (0xcffaedfe or 0xcefaedfe or 0xfeedfacf or 0xfeedface or MachOFile.Universal64)) {
+            throw new UserInfoException(
+                $"'{file.Name}' cannot be signed because it is not a compiled program or library (Mach-O). A script cannot be the main executable.");
+        }
+
+        // An existing signature is in the same place in 32-bit code for Intel.
+        var is32Bit = magic == 0xcefaedfe && !forSigning;
+        if (magic != 0xcffaedfe && !is32Bit) {
             throw new UserInfoException(
                 $"'{file.Name}' cannot be signed because it is not, or not only, 64-bit code for Intel or Apple processors. " +
                 "Remove other architectures, e.g. with 'lipo -remove i386'.");
@@ -164,39 +172,42 @@ internal sealed class MachOSlice
 
         if (size > UInt32.MaxValue) throw new UserInfoException($"'{file.Name}' is larger than 4 GB, which cannot be signed.");
 
-        var end = HeaderSize + (long) Read32(20);
+        var start = is32Bit ? HeaderSize32Bit : HeaderSize;
+        var end = start + (long) Read32(20);
         if (end > size) throw new InvalidDataException("The load commands are longer than the file.");
         Header = new byte[Math.Min(end + SignatureCommandSize, size)];
         MachOFile.TryRead(file, offset, Header);
 
-        var firstSection = ReadCommands((int) end);
-        if (LinkeditCommand < 0) throw new InvalidDataException("It has no __LINKEDIT segment.");
+        var firstSection = ReadCommands(start, (int) end);
+        if (LinkeditCommand < 0 && forSigning) throw new InvalidDataException("It has no __LINKEDIT segment.");
         if (SignatureCommand >= 0) {
             var signatureEnd = SignatureOffset + SignatureSize;
             // up to 16 bytes of padding are normal
             if (SignatureOffset < end || signatureEnd > size || signatureEnd + 16 < size) {
                 throw new InvalidDataException("The existing signature is not at the end.");
             }
-        } else if (end + SignatureCommandSize > firstSection) {
+        } else if (forSigning && end + SignatureCommandSize > firstSection) {
             // Never happens with Apple's linker, which reserves the room.
             throw new InvalidDataException("It has no room for a signature. Link it with -headerpad.");
         }
     }
 
     /// <summary>Every architecture in file order.</summary>
-    public static List<MachOSlice> ReadAll(FileStream file)
+    /// <param name="file">The whole file.</param>
+    /// <param name="forSigning">False to only read existing signatures, which also works for code that cannot be signed here.</param>
+    public static List<MachOSlice> ReadAll(FileStream file, bool forSigning = true)
     {
         var header = new byte[MachOFile.UniversalHeaderSize];
         if (!MachOFile.TryRead(file, 0, header)) throw new UserInfoException($"'{file.Name}' is not a Mach-O file.");
         try {
-            if (!MachOFile.IsUniversal(header)) return [new MachOSlice(file, 0, file.Length)];
+            if (!MachOFile.IsUniversal(header)) return [new MachOSlice(file, 0, file.Length, forSigning)];
 
             var table = new byte[BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(4)) * MachOFile.UniversalEntrySize];
             if (!MachOFile.TryRead(file, header.Length, table)) throw new InvalidDataException("It is truncated.");
             return table.Chunk(MachOFile.UniversalEntrySize).Select(entry => {
                 long offset = BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(8)), size = BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(12));
                 if (offset + size > file.Length) throw new InvalidDataException("It is truncated.");
-                return new MachOSlice(file, offset, size);
+                return new MachOSlice(file, offset, size, forSigning);
             }).ToList();
         } catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException) {
             throw new UserInfoException($"'{file.Name}' is not a valid Mach-O file: {ex.Message}", ex);
@@ -204,10 +215,10 @@ internal sealed class MachOSlice
     }
 
     /// <summary>Returns where the first section starts, which is where the room for load commands ends.</summary>
-    private long ReadCommands(int end)
+    private long ReadCommands(int start, int end)
     {
         var firstSection = Int64.MaxValue;
-        var at = HeaderSize;
+        var at = start;
         for (uint i = 0; i < Read32(16); i++) {
             if (at + 8 > end) throw new InvalidDataException("The load commands are damaged.");
             uint command = Read32(at), size = Read32(at + 4);

@@ -133,7 +133,8 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
      - Files in `Contents/MacOS` which are not Mach-O (`.dll`, `.json`) stay there and are sealed as plain files. Moving them to
        `Resources` behind links breaks self-contained .NET apps. Only directories with a dot in their name have to move.
      - A Team ID is only embedded for certificates issued by Apple, or the kernel kills the app.
-     - A .pkg which is read as input is untrusted: `CpioReader` and `XarReader` must never write outside their output.
+     - A .pkg which is read as input is untrusted: `CpioReader` and `XarReader` must never write outside their output. They keep any link, so
+       `FileUtil.ValidateSymlinks` follows each one before anything is written to the copy of the app.
      - `UnixMetadata` decides modes and link targets for the zip, the .pkg and the signature alike, since Windows has no modes.
 
 3. **Package creation** (parallel): Builds multiple outputs simultaneously:

@@ -41,6 +41,7 @@ public static class UnixMetadata
     /// <summary>
     /// The target of a link as it has to be stored for macOS, or null if <paramref name="entry"/> is not a link. It is stored as
     /// written, only with '/' on Windows: resolving '..' textually would break a target which passes through another link.
+    /// Slashes at the end are left out as the updater does it, or the link would not match the signature after an update.
     /// </summary>
     public static string? GetLinkTarget(FileSystemInfo entry)
     {
@@ -52,6 +53,6 @@ public static class UnixMetadata
             throw new UserInfoException($"Symlink '{entry.FullName}' has the absolute target '{target}'. Only relative links can be packed.");
         }
 
-        return OperatingSystem.IsWindows() ? target.Replace('\\', '/') : target;
+        return (OperatingSystem.IsWindows() ? target.Replace('\\', '/') : target).TrimEnd('/');
     }
 }

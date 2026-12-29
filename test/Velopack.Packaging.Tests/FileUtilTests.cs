@@ -141,6 +141,36 @@ public class FileUtilTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void RejectsSymlinkEscapingThroughAnotherSymlink()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var tmpRoot);
+        var src = Path.Combine(tmpRoot, "src");
+        Directory.CreateDirectory(Path.Combine(src, "a", "b"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "a", "b", "up"), Path.Combine("..", ".."));
+        FileUtil.ValidateSymlinks(src);
+
+        // as text this is a/b/victim.txt
+        File.CreateSymbolicLink(Path.Combine(src, "link"), Path.Combine("a", "b", "up", "..", "victim.txt"));
+        var ex = Assert.Throws<UserInfoException>(() => FileUtil.ValidateSymlinks(src));
+        Assert.Contains("outside the source directory", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateSymlinksAcceptsSymlinksThroughOthersAndToThemselves()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var src);
+        Directory.CreateDirectory(Path.Combine(src, "a", "b"));
+        File.WriteAllText(Path.Combine(src, "a", "file.txt"), "content");
+        Directory.CreateSymbolicLink(Path.Combine(src, "relative"), Path.Combine("a", "b"));
+        Directory.CreateSymbolicLink(Path.Combine(src, "absolute"), Path.Combine(src, "a", "b"));
+        File.CreateSymbolicLink(Path.Combine(src, "link1"), Path.Combine("relative", "..", "a", "file.txt"));
+        File.CreateSymbolicLink(Path.Combine(src, "link2"), Path.Combine("absolute", ".", "missing.txt"));
+        File.CreateSymbolicLink(Path.Combine(src, "itself"), "itself");
+
+        FileUtil.ValidateSymlinks(src);
+    }
+
+    [Fact]
     public void ValidateSymlinksIgnoresSkippedFileSymlinks()
     {
         using var _1 = TempUtil.GetTempDirectory(out var src);

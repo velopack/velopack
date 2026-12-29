@@ -109,6 +109,8 @@ public sealed class BundleSignerTests : IDisposable
             identity = SigningIdentity.FromP12File(p12, OsxTestCertificates.Password, null);
         }
 
+        using var disposeIdentity = identity;
+
         var progress = new List<int>();
         CreateSigner(identity).Sign(_app, p => {
             lock (progress) progress.Add(p);
@@ -234,6 +236,41 @@ public sealed class BundleSignerTests : IDisposable
         CodeSignatureVerifier.VerifyBundle(_app);
     }
 
+    [Fact]
+    public void WithoutDeepASignatureOf32BitCodeIsAccepted()
+    {
+        AddFile("Contents/Frameworks/libold.dylib", Library);
+        Sign();
+        var signed = File.ReadAllBytes(FullPath("Contents/Frameworks/libold.dylib"));
+        var signature = signed[signed.AsSpan().IndexOf((ReadOnlySpan<byte>) [0xfa, 0xde, 0x0c, 0xc0])..];
+        var universal = MachOBuilder.BuildUniversal((7, MachOBuilder.Build32Bit(signature)), (MachOBuilder.Arm64, signed));
+        AddFile("Contents/Frameworks/libold.dylib", universal);
+
+        Sign(deep: false);
+        var hashes = MachOFile.ReadCdHashes(FullPath("Contents/Frameworks/libold.dylib"));
+        Assert.Equal(2, hashes.Count);
+        Assert.Equal(hashes[1], hashes[0]);
+        var seal = File.ReadAllText(FullPath("Contents/_CodeSignature/CodeResources"));
+        Assert.Contains($"cdhash H\"{Convert.ToHexStringLower(hashes[0])}\"", seal);
+        Assert.Equal(universal, File.ReadAllBytes(FullPath("Contents/Frameworks/libold.dylib")));
+
+        Assert.Contains("lipo", Assert.Throws<UserInfoException>(() => Sign()).Message);
+    }
+
+    [Fact]
+    public void SealsLinksAsTheUpdaterCreatesThem()
+    {
+        AddText("Contents/Resources/data/file");
+        AddLink("Contents/Resources/link1", "data/", isDirectory: true);
+        AddLink("Contents/Resources/link2", "./data/../data", isDirectory: true);
+        Sign();
+
+        var seal = File.ReadAllText(FullPath("Contents/_CodeSignature/CodeResources"));
+        Assert.Contains("<string>data</string>", seal);
+        Assert.Contains("<string>./data/../data</string>", seal);
+        Assert.DoesNotContain("<string>data/</string>", seal);
+    }
+
     [Theory]
     [InlineData("Contents/MacOS/Test.dll")]
     [InlineData("Contents/MacOS/libtest.dylib")]
@@ -265,6 +302,10 @@ public sealed class BundleSignerTests : IDisposable
 
         AddFile("Contents/Info.plist", "<plist><dict><key>CFBundleExecutable</key><string>Test</string></dict></plist>"u8.ToArray());
         Assert.Contains("CFBundleIdentifier", Assert.Throws<UserInfoException>(() => Sign()).Message);
+
+        AddBundle("Contents", "Test", "com.test", "Contents/MacOS/Test");
+        AddFile("Contents/MacOS/Test", "#!/bin/sh\nexec \"$(dirname \"$0\")/Other\""u8.ToArray());
+        Assert.Contains("A script cannot be", Assert.Throws<UserInfoException>(() => Sign()).Message);
 
         File.Delete(FullPath("Contents/MacOS/Test"));
         Assert.Contains("CFBundleExecutable", Assert.Throws<UserInfoException>(() => Sign()).Message);

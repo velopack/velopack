@@ -48,7 +48,9 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
 
         var structure = new OsxStructureBuilder(dir.FullName);
         var macosdir = structure.MacosDirectory;
-        File.Copy(HelperFile.GetUpdatePath(Options.TargetRuntime, Log), Path.Combine(macosdir, "UpdateMac"), true);
+        var updateMac = Path.Combine(macosdir, "UpdateMac");
+        File.Delete(updateMac); // if the app came with a link here, the copy must not overwrite what it points to
+        File.Copy(HelperFile.GetUpdatePath(Options.TargetRuntime, Log), updateMac);
 
         // Symlinked directories are not descended into, so a link cycle cannot recurse forever.
         foreach (var f in FileUtil.EnumerateFilesWithoutFollowingSymlinks(new DirectoryInfo(macosdir))) {
@@ -58,12 +60,20 @@ public class OsxPackCommandRunner : PackageBuilder<OsxPackOptions, OsxPackOption
             }
         }
 
-        // Files in the MacOS directory need to be signed, but text files are signed via xattrs, which we don't yet preserve
-        // in nupkg releases. Instead we can put it in the Resources dir and symlink to it. Symlinks don't need to be signed.
-        var resourcesdir = structure.ResourcesDirectory;
-        File.WriteAllText(Path.Combine(resourcesdir, "sq.version"), GenerateNuspecContent());
-        // An .app packed by vpk before already has this link; Resources/sq.version was just rewritten, so it is recreated.
-        FileUtil.CreateRelativeSymlink(Path.Combine(macosdir, "sq.version"), Path.Combine(resourcesdir, "sq.version"));
+        // An .app packed by vpk before already has these. Writing to a link would also write to what it points to.
+        var manifest = Path.Combine(macosdir, "sq.version");
+        var resourcesManifest = Path.Combine(structure.ResourcesDirectory, "sq.version");
+        File.Delete(manifest);
+        File.Delete(resourcesManifest);
+        if (UseAppleTools) {
+            // Files in the MacOS directory need to be signed, but codesign signs text files via xattrs, which we don't yet preserve
+            // in nupkg releases. Instead we can put it in the Resources dir and symlink to it. Symlinks don't need to be signed.
+            File.WriteAllText(resourcesManifest, GenerateNuspecContent());
+            FileUtil.CreateRelativeSymlink(manifest, resourcesManifest);
+        } else {
+            // The managed signer seals it as it is. This way an app without links can be packed without the symlink privilege on Windows.
+            File.WriteAllText(manifest, GenerateNuspecContent());
+        }
 
         progress(100);
         return Task.FromResult(dir.FullName);

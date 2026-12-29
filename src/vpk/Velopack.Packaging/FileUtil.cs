@@ -194,10 +194,58 @@ public static class FileUtil
             ? Path.GetFullPath(linkTarget)
             : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(linkPath)!, linkTarget));
 
-        if (!IsInsideDirectory(Path.TrimEndingDirectorySeparator(resolvedTarget), sourceRoot)) {
+        if (!IsInsideDirectory(Path.TrimEndingDirectorySeparator(resolvedTarget), sourceRoot) || LeavesThroughLinks(linkPath, sourceRoot)) {
             throw new UserInfoException(
                 $"Symlink '{linkPath}' points to '{linkTarget}' which resolves outside the source directory. " +
                 "Only internal symlinks are allowed.");
+        }
+    }
+
+    /// <summary>
+    /// Follows a link as the OS does, one part of the path at a time. <see cref="Path.GetFullPath(string)"/> is not enough: with a link
+    /// 'a/b/up' to the root, 'a/b/up/../x' looks like 'a/b/x', but is outside.
+    /// </summary>
+    private static bool LeavesThroughLinks(string linkPath, string sourceRoot)
+    {
+        const int MaxLinks = 64; // no OS follows more, so a cycle leads nowhere
+
+        var current = new List<string>();
+        var pending = new Stack<string>();
+        Push(Path.GetRelativePath(sourceRoot, Path.GetFullPath(linkPath)));
+
+        for (int links = 0; pending.TryPop(out var part);) {
+            if (part is "" or ".") continue;
+            if (part == "..") {
+                if (current.Count == 0) return true;
+                current.RemoveAt(current.Count - 1);
+                continue;
+            }
+
+            var path = Path.Combine([sourceRoot, .. current, part]);
+            FileSystemInfo entry = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            if (entry.LinkTarget is not { } target) {
+                current.Add(part);
+                continue;
+            }
+
+            if (++links > MaxLinks) return false;
+            if (Path.IsPathRooted(target)) {
+                var resolved = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
+                if (!IsInsideDirectory(resolved, sourceRoot)) return true;
+                current.Clear();
+                target = Path.GetRelativePath(sourceRoot, resolved);
+            }
+
+            Push(target);
+        }
+
+        return false;
+
+        void Push(string path)
+        {
+            foreach (var part in path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Reverse()) {
+                pending.Push(part);
+            }
         }
     }
 

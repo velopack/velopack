@@ -54,7 +54,7 @@ public class SigningIdentityTests
         OsxTestCertificates.WriteP12(path);
         var timestamper = new Rfc3161Timestamper(
             new HttpClient(new FakeTimestampAuthority(Certificates.TimestampAuthority)), FakeTimestampAuthority.Url);
-        var identity = SigningIdentity.FromP12File(path, OsxTestCertificates.Password, timestamper);
+        using var identity = SigningIdentity.FromP12File(path, OsxTestCertificates.Password, timestamper);
         Assert.Equal(["CN=Velopack Test Intermediate, O=Velopack Tests", "CN=Velopack Test Root, O=Velopack Tests"],
             identity.Issuers.Select(c => c.Subject));
 
@@ -66,5 +66,22 @@ public class SigningIdentityTests
         Assert.Equal("1.2.840.113549.1.9.16.2.14", unsigned.Oid.Value);
 
         Assert.Throws<UserInfoException>(() => SigningIdentity.FromP12File(path, "wrong", null));
+    }
+
+    [Fact]
+    public void DisposesTheCertificatesFromAFile()
+    {
+        // On macOS, a temporary keychain with the private key is only deleted then.
+        using var _ = TempUtil.GetTempFileName(out var path);
+        OsxTestCertificates.WriteP12(path);
+        var identity = SigningIdentity.FromP12File(path, OsxTestCertificates.Password, null);
+        identity.Dispose();
+        Assert.All([identity.Certificate!, .. identity.Issuers], c => Assert.Equal(IntPtr.Zero, c.Handle));
+
+        // these are shared
+        SigningIdentity.AdHoc.Dispose();
+        using var leaf = OsxTestCertificates.CreateLikeApple(AppleMarkerOid, AppleCertificates.All[0].SubjectName);
+        new SigningIdentity(leaf, [], null).Dispose();
+        Assert.All([leaf, .. AppleCertificates.All], c => Assert.NotEqual(IntPtr.Zero, c.Handle));
     }
 }

@@ -12,8 +12,10 @@ namespace Velopack.Packaging.Tests.Osx;
 /// <summary>vpk [osx] pack as a whole, on every OS.</summary>
 public class OsxPackTests(ITestOutputHelper output)
 {
-    [Fact]
-    public async Task PacksAnAppWhichWasPackedBefore()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PacksAnAppWhichWasPackedBefore(bool withOtherLinks)
     {
         using var logger = output.BuildLoggerFor<OsxPackTests>();
         string program;
@@ -37,10 +39,18 @@ public class OsxPackTests(ITestOutputHelper output)
         File.Copy(program, Path.Combine(macos, "MyApp"));
         File.WriteAllText(Path.Combine(macos, "MyApp.dll"), "managed code");
 
-        // what an earlier pack adds
-        File.Copy(program, Path.Combine(macos, "UpdateMac"));
-        File.WriteAllText(Path.Combine(resources, "sq.version"), "stale");
+        if (withOtherLinks) {
+            // vpk must replace these links, not write to what they point to
+            FileUtil.CreateRelativeSymlink(Path.Combine(macos, "UpdateMac"), Path.Combine(macos, "MyApp.dll"));
+            FileUtil.CreateRelativeSymlink(Path.Combine(resources, "sq.version"), Path.Combine(macos, "MyApp.dll"));
+        } else {
+            // what an earlier pack adds
+            File.Copy(program, Path.Combine(macos, "UpdateMac"));
+            File.WriteAllText(Path.Combine(resources, "sq.version"), "stale");
+        }
+
         FileUtil.CreateRelativeSymlink(Path.Combine(macos, "sq.version"), Path.Combine(resources, "sq.version"));
+        var inputManifest = File.ReadAllText(Path.Combine(resources, "sq.version"));
 
         var options = new OsxPackOptions {
             PackId = "MyApp",
@@ -54,13 +64,25 @@ public class OsxPackTests(ITestOutputHelper output)
         await new OsxPackCommandRunner(logger, new BasicConsole(logger, new VelopackDefaults(false))).Run(options);
 
         using var zip = ZipFile.OpenRead(Directory.GetFiles(options.ReleaseDir.FullName, "*-Portable.zip").Single());
-        var link = zip.GetEntry("MyApp.app/Contents/MacOS/sq.version")!;
-        Assert.Equal(S_IFLNK, UnixModeOf(link) & S_IFMT);
-        Assert.Equal("../Resources/sq.version", ReadText(link));
-        Assert.Contains("<version>2.0.0</version>", ReadText(zip.GetEntry("MyApp.app/Contents/Resources/sq.version")!));
+        var manifest = zip.GetEntry("MyApp.app/Contents/MacOS/sq.version")!;
+        var resourcesManifest = zip.GetEntry("MyApp.app/Contents/Resources/sq.version");
+        if (OperatingSystem.IsMacOS()) {
+            // codesign cannot sign it in Contents/MacOS without extended attributes
+            Assert.Equal(S_IFLNK, UnixModeOf(manifest) & S_IFMT);
+            Assert.Equal("../Resources/sq.version", ReadText(manifest));
+            manifest = resourcesManifest!;
+        } else {
+            Assert.Null(resourcesManifest);
+        }
+
+        Assert.Equal(S_IFREG, UnixModeOf(manifest) & S_IFMT);
+        Assert.Contains("<version>2.0.0</version>", ReadText(manifest));
+        Assert.Equal(S_IFREG, UnixModeOf(zip.GetEntry("MyApp.app/Contents/MacOS/UpdateMac")!) & S_IFMT);
 
         // the .NET host looks for the managed code next to the executable, so it must not become a link
-        Assert.Equal(S_IFREG, UnixModeOf(zip.GetEntry("MyApp.app/Contents/MacOS/MyApp.dll")!) & S_IFMT);
-        Assert.Equal("stale", File.ReadAllText(Path.Combine(resources, "sq.version"))); // the input is left alone
+        var dll = zip.GetEntry("MyApp.app/Contents/MacOS/MyApp.dll")!;
+        Assert.Equal(S_IFREG, UnixModeOf(dll) & S_IFMT);
+        Assert.Equal("managed code", ReadText(dll));
+        Assert.Equal(inputManifest, File.ReadAllText(Path.Combine(resources, "sq.version"))); // the input is left alone
     }
 }

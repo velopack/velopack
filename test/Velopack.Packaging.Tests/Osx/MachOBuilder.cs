@@ -94,12 +94,27 @@ public sealed record MachOBuilder
         }
     }
 
-    public static byte[] BuildUniversal(params MachOBuilder[] slices)
+    /// <summary>32-bit code for Intel, of which there is only the header and an existing signature.</summary>
+    public static byte[] Build32Bit(byte[] signature)
+    {
+        uint[] header = [0xfeedface, 7, 3, Library, 1, 16, 0, 0x1d /* LC_CODE_SIGNATURE */, 16, 64, (uint) signature.Length];
+        var file = new byte[64 + signature.Length];
+        for (int i = 0; i < header.Length; i++) {
+            BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(i * 4), header[i]);
+        }
+
+        signature.CopyTo(file, 64);
+        return file;
+    }
+
+    public static byte[] BuildUniversal(params MachOBuilder[] slices) => BuildUniversal(slices.Select(s => (s.CpuType, s.Build())).ToArray());
+
+    public static byte[] BuildUniversal(params (uint CpuType, byte[] Content)[] slices)
     {
         using var file = new MemoryStream();
         file.SetLength(8 + slices.Length * 20);
         for (int i = 0; i < slices.Length; i++) {
-            var slice = slices[i].Build();
+            var slice = slices[i].Content;
             var start = (file.Length + 0x3fff) / 0x4000 * 0x4000;
             file.SetLength(start);
             file.Position = start;

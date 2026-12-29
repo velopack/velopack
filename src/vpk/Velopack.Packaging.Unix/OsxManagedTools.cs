@@ -40,11 +40,15 @@ public sealed class OsxManagedTools(OsxPackOptions options, ILogger log)
         }
 
         // The installer is made last. A wrong certificate for it should not show up only after the app was notarized.
-        if (!options.NoInst) LoadIdentity(options.SignInstallP12File).EnsureUsableFor(installer: true);
+        if (!options.NoInst) {
+            using var installerIdentity = LoadIdentity(options.SignInstallP12File);
+            installerIdentity.EnsureUsableFor(installer: true);
+        }
 
         var updateEntitlements = File.ReadAllText(HelperFile.VelopackEntitlements);
         var entitlements = String.IsNullOrEmpty(options.SignEntitlements) ? updateEntitlements : File.ReadAllText(options.SignEntitlements);
-        var signer = new BundleSigner(LoadIdentity(options.SignP12File), entitlements, updateEntitlements, log) { Deep = !options.SignDisableDeep };
+        using var identity = LoadIdentity(options.SignP12File);
+        var signer = new BundleSigner(identity, entitlements, updateEntitlements, log) { Deep = !options.SignDisableDeep };
 
         log.Info("Code signing application bundle...");
         signer.Sign(appPath, CoreUtil.CreateProgressDelegate(progress, 0, notarize ? 50 : 100));
@@ -80,7 +84,8 @@ public sealed class OsxManagedTools(OsxPackOptions options, ILogger log)
             PostInstallScript = OsxPostInstallScript.Create(appId, Path.GetFileName(appPath)),
             Pages = pages,
         };
-        new FlatPackageWriter(LoadIdentity(options.SignInstallP12File), log)
+        using var identity = LoadIdentity(options.SignInstallP12File);
+        new FlatPackageWriter(identity, log)
             .Write(package, outputPkg, CoreUtil.CreateProgressDelegate(progress, 0, notarize ? 60 : 100));
 
         if (notarize) {

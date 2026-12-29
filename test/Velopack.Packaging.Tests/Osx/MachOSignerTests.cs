@@ -84,7 +84,7 @@ public class MachOSignerTests
         OsxTestCertificates.WriteP12(p12);
         var authority = new FakeTimestampAuthority(Certificates.TimestampAuthority);
         var timestamper = new Rfc3161Timestamper(new HttpClient(authority), FakeTimestampAuthority.Url);
-        var identity = SigningIdentity.FromP12File(p12, OsxTestCertificates.Password, timestamper);
+        using var identity = SigningIdentity.FromP12File(p12, OsxTestCertificates.Password, timestamper);
 
         new MachOSigner(SigningIdentity.AdHoc).Sign(path, new MachOSignOptions("a much longer identifier than afterwards"));
         var adHocSize = new FileInfo(path).Length;
