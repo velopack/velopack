@@ -86,6 +86,8 @@ fn security_of(path: &Path) -> String {
             "(Get-Acl -LiteralPath $env:SECURITY_OF).Sddl",
         ])
         .env("SECURITY_OF", path)
+        // under PowerShell 7, as on CI, it names the modules of that version first, and Windows PowerShell cannot load them
+        .env_remove("PSModulePath")
         .output()
         .unwrap();
     assert!(read.status.success(), "{read:?}");

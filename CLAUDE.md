@@ -350,7 +350,8 @@ libraries and Setup already go through a prepared directory.
   registry, no shortcuts) and runs the elevated child in-process (`apply_elevated_child`), since CI runs elevated and a test cannot
   answer a consent prompt; the Setup kill test in `commands.rs` needs `--features windows`. The tree is moved in these tests
   unless a test keeps a file of it open (`hold_tree`), which makes the child copy. Owners and access lists are read with
-  PowerShell (`security_of`); only on a machine like CI, where an elevated process creates files that its user does not own,
+  Windows PowerShell (`security_of`, started without `PSModulePath`: the one of a PowerShell 7 parent, as on CI, keeps it from
+  loading `Get-Acl`); only on a machine like CI, where an elevated process creates files that its user does not own,
   the owner of an adopted tree really changes. The file symlink test needs the right to make one and passes without it.
   Debug builds only: `VELOPACK_FAILPOINT=<name>` ends the process at `shared::failpoint::hit(name)` (exit code 99; `record-written`,
   `directory-created`, `file-staged`, `before-ready`, `record-ready`, `mid-delete`, `file-copied` (elevated copy), `tree-moved`,
