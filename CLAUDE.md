@@ -102,9 +102,8 @@ samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
 
 ### Delta updates (delta v2: chunk-based, any-to-any)
 
-Every OS packs a chunk index. The C# library updates with it on every OS, see "The C# library" below. **The engine that this section
-describes from "Download" on is that of lib-rust only**, uses the index on Windows only, and is about to be replaced. The
-legacy system (`-delta.nupkg`, zstd `.zsdiff`, `DeltasToTarget`, `vpk delta`, `--delta`) is gone; the bins still
+Every OS packs a chunk index, and every library updates with it on every OS, through the `stage` command (see "Store, records and
+prepared directories"). The legacy system (`-delta.nupkg`, zstd `.zsdiff`, `DeltasToTarget`, `vpk delta`, `--delta`) is gone; the bins still
 implement `patch` and feeds with `Delta` assets still parse (ignored by clients, kept by vpk merges), because old
 libraries in the field call newer binaries.
 
@@ -117,57 +116,11 @@ follows the path rules of the package's OS (`PathRules`) and is tested by `src/b
   range of every chunk in the nupkg) follows A in the trailer `package/velopack/chunks.idx`, the **last, stored** zip entry.
 - The feed carries `ChunkIndexOffset/ChunkIndexLength/ChunkIndexSHA256` on Full assets (`VelopackAsset` in both libs;
   filled by `FromZipPackageNoChecksum` via `Util/ZipCentralDirectory.cs`). Rust treats JSON `null` as absent (`macros.rs`).
-- Staged id = first 32 hex chars (lowercase) of `ChunkIndexSHA256`; a staged tree matches an asset **by id, never by
-  version**, so a re-published same-version release is a different tree.
 - What a reader has to accept and reject is in `test/fixtures/delta-v2/` (see its README): `src/lib-rust/tests/chunks_fixtures.rs` rejects
   every `index_invalid_*.bin` and reproduces `plan_vectors.json`. The transport ceiling is the integer form `needed*10 >= size*9`.
 
-**Download** (`download_updates`, under the packages lock), in order: a ready
-`packages/staged/<id>/` matching the target → done; target `.nupkg` already present → classic finish; else, if eligible
-(Windows, `MaximumDeltasBeforeFallback` not negative, asset has a pointer, local `current/sq.chunks` parses, source has ranged access:
-`UpdateSource::open_range_reader`) the chunk path: GC other staged dirs, fetch + verify the trailer (0-3 %), plan against the local map and
-the blob, 90 % transport ceiling, free-space preflight, fetch coalesced ranges into `chunks.bin` (3-70 %), assemble
-(70-97 %, up to 2 extra rounds for hashes in `missing.bin`), best-effort copy of the new updater, delete `*.nupkg`.
-Assembly happens here, not at apply time. Staged dir: `asset.json`, `index.bin`, `chunks.bin` (append-only `VCHK`
-records, verified on open), `missing.bin`, `current/`, `Update.exe` (sidecar), `stubs/`, `ready.json` (written last;
-nothing without it is ever applied). Any failure falls back to the classic full download, with progress mapped onto the
-rest of the bar so it **never goes backwards**. Index-invalid and assemble exit 2/4 delete the staged dir; network
-failures keep it for resume.
-- Fetch (`download.rs` + `chunks/fetcher.rs`):
-  4 workers, strict `206` + exact `Content-Range` (a `200` is fatal and its body never read), identity encoding,
-  manual redirects with the final URL cached (`Authorization` only to the original URL's origin: scheme, host and
-  port) and a single-flight re-resolve on 401/403/404. Retry budgets are **progress-based** (reset by every
-  verified chunk): 8 retries per request (the 9th failure is fatal), 3 hash mismatches, 10 min without progress, 3 refreshes without
-  progress, and deliberately **no shared failure count** (4 workers failing instantly during a short outage would
-  exhaust it in seconds); equal-jitter backoff `random(cap/2, cap)` (8 retries always span ~60 s+), `Retry-After`
-  capped at 60 s. A transient failure of a multi-chunk
-  request splits it in two halves instead of refetching it whole, so slow or flaky links still make progress. A feed
-  `ChunkIndexSHA256` that is not 64 hex chars means "no pointer" (it never becomes a path).
-  A failed append to `chunks.bin` (disk full) is never retried: `FetchError::StagingIo` is
-  fatal and deletes the staged dir. Index path segments are limited to 255 **UTF-16 code units** (the NTFS unit).
-  Every chunk is inflated (chunk ‖ `01 00 00 FF FF`, exact length) and hash-verified before it is appended. Sleep and
-  clock are injectable; no test really sleeps.
-- Assemble: `chunks::assemble::assemble` runs in-process. Per chunk: blob, then the
-  installed view (whole-file copy when the file hash matches), every byte hash-verified; readback before rename;
-  `sq.chunks` = A verbatim.
-
-**Apply**: `unsafe_apply_updates` verifies the sidecar against `ready.json`'s `UpdaterSHA256`,
-copies it over the updater (mandatory), and runs the **target's** updater:
-`[--silent] apply-staged --staged <dir> [--waitPid N] [--norestart] --rootDir <root> --packageDir <pkgs> [-- args]`.
-It validates the tree (failure deletes it), elevates if root is not writable (the unelevated parent holds the
-packages lock and does the packages-dir cleanup; the `--elevatedChild` runs as admin and never locks, deletes or
-cleans anything in the user-controlled packages dir), takes the packages lock + `root/.velopack_swap_lock`, copies the
-tree under root first when the staged dir is outside root (ACL inheritance; LocalAppData fallback, custom package dir),
-then renames `current` → `current.old-<secs>-<hex>` and the new tree →
-`current` back to back (nothing that can fail runs between killing the app and the renames), then registry, hooks,
-shortcuts, updater/stub sync and cleanup. `commands::recover_current_dir` (from `start`, before the locator) renames the
-newest `current.old-*` back if `current` is missing. `VelopackApp::run` auto-applies the highest pending update of either
-kind and only GCs staged dirs under a single-attempt packages lock (`try_get_exclusive_lock_once`: never waits): ready
-trees at or below the installed version except the highest, incomplete ones untouched for 7 days. A failed
-`apply-staged` launch at startup discards the tree only when it is invalid; transient failures keep it.
-Staged-dir scans only consider plain dirs named like a staged id, never junctions/symlinks. The Rust locator copies the
-root `Update.exe` over the LocalAppData-fallback one when it is missing, or when they differ **and no downloaded
-update is pending** (a download put the target's newer updater there on purpose; apply syncs it to root).
+**The first engine**: the `assemble` and `apply-staged` commands, `src/lib-rust/src/chunks/` and `recover_current_dir*` in `start.rs`
+are what is left of it. No library uses it any more and it never shipped; it is about to be deleted.
 
 **Gotchas**
 - `update.exe` uses clap `ignore_errors(true)`: unknown args are silently dropped, so `assemble`/`apply-staged` validate
@@ -183,9 +136,10 @@ update is pending** (a download put the target's newer updater there on purpose;
 
 ### Store, records and prepared directories
 
-The replacement for the packages directory, built beside the engine described above. The store, the records, the guarded delete,
-recovery, `sweep`, `stage` and `apply-prepared` exist on every OS. The C# library uses them (see "The C# library"), lib-rust does not yet.
-The `apply` command of old libraries and Setup go through a prepared directory too.
+The replacement for the packages directory, built beside the first engine. The store, the records, the guarded delete,
+recovery, `sweep`, `stage` and `apply-prepared` exist on every OS. Every library uses them: see "Rust library" below, which the C, C++,
+Node and Python bindings are built on, and "The C# library". The `apply` command of old libraries and Setup go through a prepared
+directory too.
 
 - **Store** (`src/lib-rust/src/store.rs`): Windows `%LocalAppData%\velopack`, macOS `~/Library/Application Support/velopack`, Linux
   `${XDG_STATE_HOME:-~/.local/state}/velopack`, or `--storeDir`. It holds `updates/<id>.json` (records), `areas/` (prepared directories
@@ -322,6 +276,45 @@ The `apply` command of old libraries and Setup go through a prepared directory t
   touched, the root is no longer renamed and no nupkg is kept. A failure before the swap leaves an existing install as it was.
 - **Uninstall**: `commands::remove_updates(store, root, app_id)` discards the records of the root with their directories and deletes
   `apps/<AppId>`; `Update.exe uninstall` and the MSI's impersonated `UserCleanupDeferred` both call it.
+- **Rust library** (`src/lib-rust/src/staging/`; only `manager.rs` and `app.rs` use it, and `tests/boundary.rs` holds that and that
+  the locator knows only paths). `PackagesDir` of a locator is the store, empty for the default one (`get_packages_dir`); the id for
+  staged rollouts is `apps/<AppId>/.betaId` there, taken over once from where the packages were. On Windows the update binary's own
+  contexts (`IAmUpdateExe`, `FromSpecifiedRootDir`) still give `{root}\packages`, where apps with an older library have packages.
+  - **Download** (`staging::download`): app lock (`store::lock_app`, about 2 s of tries), nothing to do when the pending record is
+    for this asset, then `stage` in rounds (`runner.rs`). The library reads the first `VPK:` line before it writes the asset to
+    stdin: log lines come before it, and an update binary without the command never reads stdin. `ranged` starts as
+    `MaximumDeltasBeforeFallback >= 0` and a 64-hex `ChunkIndexSHA256`, and only this loop sets it to false: the source says
+    "not supported", no range arrived in the whole call before a request gave up, exit code 2, or 5 runs without a ready update.
+    The next run is then `--whole` and the source downloads `<dir>/package.nupkg` (3 attempts, 2 s and 8 s apart; 3 whole runs at
+    most). A request that gives up after a range arrived is the error of the call, and the next call continues (#1102).
+  - **Ranges** (`fetch.rs`): one `VPK:NEED` is one call of `UpdateSource::download_release_entry_range` and one `VRNG` record,
+    also when it is larger than 1 MiB. 4 workers; 8 retries per request with waits of `random(cap/2, cap)`, `cap = min(30 s, 2^n s)`,
+    and every range that arrives gives all requests their retries back; `Error::NotSupported` or a result of another length ends
+    the download at once, and the other workers stop before their next request. The waits are a `sleep` argument, so tests of
+    `staging::download` and `fetch_ranges` wait for nothing.
+  - **Sources**: the range method is a provided method of the trait (default: not supported), forwarded by `Box`, `Arc` and
+    `AutoSource`. The HTTP sources go through `download::RangeClient`, which keeps the reader of the last asset, so a git source
+    asks its API once per asset: strict `206` with the exact `Content-Range`, redirects by hand with `Authorization` only to the
+    first origin, the last URL asked directly until it answers 401/403/404 (then once more from the first URL), `Retry-After` of at
+    most 60 s as a time before which no request is sent. `200`, `416`, another range, a compressed body and other 4xx are "not
+    supported"; 408, 429, 5xx and connection errors are failures. C: `vpkc_new_source_custom_callback_with_range` takes the
+    callback (`VPKC_RANGE_OK`/`FAILED`/`NOT_SUPPORTED`), the function without it stays; C++: the virtual
+    `IUpdateSource::DownloadReleaseEntryRange`, whose exceptions become `VPKC_RANGE_FAILED`. The contract is the doc comment of
+    the method, the same text in Rust, C and C++.
+  - **Apply and start**: `staging::apply` starts `apply-prepared --id` for the pending record of the root, whatever asset the caller
+    names. `get_update_pending_restart` and the auto-apply of `VelopackApp::run` need a version above the installed one.
+    `staging::clean_up` (every `run`) starts `sweep --storeDir S --rootDir R` in the background at the first run and when
+    `sweep.stamp` is older than a day, with its output discarded.
+  - **Legacy mode** (`legacy.rs`): an update binary that cannot be run or prints no `VPK:STAGE 1` gets the whole package, verified,
+    in a folder of its own: `{store}/apps/<AppId>/legacy`, on Windows `{root}\.velopack-legacy` and the store one only when that is
+    denied (an elevated process never looks at the store one). Windows extracts `Squirrel.exe` to `Update.exe` there and runs that
+    one; apply is `apply --package F --root R --packageDir <folder>`. The folder is deleted at the start of the app when it holds
+    nothing newer, and by every sweep.
+  - **Tests**: `src/lib-rust/tests/{staging_fetch,source_ranges,manager_legacy,boundary}.rs` need no update binary (legacy mode is
+    tested with a file that cannot run, a script and the 0.0.1298 updater out of the legacy fixtures).
+    `src/bins/tests/library.rs` runs the library against the built update binary, with a custom source over a package in memory.
+    `VelopackApp::run` with an empty `PackagesDir` would sweep the store of the user: tests give a temporary one, and the Node
+    tests put a fresh `sweep.stamp` there so that no process outlives them.
 - **Tests**: `src/bins/tests/{sweep,stage,apply_prepared,apply_unix,apply_windows}.rs`. `elevated` is an argument of
   the `prepared` functions, of `commands::stage` and of `commands::apply_prepared`, and the current time one of the sweep, so tests
   need neither privileges nor old files. `stage.rs` plays the library (it downloads what a run asks for) against packages that
@@ -378,11 +371,11 @@ The library only downloads: the updater builds, checks, applies and deletes upda
 
 ### Update Flow
 
-1. **`VelopackApp.Run()`** executes at app startup. It handles fast-exit lifecycle hooks invoked by the update binary (`--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete`, `--veloapp-uninstall` — each with a version arg). These hooks have strict time limits (15-30s) and the process is killed if exceeded. It also auto-applies a downloaded update that is newer, fires `OnFirstRun`/`OnRestarted` callbacks based on environment variables (`VELOPACK_FIRSTRUN`, `VELOPACK_RESTART`), and cleans up (C#: starts `sweep`, Rust: deletes old packages).
+1. **`VelopackApp.Run()`** executes at app startup. It handles fast-exit lifecycle hooks invoked by the update binary (`--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete`, `--veloapp-uninstall` — each with a version arg). These hooks have strict time limits (15-30s) and the process is killed if exceeded. It also auto-applies a downloaded update that is newer, fires `OnFirstRun`/`OnRestarted` callbacks based on environment variables (`VELOPACK_FIRSTRUN`, `VELOPACK_RESTART`), and cleans up (starts `sweep`).
 
 2. **`UpdateManager.CheckForUpdatesAsync()`** queries an `IUpdateSource` for the remote release feed, compares against the installed version, and returns `UpdateInfo` with `TargetFullRelease` (the latest `Full` asset) and `IsDowngrade`. Legacy `Delta` assets in the feed are ignored.
 
-3. **`UpdateManager.DownloadUpdatesAsync()`** in C# prepares the update as described under "The C# library". lib-rust acquires a lock (`PackagesDir/.velopack_lock`) and, when eligible, stages the update through the chunk path (see Delta updates); otherwise, or on any chunk-path failure, it downloads the full package and verifies its checksum (SHA256 preferred, SHA1 fallback). On Windows, it also extracts the new `Update.exe` from the downloaded package. Local paths for feed assets always go through `PathUtil.GetSafeFilename` (C#, in `LegacyUpdater`) / `misc::get_safe_filename` (Rust, via `local_package_path`): only the last path segment of `FileName` is kept, so a feed may reference packages in sub-folders or at absolute URLs (#596) and can never write outside `PackagesDir`. The raw `FileName` is still what gets resolved against the source's base URL/directory for the download.
+3. **`UpdateManager.DownloadUpdatesAsync()`** prepares the update, see "The C# library" and "Rust library". The file name of a package that is downloaded in legacy mode goes through `PathUtil.GetSafeFilename` (C#) / `misc::get_safe_filename` (Rust): only the last path segment of `FileName` is kept, so a feed may reference packages in sub-folders or at absolute URLs (#596) and can never write outside the legacy folder. The raw `FileName` is still what gets resolved against the source's base URL/directory for the download.
 
    Every request fails after 30 s without response headers or without a received byte (Rust: also after 15 s without a connection);
    lib-rust has no limit on a whole request unless `HttpOptions.TimeoutMilliseconds` sets one. A release feed (C# `DownloadString` /
@@ -394,7 +387,7 @@ The library only downloads: the updater builds, checks, applies and deletes upda
    OS trust store (`rustls-native-certs`): the bundled roots keep out-of-date systems (Windows 7) working, and the OS store keeps
    TLS-inspecting enterprise proxies working.
 
-4. **`UpdateManager.ApplyUpdatesAndRestart()`** in C# runs `apply-prepared` for the prepared update. lib-rust runs `apply-staged` for a ready staged tree (see Delta updates), and either library otherwise the update binary's `apply` command with `--waitPid`, `--rootDir`, `--packageDir`, and optional `--package` and restart args, then exits the app. The update binary waits for the app to exit, extracts the package (into a prepared directory, whose tree it then swaps with the app), calls the app's fast-exit hooks, and relaunches.
+4. **`UpdateManager.ApplyUpdatesAndRestart()`** runs `apply-prepared` for the prepared update, or in legacy mode the update binary's `apply` command with the package, then exits the app. The update binary waits for the app to exit, swaps the app with the prepared tree, calls the app's fast-exit hooks, and relaunches.
 
 ### Packaging Flow
 
@@ -496,12 +489,11 @@ supported; C# maps only `Architecture.Arm` (not `Armv6`) to `RuntimeCpu.arm`.
 
 ## Locators
 
-Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-specific paths and app metadata. Both implementations follow the same logic and must stay in sync. In C# `PackagesDir` is the store (see "Store, records and prepared directories"): null or empty means the default one, which the built-in locators return, and they write nothing. The "Packages" below are those of the Rust locators. All locators read app identity (ID, version, channel) from a `sq.version` manifest file.
+Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-specific paths and app metadata. Both implementations follow the same logic and must stay in sync. In both `PackagesDir` is the store (see "Store, records and prepared directories"): empty (C#: or null) means the default one, and locators write nothing. For the Rust locators see "Rust library". All locators read app identity (ID, version, channel) from a `sq.version` manifest file.
 
 **Windows** (`WindowsVelopackLocator` / `locator.rs`):
 - Discovers install by finding `Update.exe` in the parent directory of the running executable
 - Layout: `{RootAppDir}/Update.exe`, `{RootAppDir}/current/sq.version`, `{RootAppDir}/current/<app files>`
-- Packages: `{RootAppDir}/packages/` if writable, otherwise falls back to `{LocalAppData}/{AppId}/packages/` (copies Update.exe there too). This fallback handles MSI installs to read-only locations like Program Files.
 - Portable mode: detected by presence of `.portable` file in RootAppDir
 - Legacy fallback: if no manifest, tries parsing version from `app-{version}` directory name
 
@@ -509,13 +501,11 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - Apps are distributed as AppImage files. When an AppImage runs, it mounts a filesystem containing the app. The locator detects this by finding `/usr/bin/` in the current exe path and extracting the mount root before it.
 - Requires `$APPIMAGE` environment variable (set automatically by AppImage runtime) pointing to the .AppImage file on disk
 - Layout inside the mounted AppImage: `{root}/usr/bin/UpdateNix`, `{root}/usr/bin/sq.version`, `{root}/usr/bin/<app files>`
-- Packages: `/var/tmp/velopack/{AppId}/packages/` (persists across reboots)
 - Never portable
 
 **macOS** (`OsxVelopackLocator` / `locator.rs`):
 - Discovers install by finding `.app/` in the current exe path, extracting the bundle root
 - Layout: `{App}.app/Contents/MacOS/UpdateMac`, `{App}.app/Contents/MacOS/sq.version`
-- Packages: `~/Library/Caches/velopack/{AppId}/packages/`
 - Never portable
 
 **TestVelopackLocator** (C# only): Mock locator for unit tests — all properties throw unless explicitly set in the constructor.
@@ -568,6 +558,10 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
   variable works — tests also read `EnvironmentVariableTarget.User`).
 - Language harnesses are built once per test session (cargo / npm / maturin venv / cmake); a
   missing toolchain skips just that language's rows.
+- A source row installs version 1.0.0 for real (`InstalledAppFixture.CreateInstalledLayout`, with the update binary of the build)
+  and passes when the 2.0.0 update waits to be applied (`pendingVersion` of the harness result). The file and HTTP rows
+  read `RangedFeedDir`, whose checksums no package has, so only a download in ranges passes; the rows that upload the feed to a service use the true feed. `CppSourceTests` runs a C++ subclass of `IUpdateSource` with and without
+  a range method (the harness source kind `custom`).
 - **Avoid running test projects in parallel processes** — the C# TestApp is published once per
   test process (cached in `Velopack.TestCommon.TestApp`; the test string is injected via a
   `test_string.txt` file at pack time, not compiled in), but that publish still writes referenced
