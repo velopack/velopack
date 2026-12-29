@@ -133,14 +133,18 @@ pub fn apply_elevated_child(update: &Prepared, parent_pid: u32) -> Result<()> {
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf(), None))?;
     let lock = lock_swap(root, true)?;
     let dir = root.join(dir::dir_name(update.id));
-    if is_same_dir(update.from, &dir) {
+    let in_place = is_same_dir(update.from, &dir);
+    if in_place {
         // an elevated download left the update here: it is used where it is, once it is checked
         files::verify(&dir, update.files_sha)?;
     }
     let replaced = replace_or_elevate(&locator, update, lock, HookRunMode::All, true);
-    // nobody but an elevated process can delete it; if the app is not whole, this puts the previous version back
-    if let Err(e) = dir::remove_dir(&dir, Some(root), true) {
-        warn!("Failed to remove {:?}: {:#}", dir, e);
+    // Nobody but an elevated process can delete the directory. An update that was not copied here stays when it was
+    // not applied: it is as ready as before.
+    if replaced.is_ok() || !in_place {
+        if let Err(e) = dir::remove_dir(&dir, Some(root), true) {
+            warn!("Failed to remove {:?}: {:#}", dir, e);
+        }
     }
     replaced.map(|_| ())
 }

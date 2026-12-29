@@ -182,6 +182,7 @@ fn an_update_for_another_version_is_not_swapped_in() {
     let error = elevated_child_with(&update, &record.FilesSHA256, "1:1").unwrap_err();
     assert!(format!("{error:#}").contains("prepared for another version"), "{error:#}");
     assert!(update.installed() == before, "the app was changed");
+    assert!(update.dir.exists(), "an update that was not copied was deleted without being applied");
 }
 
 #[test]
