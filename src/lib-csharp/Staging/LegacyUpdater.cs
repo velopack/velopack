@@ -102,10 +102,10 @@ namespace Velopack.Staging
             return File.Exists(extracted) ? extracted : StorePaths.OrNull(() => _locator.UpdateExePath);
         }
 
-        public void DeletePackagesExcept(string? package)
+        private void DeletePackagesExcept(string package)
         {
             foreach (var file in _folders.Where(Directory.Exists).SelectMany(folder => Directory.GetFiles(folder, "*.nupkg"))) {
-                if (package == null || !PathUtil.FullPathEquals(file, package)) {
+                if (!PathUtil.FullPathEquals(file, package)) {
                     IoUtil.DeleteFileOrDirectoryHard(file, throwOnFailure: false, logger: _locator.Log);
                 }
             }
