@@ -62,6 +62,8 @@ zstd.workspace = true
 zip.workspace = true
 walkdir.workspace = true
 sha1_smol.workspace = true
+sha2.workspace = true
+flate2.workspace = true
 rayon.workspace = true
 progress-streams.workspace = true
 velopack_l18n.workspace = true
@@ -103,6 +105,7 @@ winreg.workspace = true
 # filelocksmith.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 tempfile.workspace = true
 ntest.workspace = true
 pretty_assertions.workspace = true
