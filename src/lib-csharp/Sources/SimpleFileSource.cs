@@ -88,10 +88,7 @@ namespace Velopack.Sources
             CancellationToken cancelToken = default)
         {
             var releasePath = Path.Combine(BaseDirectory.FullName, releaseEntry.FileName);
-            // trying again would not find it either
-            if (!File.Exists(releasePath)) throw new NotSupportedException($"The file '{releasePath}' does not exist.");
-
-            using var fs = new FileStream(releasePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+            using var fs = OpenRelease(releasePath);
             if (offset < 0 || offset + length > fs.Length) {
                 throw new NotSupportedException($"The file '{releasePath}' does not have {length} bytes at {offset}.");
             }
@@ -105,6 +102,16 @@ namespace Velopack.Sources
             }
 
             return bytes;
+        }
+
+        private static FileStream OpenRelease(string releasePath)
+        {
+            try {
+                return new FileStream(releasePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+            } catch (FileNotFoundException ex) {
+                // Trying again would not find it either. A folder that is not there can be a share that comes back.
+                throw new NotSupportedException($"The file '{releasePath}' does not exist.", ex);
+            }
         }
     }
 }

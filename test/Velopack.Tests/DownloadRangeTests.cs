@@ -234,5 +234,9 @@ public class DownloadRangeTests
         // a file that is not there is not asked for again and again
         var missing = new VelopackAsset { FileName = "missing.nupkg" };
         await Assert.ThrowsAsync<NotSupportedException>(() => source.DownloadReleaseEntryRange(null!, missing, 0, 3));
+
+        // a folder that is not there can be a share that comes back, so that is tried again
+        var gone = new SimpleFileSource(new DirectoryInfo(Path.Combine(dir, "gone")));
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(() => gone.DownloadReleaseEntryRange(null!, asset, 0, 3));
     }
 }
