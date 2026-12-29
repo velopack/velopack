@@ -5,3 +5,4 @@ pub mod cdc;
 pub mod index;
 pub mod inflate;
 pub mod ranges;
+pub mod stage;
