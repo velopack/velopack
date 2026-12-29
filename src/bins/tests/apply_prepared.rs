@@ -179,21 +179,26 @@ fn the_app_is_started_again_when_its_update_is_not_applied() {
     use std::os::unix::fs::PermissionsExt;
 
     let update = prepare_update(APP);
-    // an app that writes down how it was started; with it the update is for another version than the installed one
+    // the process that is waited for leaves a file behind when it ends
+    let exited = update.tmp.path().join("exited.txt");
+    let ends = format!("sleep 1; touch '{}'", exited.display());
+    let mut running = Command::new("sh").args(["-c", &ends]).spawn().unwrap();
+    // an app that writes down how it was started, and nothing when it is started too early; with it the update is for
+    // another version than the installed one
     let started = update.tmp.path().join("started.txt");
     let script = format!(
-        "#!/bin/sh\necho \"$VELOPACK_RESTART $*\" > '{0}.tmp'\nmv '{0}.tmp' '{0}'\n",
-        started.display()
+        "#!/bin/sh\n[ -e '{1}' ] || exit 1\necho \"$VELOPACK_RESTART $*\" > '{0}.tmp'\nmv '{0}.tmp' '{0}'\n",
+        started.display(),
+        exited.display()
     );
     fs::write(&update.root, script).unwrap();
     fs::set_permissions(&update.root, fs::Permissions::from_mode(0o755)).unwrap();
-    let mut running = Command::new("sleep").arg("1").spawn().unwrap();
 
     let wait = OperationWait::WaitPid(running.id());
     let args = Some(vec!["--one".into(), "two".into()]);
     let result = commands::apply_prepared(&update.store, &update.locator(), &update.id, false, wait, true, args);
     assert!(result.is_err());
-    assert!(running.try_wait().unwrap().is_some(), "started while the app was still running");
+    assert!(running.try_wait().unwrap().is_some(), "returned while the app was still running");
     for _ in 0..100 {
         if started.exists() {
             break;
