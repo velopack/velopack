@@ -147,7 +147,6 @@ int run(const std::string& configPath) {
     Velopack::UpdateOptions options;
     options.AllowVersionDowngrade = false;
     options.ExplicitChannel = channel;
-    options.MaximumDeltasBeforeFallback = 10;
 
     auto source = build_source(config.at("source"));
     // the manager owns the source from here on and lives as long as this function

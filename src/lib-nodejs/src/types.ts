@@ -41,7 +41,7 @@ export type VelopackAsset = {
     PackageId: string,
     /** The version of this release. */
     Version: string,
-    /** The type of asset (eg. "Full" or "Delta"). */
+    /** The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2. */
     Type: string,
     /** The filename of the update package containing this release. */
     FileName: string,
@@ -67,14 +67,7 @@ export type VelopackAsset = {
 export type UpdateInfo = {
     /** The available version that we are updating to. */
     TargetFullRelease: VelopackAsset,
-    /** No longer used and never set: every update is made directly from the installed version. */
-    BaseRelease?: VelopackAsset,
-    /** No longer used and always empty: every update is made directly from the installed version. */
-    DeltasToTarget: VelopackAsset[],
-    /**
-     * True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-     * In this case, any local packages on disk newer than the downloaded version will be deleted.
-     */
+    /** True if the update is a version downgrade or lateral move (such as when switching channels to the same version number). */
     IsDowngrade: boolean,
 }
 
@@ -97,10 +90,5 @@ export type UpdateOptions = {
      * without having to reinstall the application.
      */
     ExplicitChannel?: string,
-    /**
-     * Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
-     * differ from the installed version. Any other value has no effect.
-     */
-    MaximumDeltasBeforeFallback: number,
 }
 

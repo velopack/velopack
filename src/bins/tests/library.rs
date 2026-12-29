@@ -121,6 +121,11 @@ impl App {
         }
     }
 
+    /// The asset of the package as an older vpk writes it.
+    fn asset_without_index(&self) -> VelopackAsset {
+        asset_of(APP, "2.0.0", &self.package.bytes)
+    }
+
     /// The prepared directories at the home of the app.
     fn directories(&self) -> Vec<PathBuf> {
         let entries = fs::read_dir(dir::home(&self.root).unwrap()).unwrap();
@@ -244,11 +249,11 @@ struct Download {
     progress: Vec<i16>,
 }
 
-fn download_as(app: &App, source: &dyn UpdateSource, asset: &VelopackAsset, ranged: bool) -> Download {
+fn download_as(app: &App, source: &dyn UpdateSource, asset: &VelopackAsset) -> Download {
     let waits = Mutex::new(Vec::new());
     let sleep = |wait| waits.lock().unwrap().push(wait);
     let (sender, receiver) = channel();
-    let result = staging::download(&app.locator(), source, asset, ranged, Some(sender), &sleep);
+    let result = staging::download(&app.locator(), source, asset, Some(sender), &sleep);
     Download {
         result,
         waits: waits.into_inner().unwrap(),
@@ -257,7 +262,7 @@ fn download_as(app: &App, source: &dyn UpdateSource, asset: &VelopackAsset, rang
 }
 
 fn download(app: &App, source: &dyn UpdateSource) -> Download {
-    download_as(app, source, &app.package.asset, true)
+    download_as(app, source, &app.package.asset)
 }
 
 fn assert_progress(progress: &[i16]) {
@@ -270,7 +275,7 @@ fn a_custom_source_with_ranges_downloads_only_what_the_installed_version_lacks()
     let app = app();
     let source = app.source(|_, _| Answer::Bytes);
     let asset = app.asset_for_ranges_only();
-    let run = download_as(&app, &source, &asset, true);
+    let run = download_as(&app, &source, &asset);
     run.result.unwrap();
 
     app.assert_ready();
@@ -291,7 +296,7 @@ fn a_custom_source_with_ranges_downloads_only_what_the_installed_version_lacks()
     );
 
     // a second call finds the update ready and asks for nothing
-    let again = download_as(&app, &source, &asset, true);
+    let again = download_as(&app, &source, &asset);
     again.result.unwrap();
     assert_eq!(again.progress, [100]);
     assert_eq!(source.range_requests().len(), requests.len());
@@ -359,7 +364,7 @@ fn ranges_that_fail_now_and_then_are_tried_again() {
             Answer::Bytes
         }
     });
-    let run = download_as(&app, &source, &app.asset_for_ranges_only(), true);
+    let run = download_as(&app, &source, &app.asset_for_ranges_only());
     run.result.unwrap();
     app.assert_ready();
     assert_eq!(source.package_downloads(), 0);
@@ -380,7 +385,7 @@ fn a_download_that_fails_after_ranges_arrived_is_continued_by_the_next_call() {
             Answer::Fail
         }
     });
-    let run = download_as(&app, &broken, &asset, true);
+    let run = download_as(&app, &broken, &asset);
     assert!(matches!(run.result, Err(Error::Other(_))), "{:?}", run.result);
     assert_eq!(broken.package_downloads(), 0);
     assert!(store::find_pending(&app.store, &app.root).is_none());
@@ -392,7 +397,7 @@ fn a_download_that_fails_after_ranges_arrived_is_continued_by_the_next_call() {
     assert!(dir.join("ranges.bin").metadata().unwrap().len() >= asset.ChunkIndexLength);
 
     let repaired = app.source(|_, _| Answer::Bytes);
-    download_as(&app, &repaired, &asset, true).result.unwrap();
+    download_as(&app, &repaired, &asset).result.unwrap();
     app.assert_ready();
     assert_eq!(repaired.package_downloads(), 0);
     assert!(
@@ -402,17 +407,10 @@ fn a_download_that_fails_after_ranges_arrived_is_continued_by_the_next_call() {
 }
 
 #[test]
-fn the_whole_package_is_downloaded_when_ranges_are_turned_off_or_the_feed_has_no_index() {
+fn the_whole_package_is_downloaded_when_the_feed_has_no_index() {
     let app = app();
     let source = app.source(|_, _| unreachable!());
-    download_as(&app, &source, &app.package.asset, false).result.unwrap();
-    app.assert_ready();
-    assert_eq!(source.package_downloads(), 1);
-
-    let app = self::app();
-    let source = app.source(|_, _| unreachable!());
-    let without_index = asset_of(APP, "2.0.0", &app.package.bytes);
-    download_as(&app, &source, &without_index, true).result.unwrap();
+    download_as(&app, &source, &app.asset_without_index()).result.unwrap();
     app.assert_ready();
     assert_eq!(source.package_downloads(), 1);
 }
@@ -423,7 +421,7 @@ fn the_download_of_the_whole_package_is_tried_three_times() {
         let app = app();
         let source = app.source(|_, _| unreachable!());
         source.package_failures.store(failures, Ordering::Relaxed);
-        let run = download_as(&app, &source, &app.package.asset, false);
+        let run = download_as(&app, &source, &app.asset_without_index());
         assert_eq!(run.result.is_ok(), is_ready, "{:?}", run.result);
         assert_eq!(run.waits, [Duration::from_secs(2), Duration::from_secs(8)]);
         assert_eq!(source.package_downloads(), 3);
@@ -435,7 +433,11 @@ fn the_download_of_the_whole_package_is_tried_three_times() {
 fn a_whole_package_with_a_wrong_checksum_is_an_error_and_leaves_nothing() {
     let app = app();
     let source = app.source(|_, _| unreachable!());
-    let run = download_as(&app, &source, &app.asset_for_ranges_only(), false);
+    let asset = VelopackAsset {
+        SHA256: "0".repeat(64),
+        ..app.asset_without_index()
+    };
+    let run = download_as(&app, &source, &asset);
     assert!(matches!(run.result, Err(Error::InvalidPackage(_))), "{:?}", run.result);
     assert_eq!(source.package_downloads(), 1);
     assert!(store::read_records(&app.store).is_empty());

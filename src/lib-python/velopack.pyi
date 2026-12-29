@@ -189,38 +189,16 @@ class UpdateInfo:
         The available version that we are updating to.
         """
     @property
-    def BaseRelease(self) -> typing.Optional[VelopackAsset]:
-        r"""
-        No longer used and never set: every update is made directly from the installed version.
-        """
-    @BaseRelease.setter
-    def BaseRelease(self, value: typing.Optional[VelopackAsset]) -> None:
-        r"""
-        No longer used and never set: every update is made directly from the installed version.
-        """
-    @property
-    def DeltasToTarget(self) -> builtins.list[VelopackAsset]:
-        r"""
-        No longer used and always empty: every update is made directly from the installed version.
-        """
-    @DeltasToTarget.setter
-    def DeltasToTarget(self, value: typing.Sequence[VelopackAsset]) -> None:
-        r"""
-        No longer used and always empty: every update is made directly from the installed version.
-        """
-    @property
     def IsDowngrade(self) -> builtins.bool:
         r"""
         True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-        In this case, any local packages on disk newer than the downloaded version will be deleted.
         """
     @IsDowngrade.setter
     def IsDowngrade(self, value: builtins.bool) -> None:
         r"""
         True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-        In this case, any local packages on disk newer than the downloaded version will be deleted.
         """
-    def __new__(cls, TargetFullRelease: VelopackAsset, DeltasToTarget: typing.Sequence[VelopackAsset], IsDowngrade: builtins.bool, BaseRelease: typing.Optional[VelopackAsset] = None) -> UpdateInfo: ...
+    def __new__(cls, TargetFullRelease: VelopackAsset, IsDowngrade: builtins.bool) -> UpdateInfo: ...
 
 @typing.final
 class UpdateManager:
@@ -296,19 +274,7 @@ class UpdateOptions:
         allows you to explicitly switch channels, for example if the user wished to switch back to the 'stable' channel
         without having to reinstall the application.
         """
-    @property
-    def MaximumDeltasBeforeFallback(self) -> builtins.int:
-        r"""
-        Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
-        differ from the installed version. Any other value has no effect.
-        """
-    @MaximumDeltasBeforeFallback.setter
-    def MaximumDeltasBeforeFallback(self, value: builtins.int) -> None:
-        r"""
-        Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
-        differ from the installed version. Any other value has no effect.
-        """
-    def __new__(cls, AllowVersionDowngrade: builtins.bool, MaximumDeltasBeforeFallback: builtins.int, ExplicitChannel: typing.Optional[builtins.str] = None) -> UpdateOptions: ...
+    def __new__(cls, AllowVersionDowngrade: builtins.bool, ExplicitChannel: typing.Optional[builtins.str] = None) -> UpdateOptions: ...
 
 @typing.final
 class VelopackAsset:
@@ -338,12 +304,12 @@ class VelopackAsset:
     @property
     def Type(self) -> builtins.str:
         r"""
-        The type of asset (eg. "Full" or "Delta").
+        The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2.
         """
     @Type.setter
     def Type(self, value: builtins.str) -> None:
         r"""
-        The type of asset (eg. "Full" or "Delta").
+        The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2.
         """
     @property
     def FileName(self) -> builtins.str:

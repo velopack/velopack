@@ -49,7 +49,7 @@ define_struct_case_insensitive! {
         pub PackageId: String,
         /// The version of this release.
         pub Version: String,
-        /// The type of asset (eg. "Full" or "Delta").
+        /// The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2.
         pub Type: String,
         /// The filename of the update package containing this release.
         pub FileName: String,
@@ -79,12 +79,7 @@ define_struct_case_insensitive! {
 pub struct UpdateInfo {
     /// The available version that we are updating to.
     pub TargetFullRelease: VelopackAsset,
-    /// No longer used and never set: every update is made directly from the installed version.
-    pub BaseRelease: Option<VelopackAsset>,
-    /// No longer used and always empty: every update is made directly from the installed version.
-    pub DeltasToTarget: Vec<VelopackAsset>,
     /// True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-    /// In this case, any local packages on disk newer than the downloaded version will be deleted.
     pub IsDowngrade: bool,
 }
 
@@ -92,8 +87,6 @@ impl UpdateInfo {
     pub(crate) fn new_full(target: VelopackAsset, is_downgrade: bool) -> UpdateInfo {
         UpdateInfo {
             TargetFullRelease: target,
-            BaseRelease: None,
-            DeltasToTarget: Vec::new(),
             IsDowngrade: is_downgrade,
         }
     }
@@ -129,9 +122,6 @@ pub struct UpdateOptions {
     /// allows you to explicitly switch channels, for example if the user wished to switch back to the 'stable' channel
     /// without having to reinstall the application.
     pub ExplicitChannel: Option<String>,
-    /// Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
-    /// differ from the installed version. Any other value has no effect.
-    pub MaximumDeltasBeforeFallback: i32,
 }
 
 struct UpdateManagerInner {
@@ -302,6 +292,7 @@ impl UpdateManager {
 
         let mut latest: Option<&VelopackAsset> = None;
         let mut latest_version: Version = Version::parse("0.0.0")?;
+        // a feed can also have the delta packages of an older vpk, which only libraries before v2 use
         for asset in &assets {
             if let Ok(sv) = Version::parse(&asset.Version) {
                 if asset.Type.eq_ignore_ascii_case("Full") {
@@ -351,9 +342,8 @@ impl UpdateManager {
     /// update source allow it; otherwise the whole package is. A download that fails keeps what has arrived, and
     /// the next call goes on from there.
     pub fn download_updates(&self, update: &UpdateInfo, progress: Option<Sender<i16>>) -> Result<(), Error> {
-        let ranged = self.inner.options.MaximumDeltasBeforeFallback >= 0;
         let asset = &update.TargetFullRelease;
-        staging::download(&self.inner.locator, &self.inner.source, asset, ranged, progress, &std::thread::sleep)
+        staging::download(&self.inner.locator, &self.inner.source, asset, progress, &std::thread::sleep)
     }
 
     /// This will exit your app immediately, apply updates, and then relaunch the app.

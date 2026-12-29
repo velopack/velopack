@@ -232,7 +232,7 @@ fn the_download_of_a_package_is_tried_three_times() {
         let waits = Mutex::new(Vec::new());
         let sleep = |wait| waits.lock().unwrap().push(wait);
         let locator = VelopackLocator::new(&config).unwrap();
-        let result = staging::download(&locator, &source, &asset, true, None, &sleep);
+        let result = staging::download(&locator, &source, &asset, None, &sleep);
         assert_eq!(result.is_ok(), is_downloaded, "{result:?}");
         assert_eq!(waits.into_inner().unwrap(), [Duration::from_secs(2), Duration::from_secs(8)]);
         assert_eq!(server.requests().len(), 3);

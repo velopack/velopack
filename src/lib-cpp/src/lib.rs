@@ -944,8 +944,6 @@ mod tests {
                 NotesHtml: "<h2>v3 notes</h2>".to_string(),
                 ..Default::default()
             },
-            BaseRelease: None,
-            DeltasToTarget: Vec::new(),
             IsDowngrade: false,
         };
 
@@ -955,8 +953,6 @@ mod tests {
         let roundtripped = c_to_UpdateInfo(c_update).unwrap();
         assert_eq!(roundtripped.TargetFullRelease.NotesMarkdown, "## v3 notes");
         assert_eq!(roundtripped.TargetFullRelease.NotesHtml, "<h2>v3 notes</h2>");
-        assert!(roundtripped.BaseRelease.is_none());
-        assert!(roundtripped.DeltasToTarget.is_empty());
 
         unsafe { free_UpdateInfo(c_update) };
     }

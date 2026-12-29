@@ -326,7 +326,7 @@ struct VelopackAsset {
     std::string PackageId;
     /** The version of this release. */
     std::string Version;
-    /** The type of asset (eg. "Full" or "Delta"). */
+    /** The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2. */
     std::string Type;
     /** The filename of the update package containing this release. */
     std::string FileName;
@@ -444,14 +444,7 @@ static inline void free_c_VelopackAsset_vec(vpkc_asset_t** arr, size_t count) {
 struct UpdateInfo {
     /** The available version that we are updating to. */
     VelopackAsset TargetFullRelease;
-    /** No longer used and never set: every update is made directly from the installed version. */
-    std::optional<VelopackAsset> BaseRelease;
-    /** No longer used and always empty: every update is made directly from the installed version. */
-    std::vector<VelopackAsset> DeltasToTarget;
-    /**
-     * True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-     * In this case, any local packages on disk newer than the downloaded version will be deleted.
-     */
+    /** True if the update is a version downgrade or lateral move (such as when switching channels to the same version number). */
     bool IsDowngrade;
 };
 
@@ -459,8 +452,6 @@ static inline std::optional<UpdateInfo> to_cpp_UpdateInfo(const vpkc_update_info
     if (dto == nullptr) { return std::nullopt; }
     return std::optional<UpdateInfo>({
         unwrap(to_cpp_VelopackAsset(dto->TargetFullRelease), "Required property TargetFullRelease was null"),
-        to_cpp_VelopackAsset(dto->BaseRelease),
-        to_cpp_VelopackAsset_vec(dto->DeltasToTarget, dto->DeltasToTargetCount),
         dto->IsDowngrade,
     });
 }
@@ -481,8 +472,6 @@ static inline vpkc_update_info_t* alloc_c_UpdateInfo_ptr(const UpdateInfo* dto) 
     if (dto == nullptr) { return nullptr; }
     vpkc_update_info_t* obj = new vpkc_update_info_t{};
     obj->TargetFullRelease = alloc_c_VelopackAsset(dto->TargetFullRelease);
-    obj->BaseRelease = alloc_c_VelopackAsset(dto->BaseRelease);
-    obj->DeltasToTarget = alloc_c_VelopackAsset_vec(dto->DeltasToTarget, &obj->DeltasToTargetCount);
     obj->IsDowngrade = dto->IsDowngrade;
     return obj;
 }
@@ -509,8 +498,6 @@ static inline vpkc_update_info_t** alloc_c_UpdateInfo_vec(const std::vector<Upda
 static inline void free_c_UpdateInfo(vpkc_update_info_t* obj) {
     if (obj == nullptr) { return; }
     free_c_VelopackAsset(obj->TargetFullRelease);
-    free_c_VelopackAsset(obj->BaseRelease);
-    free_c_VelopackAsset_vec(obj->DeltasToTarget, obj->DeltasToTargetCount);
     
     delete obj;
 }
@@ -542,11 +529,6 @@ struct UpdateOptions {
      * without having to reinstall the application.
      */
     std::optional<std::string> ExplicitChannel;
-    /**
-     * Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
-     * differ from the installed version. Any other value has no effect.
-     */
-    int32_t MaximumDeltasBeforeFallback;
 };
 
 static inline std::optional<UpdateOptions> to_cpp_UpdateOptions(const vpkc_update_options_t* dto) {
@@ -554,7 +536,6 @@ static inline std::optional<UpdateOptions> to_cpp_UpdateOptions(const vpkc_updat
     return std::optional<UpdateOptions>({
         dto->AllowVersionDowngrade,
         to_cpp_string(dto->ExplicitChannel),
-        dto->MaximumDeltasBeforeFallback,
     });
 }
 
@@ -575,7 +556,6 @@ static inline vpkc_update_options_t* alloc_c_UpdateOptions_ptr(const UpdateOptio
     vpkc_update_options_t* obj = new vpkc_update_options_t{};
     obj->AllowVersionDowngrade = dto->AllowVersionDowngrade;
     obj->ExplicitChannel = alloc_c_string(dto->ExplicitChannel);
-    obj->MaximumDeltasBeforeFallback = dto->MaximumDeltasBeforeFallback;
     return obj;
 }
 
@@ -602,7 +582,6 @@ static inline void free_c_UpdateOptions(vpkc_update_options_t* obj) {
     if (obj == nullptr) { return; }
     
     free_c_string(obj->ExplicitChannel);
-    
     delete obj;
 }
 

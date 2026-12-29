@@ -107,7 +107,7 @@ typedef struct vpkc_asset_t {
    */
   char *Version;
   /**
-   * The type of asset (eg. "Full" or "Delta").
+   * The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2.
    */
   char *Type;
   /**
@@ -198,11 +198,6 @@ typedef struct vpkc_update_options_t {
    * without having to reinstall the application.
    */
   char *ExplicitChannel;
-  /**
-   * Set to a negative number (eg. -1) to always download the full update package, instead of only the parts of it that
-   * differ from the installed version. Any other value has no effect.
-   */
-  int32_t MaximumDeltasBeforeFallback;
 } vpkc_update_options_t;
 
 /**
@@ -249,20 +244,7 @@ typedef struct vpkc_update_info_t {
    */
   struct vpkc_asset_t *TargetFullRelease;
   /**
-   * No longer used and never set: every update is made directly from the installed version.
-   */
-  struct vpkc_asset_t *BaseRelease;
-  /**
-   * No longer used and always empty: every update is made directly from the installed version.
-   */
-  struct vpkc_asset_t **DeltasToTarget;
-  /**
-   * The number of elements in the DeltasToTarget array.
-   */
-  size_t DeltasToTargetCount;
-  /**
    * True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-   * In this case, any local packages on disk newer than the downloaded version will be deleted.
    */
   bool IsDowngrade;
 } vpkc_update_info_t;

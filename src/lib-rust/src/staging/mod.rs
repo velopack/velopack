@@ -62,14 +62,13 @@ fn root_of(locator: &VelopackLocator) -> PathBuf {
     locator.get_root_dir()
 }
 
-/// Downloads the update to `asset` and has the update binary build it, so that it is ready to be applied. With
-/// `ranged`, only the parts of the package that the installed version does not have are downloaded, as long as
-/// the package and the source allow it; otherwise the whole package is. `sleep` waits before a retry.
+/// Downloads the update to `asset` and has the update binary build it, so that it is ready to be applied. Only the
+/// parts of the package that the installed version does not have are downloaded, as long as the package and the
+/// source allow it; otherwise the whole package is. `sleep` waits before a retry.
 pub fn download(
     locator: &VelopackLocator,
     source: &dyn UpdateSource,
     asset: &VelopackAsset,
-    ranged: bool,
     progress: Option<Sender<i16>>,
     sleep: &(dyn Fn(Duration) + Sync),
 ) -> Result<(), Error> {
@@ -88,8 +87,8 @@ pub fn download(
         return Ok(());
     }
 
-    let has_index = asset.ChunkIndexLength > 0 && asset.ChunkIndexSHA256.len() == 64 && asset.ChunkIndexSHA256.bytes().all(|b| b.is_ascii_hexdigit());
-    let mut ranged = ranged && has_index;
+    let mut ranged =
+        asset.ChunkIndexLength > 0 && asset.ChunkIndexSHA256.len() == 64 && asset.ChunkIndexSHA256.bytes().all(|b| b.is_ascii_hexdigit());
     let mut ranges_arrived = false;
     let mut stage_part = BEFORE_DOWNLOAD;
     let (mut ranged_runs, mut whole_runs) = (0, 0);
