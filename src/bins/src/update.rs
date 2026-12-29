@@ -6,8 +6,9 @@ extern crate log;
 
 use anyhow::{anyhow, bail, Result};
 use clap::{arg, value_parser, ArgAction, ArgMatches, Command};
+use std::env;
 use std::ffi::OsString;
-use std::{env, path::PathBuf};
+use std::path::{Path, PathBuf};
 use velopack::locator::{auto_locate_app_manifest, LocationContext};
 use velopack::logging::*;
 use velopack::scratch::ScratchDir;
@@ -317,6 +318,7 @@ fn apply(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatche
     info!("    Package: {:?}", package);
     info!("    Exe Args: {:?}", exe_args);
 
+    recover_before(&context);
     let locator = auto_locate_app_manifest(context)?;
     let mut package = package.cloned();
     if package.is_none() {
@@ -339,6 +341,31 @@ fn apply(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatche
     }
     commands::apply(&locator, restart, wait, package.as_ref(), exe_args, commands::HookRunMode::All)?;
     Ok(())
+}
+
+/// Repairs the app that `context` is about after a swap that was interrupted, before a command looks for the app:
+/// such a swap leaves none.
+fn recover_before(context: &LocationContext) {
+    let root = match context {
+        LocationContext::FromSpecifiedRootDir(root, _) => Some(root.clone()),
+        // on Windows the updater is in the root, elsewhere it is a part of the app itself
+        _ if cfg!(windows) => env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from)),
+        _ => None,
+    };
+    if let Some(Err(e)) = root.map(|root| recover(None, &root)) {
+        warn!("Failed to repair the app: {:#}", e);
+    }
+}
+
+/// Repairs the app at `root` after a swap that was interrupted. On Windows an elevated process does it, after the
+/// consent of the user, when this user may not write the root.
+fn recover(store: Option<&Path>, root: &Path) -> Result<()> {
+    let recovered = prepared::recover::recover(store, root, prepared::recover::SWAP_LOCK_WAIT);
+    #[cfg(windows)]
+    if recovered.as_ref().is_err_and(shared::is_error_permission_denied) && !shared::is_elevated() {
+        return commands::apply_prepared_windows::recover_elevated(root);
+    }
+    recovered
 }
 
 fn get_assemble_args(matches: &ArgMatches) -> (Option<&PathBuf>, Option<u32>) {
@@ -455,13 +482,13 @@ fn apply_prepared(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> 
         env::set_current_dir(home)?;
     }
     // before the app is located: an interrupted swap leaves none
-    prepared::recover::recover(Some(&store), &root, prepared::recover::SWAP_LOCK_WAIT)?;
+    recover(Some(&store), &root)?;
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root, None))?;
     commands::apply_prepared(&store, &locator, id, shared::is_elevated(), wait, restart, exe_args)
 }
 
 #[cfg(windows)]
-fn apply_prepared_elevated_child(root: &std::path::Path, id: &str, matches: &ArgMatches) -> Result<()> {
+fn apply_prepared_elevated_child(root: &Path, id: &str, matches: &ArgMatches) -> Result<()> {
     let from = matches.get_one::<PathBuf>("from");
     let files_sha = matches.get_one::<String>("filesSha");
     let base_stamp = matches.get_one::<String>("baseStamp");
@@ -514,12 +541,14 @@ fn start(context: LocationContext, matches: &ArgMatches) -> Result<()> {
         warn!("Legacy args format is deprecated and will be removed in a future release. Please update your application to use the new format.");
     }
 
+    recover_before(&context);
     commands::start(wait, context, exe_name, exe_args, legacy_args)
 }
 
 #[cfg(target_os = "windows")]
 fn uninstall(context: LocationContext, _matches: &ArgMatches) -> Result<()> {
     info!("Command: Uninstall");
+    recover_before(&context);
     let locator = auto_locate_app_manifest(context)?;
     commands::uninstall(&locator, true)
 }

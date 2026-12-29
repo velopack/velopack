@@ -219,6 +219,14 @@ fn run_elevated_child(update: &Prepared) -> Result<()> {
     run_elevated(&std::env::current_exe()?, args)
 }
 
+/// Repairs the app at `root`, which this user may not write, after a swap that was interrupted: with the updater of
+/// the app in an elevated process, after the consent of the user.
+pub fn recover_elevated(root: &Path) -> Result<()> {
+    info!("Repairing the app in {:?} needs an administrator.", root);
+    let args: Vec<OsString> = vec!["sweep".into(), "--elevatedChild".into(), "--rootDir".into(), root.into()];
+    run_elevated(&root.join("Update.exe"), args)
+}
+
 fn run_elevated(exe: &Path, args: Vec<OsString>) -> Result<()> {
     // the window is shown, because a process without one cannot show a dialog
     let child = process::run_process_as_admin(exe, args, None::<&Path>, true)?;
