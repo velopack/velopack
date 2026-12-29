@@ -114,7 +114,14 @@ public class UpdateE2ETests(ITestOutputHelper output)
                 Assert.Equal(2, Directory.GetDirectories(app.InstallDir, ".velopack-*").Length);
                 Assert.Equal(2, TestHelper.GetUpdateRecords(app.Id).Length);
 
-                Assert.Contains("applying...", app.RunFull(["apply", app.FeedDir], exitCode: null));
+                // started without a log of its output, which the waiting updater would keep open on Windows
+                using (var apply = app.Start("apply", app.FeedDir)) {
+                    apply.WaitForExit();
+                    Assert.Equal(0, apply.ExitCode);
+                }
+
+                // time enough for an updater that does not wait
+                Thread.Sleep(5000);
                 Assert.True(Directory.Exists(ready));
             } finally {
                 download.Kill(entireProcessTree: true);
@@ -157,6 +164,7 @@ public class UpdateE2ETests(ITestOutputHelper output)
         app.AssertPrepared();
         app.Run(["apply", app.FeedDir], exitCode: null);
         app.AssertUpdatedTo("2.0.0");
+        app.AssertNothingLeft();
     }
 
     /// <summary> The tests that use the same apps, which therefore run one after another. </summary>
