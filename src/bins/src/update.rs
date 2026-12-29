@@ -258,7 +258,7 @@ fn main_inner() -> Result<()> {
         "assemble" => assemble(location_context, subcommand_matches),
         "apply-staged" => apply_staged(location_context, subcommand_matches, &elevation_flags).map_err(|e| anyhow!("Apply-staged error: {}", e)),
         "stage" => stage(location_context, &matches, subcommand_matches).map_err(|e| anyhow!("Stage error: {}", e)),
-        "apply-prepared" => apply_prepared(&matches, subcommand_matches).map_err(|e| anyhow!("Apply-prepared error: {}", e)),
+        "apply-prepared" => apply_prepared(&matches, subcommand_matches).map_err(|e| anyhow!("Apply-prepared error: {:#}", e)),
         "sweep" => sweep(&matches, subcommand_matches).map_err(|e| anyhow!("Sweep error: {:#}", e)),
         #[cfg(target_os = "windows")]
         "uninstall" => uninstall(location_context, subcommand_matches).map_err(|e| anyhow!("Uninstall error: {}", e)),

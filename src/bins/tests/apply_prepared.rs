@@ -206,21 +206,26 @@ fn the_app_is_started_again_when_its_update_is_not_applied() {
 
 // ---- the command
 
-/// Runs the command for the app of `update` with the update binary at `updater`. Returns whether it succeeded.
-fn run_command(update: &Update, updater: &Path, args: &[&str]) -> bool {
+/// Runs the command for the app of `update` with the update binary at `updater`. It must fail. Returns its log.
+fn failed_command(update: &Update, updater: &Path, args: &[&str]) -> String {
+    let log = update.tmp.path().join("update.log");
+    let _ = fs::remove_file(&log);
     let mut command = Command::new(updater);
     command.arg("apply-prepared").args(args).arg("--norestart");
     command.arg("--rootDir").arg(&update.root).arg("--storeDir").arg(&update.store);
-    command.arg("--log").arg(update.tmp.path().join("update.log"));
-    command.output().unwrap().status.success()
+    command.arg("--log").arg(&log);
+    assert!(!command.output().unwrap().status.success());
+    fs::read_to_string(log).unwrap()
 }
 
 #[test]
 fn the_command_needs_the_id_of_an_update() {
     let update = prepare_update(APP);
     let updater = install_updater(update.tmp.path(), &update.root, APP);
-    assert!(!run_command(&update, &updater, &[]));
-    assert!(!run_command(&update, &updater, &["--id", "../../other"]));
+    for args in [&[][..], &["--id", "../../other"]] {
+        let log = failed_command(&update, &updater, args);
+        assert!(log.contains("Please provide --rootDir and --id"), "{args:?}: {log}");
+    }
     assert_eq!(update.record().unwrap().State, RecordState::Ready);
     assert!(update.dir.exists());
 }
@@ -232,7 +237,8 @@ fn the_command_deletes_an_update_that_is_not_what_was_prepared() {
     let before = update.installed();
     fs::write(update.dir.join("files.txt"), "").unwrap();
 
-    assert!(!run_command(&update, &updater, &["--id", &update.id]));
+    let log = failed_command(&update, &updater, &["--id", &update.id]);
+    assert!(log.contains("file list"), "the log does not say why: {log}");
     update.assert_deleted();
     assert!(update.installed() == before, "the app was changed");
 }
