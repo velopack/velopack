@@ -217,9 +217,17 @@ internal sealed class InstalledTestApp : IDisposable
     /// <summary> Waits for the end of an apply and checks what is installed then. </summary>
     public void AssertUpdatedTo(string version)
     {
-        try {
+        WithUpdaterLog(() => {
             TestHelper.WaitUntilApplied(InstallDir);
             AssertInstalled(version);
+        });
+    }
+
+    /// <summary> Runs a check of what the updater does, and writes the log of the updater to the one of the test when it fails. </summary>
+    public void WithUpdaterLog(Action check)
+    {
+        try {
+            check();
         } catch {
             // only the updater knows why
             var log = TestHelper.GetUpdaterLogPath(Id);

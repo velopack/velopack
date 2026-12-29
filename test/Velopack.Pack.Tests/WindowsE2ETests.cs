@@ -371,7 +371,7 @@ public class WindowsLegacyMigrationTests
         // update.exe performs the migration in a separate process; the "restarted" file (written by
         // the app when it detects the squirrel restart) is the last observable step, so poll for
         // the full end state instead of sleeping a fixed amount
-        TestHelper.WaitUntil(
+        app.WithUpdaterLog(() => TestHelper.WaitUntil(
             () => {
                 if (origDirName != "current") {
                     Assert.False(Directory.Exists(Path.Combine(rootDir, origDirName)));
@@ -383,7 +383,7 @@ public class WindowsLegacyMigrationTests
                 Assert.False(Directory.Exists(Path.Combine(rootDir, "staging")));
                 Assert.True(File.Exists(Path.Combine(rootDir, "restarted")));
             },
-            timeoutMs: 60_000);
+            timeoutMs: 60_000));
 
         var logPath = TestHelper.GetUpdaterLogPath("LegacyTestApp");
         string logContents = WindowsTestHelper.ReadFileWithRetry(logPath, logger);
