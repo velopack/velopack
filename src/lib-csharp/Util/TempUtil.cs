@@ -1,114 +1,79 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Threading;
 
 namespace Velopack.Util
 {
+    /// <summary>
+    /// Hands out temporary files and directories. While one is in use, this process holds the lock file "{name}.lock" beside it,
+    /// so what a killed process left behind can be told apart from what is in use, and is deleted by <see cref="Sweep"/>.
+    /// </summary>
     internal static class TempUtil
     {
-        // Guards temp-name allocation. xunit runs test collections on parallel threads that all
-        // share one temp root, and the "pick the lowest free temp.N" scan below returns a name
-        // without creating anything on disk (callers hand the path to external tools that expect
-        // it not to exist yet). Two threads could therefore be handed the same name before either
-        // materialised it - one would create it as a directory while the other expected a file.
-        // The lock makes the scan atomic and the reservation set marks a handed-out name as taken
-        // until its disposer runs, so the filesystem alone need not track in-flight allocations.
-        private static readonly object AllocationLock = new object();
-        private static readonly HashSet<string> ReservedNames = new HashSet<string>(StringComparer.Ordinal);
+        private static int _swept;
 
         public static string GetDefaultTempBaseDirectory()
         {
-            string tempDir;
-
-            var velopackTemp = Environment.GetEnvironmentVariable("VELOPACK_TEMP");
-            var envTempDir = new[] { "TMPDIR", "TEMP", "TMP" }
-                .Select(Environment.GetEnvironmentVariable)
-                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
-
-            if (!string.IsNullOrWhiteSpace(velopackTemp)) {
-                tempDir = velopackTemp!;
-            } else if (!string.IsNullOrWhiteSpace(envTempDir)) {
-                tempDir = Path.Combine(envTempDir!, "velopack");
-            } else if (VelopackRuntimeInfo.IsWindows) {
-                tempDir = Path.Combine(Path.GetTempPath(), "velopack");
-            } else if (VelopackRuntimeInfo.IsOSX || VelopackRuntimeInfo.IsLinux) {
-                tempDir = "/tmp/velopack";
-            } else {
-                throw new PlatformNotSupportedException();
+            var tempDir = Environment.GetEnvironmentVariable("VELOPACK_TEMP");
+            if (string.IsNullOrWhiteSpace(tempDir)) {
+                // the temp folder can be shared by all users on Linux, and one user can not write to the folder of another
+                var name = VelopackRuntimeInfo.IsWindows ? "velopack" : "velopack-" + Environment.UserName;
+                tempDir = Path.Combine(Path.GetTempPath(), name);
             }
 
-            var di = new DirectoryInfo(tempDir);
-            if (!di.Exists) di.Create();
-
-            return di.FullName;
-        }
-
-        private static string ReserveNextTempName(string tempDir)
-        {
-            lock (AllocationLock) {
-                for (int i = 1; i < 1000; i++) {
-                    string name = "temp." + i;
-                    var target = Path.Combine(tempDir, name);
-
-                    // already handed out to another caller in this process, not yet disposed.
-                    if (ReservedNames.Contains(target)) {
-                        continue;
-                    }
-
-                    FileSystemInfo? info = null;
-                    if (Directory.Exists(target)) info = new DirectoryInfo(target);
-                    else if (File.Exists(target)) info = new FileInfo(target);
-
-                    // this dir/file does not exist, lets use it.
-                    if (info == null) {
-                        ReservedNames.Add(target);
-                        return target;
-                    }
-
-                    // this dir/file exists, but it is old, let's re-use it.
-                    // this shouldn't generally happen, but crashes do exist.
-                    if (DateTime.UtcNow - info.LastWriteTimeUtc > TimeSpan.FromDays(1)) {
-                        if (IoUtil.DeleteFileOrDirectoryHard(target, false, true)) {
-                            // the dir/file was deleted successfully.
-                            ReservedNames.Add(target);
-                            return target;
-                        }
-                    }
-                }
-
-                throw new Exception(
-                    "Unable to find free temp path. Has the temp directory exceeded it's maximum number of items? (1000)");
-            }
+            return Directory.CreateDirectory(tempDir!).FullName;
         }
 
         public static IDisposable GetTempDirectory(out string newTempDirectory)
         {
-            return GetTempDirectory(out newTempDirectory, GetDefaultTempBaseDirectory());
-        }
-
-        public static IDisposable GetTempDirectory(out string newTempDirectory, string rootTempDir)
-        {
-            var disp = GetTempFileName(out newTempDirectory, rootTempDir);
+            var disp = GetTempFileName(out newTempDirectory);
             Directory.CreateDirectory(newTempDirectory);
             return disp;
         }
 
+        /// <summary>
+        /// Returns a path where nothing exists yet. Whatever the caller creates there is deleted on dispose.
+        /// </summary>
         public static IDisposable GetTempFileName(out string newTempFile)
         {
-            return GetTempFileName(out newTempFile, GetDefaultTempBaseDirectory());
+            var tempDir = GetDefaultTempBaseDirectory();
+            if (Interlocked.Exchange(ref _swept, 1) == 0) {
+                Sweep(tempDir);
+            }
+
+            var path = Path.Combine(tempDir, Guid.NewGuid().ToString("N"));
+            var lockFile = new LockFile(path + ".lock");
+            lockFile.LockAsync().GetAwaiter().GetResult();
+            newTempFile = path;
+            return Disposable.Create(() => Delete(path, lockFile));
         }
 
-        public static IDisposable GetTempFileName(out string newTempFile, string rootTempDir)
+        /// <summary>
+        /// Deletes the temporary files and directories in <paramref name="tempDir"/> that nobody holds.
+        /// </summary>
+        public static void Sweep(string tempDir)
         {
-            var path = ReserveNextTempName(rootTempDir);
-            newTempFile = path;
-            return Disposable.Create(() => {
-                IoUtil.DeleteFileOrDirectoryHard(path, throwOnFailure: false);
-                lock (AllocationLock) {
-                    ReservedNames.Remove(path);
+            foreach (var lockPath in Directory.GetFiles(tempDir, "*.lock")) {
+                // VELOPACK_TEMP can be a folder with lock files of other programs
+                if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(lockPath), "N", out _)) {
+                    continue;
                 }
-            });
+
+                var lockFile = new LockFile(lockPath);
+                if (lockFile.TryLock()) {
+                    Delete(Path.ChangeExtension(lockPath, null), lockFile);
+                }
+            }
+        }
+
+        // the lock file stays when the entry could not be deleted, so a later sweep tries again
+        private static void Delete(string path, LockFile lockFile)
+        {
+            var deleted = IoUtil.DeleteFileOrDirectoryHard(path, throwOnFailure: false);
+            lockFile.Dispose();
+            if (deleted) {
+                IoUtil.DeleteFileOrDirectoryHard(path + ".lock", throwOnFailure: false);
+            }
         }
     }
 }
