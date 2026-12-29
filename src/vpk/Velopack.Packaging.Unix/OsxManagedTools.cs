@@ -14,10 +14,15 @@ namespace Velopack.Packaging.Unix;
 /// Does what <see cref="OsxBuildTools"/> does without Apple's tools: they only exist on macOS, and there they need the
 /// certificates in a keychain rather than in files.
 /// </summary>
-public sealed class OsxManagedTools(OsxPackOptions options, ILogger log)
+public sealed class OsxManagedTools(OsxPackOptions options, ILogger log, HttpClient? http = null)
 {
     // Uploading and Apple's processing take as long as they take; requests which should be short set their own limit.
-    private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private static readonly HttpClient SharedHttp = new() { Timeout = Timeout.InfiniteTimeSpan };
+
+    private readonly HttpClient _http = http ?? SharedHttp;
+
+    /// <summary>The pause between two questions for Apple's verdict.</summary>
+    public TimeSpan NotaryPollInterval { get; init; } = TimeSpan.FromSeconds(15);
 
     public static bool IsUsedFor(OsxPackOptions options)
     {
@@ -59,7 +64,7 @@ public sealed class OsxManagedTools(OsxPackOptions options, ILogger log)
             progress(60);
             await NotarizeAsync(zipPath).ConfigureAwait(false);
             progress(90);
-            await new Stapler(Http, log).StapleAppAsync(appPath).ConfigureAwait(false);
+            await new Stapler(_http, log).StapleAppAsync(appPath).ConfigureAwait(false);
             File.Delete(zipPath);
         }
 
@@ -92,7 +97,7 @@ public sealed class OsxManagedTools(OsxPackOptions options, ILogger log)
             progress(-1); // indeterminate
             await NotarizeAsync(outputPkg).ConfigureAwait(false);
             progress(90);
-            await new Stapler(Http, log).StaplePackageAsync(outputPkg).ConfigureAwait(false);
+            await new Stapler(_http, log).StaplePackageAsync(outputPkg).ConfigureAwait(false);
         }
 
         progress(100);
@@ -102,7 +107,8 @@ public sealed class OsxManagedTools(OsxPackOptions options, ILogger log)
     {
         log.Info("Preparing to Notarize. This will upload to Apple and usually takes minutes, [underline]but could take hours.[/]");
         var issuer = String.IsNullOrEmpty(options.NotaryIssuer) ? null : options.NotaryIssuer;
-        return new NotaryClient(Http, new NotaryKey(options.NotaryKeyFile, options.NotaryKeyId, issuer), log).NotarizeAsync(filePath);
+        var key = new NotaryKey(options.NotaryKeyFile, options.NotaryKeyId, issuer);
+        return new NotaryClient(_http, key, log) { PollInterval = NotaryPollInterval }.NotarizeAsync(filePath);
     }
 
     private SigningIdentity LoadIdentity(string? p12File)

@@ -263,7 +263,8 @@ public sealed class CodeSignatureVerifier(string top, X509Certificate2? certific
         {
             foreach (var entry in directory.EnumerateFileSystemInfos()) {
                 var path = prefix + entry.Name;
-                if (path == "_CodeSignature" || entry.FullName == executable) continue;
+                // "CodeResources" is the ticket of a notarized app. It is added after signing, and codesign knows about it.
+                if (path is "_CodeSignature" or "CodeResources" || entry.FullName == executable) continue;
                 var rule = FindRule("rules2", path);
                 var nested = rule?.ContainsKey("nested") == true;
                 if (entry is DirectoryInfo child && entry.LinkTarget == null) {

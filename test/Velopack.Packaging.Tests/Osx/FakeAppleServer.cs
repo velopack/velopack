@@ -35,6 +35,12 @@ public sealed class FakeAppleServer : IDisposable
     /// <summary>Tickets by the name of their record, after a number of lookups which do not find them.</summary>
     public Dictionary<string, byte[]> Tickets { get; } = [];
 
+    /// <summary>The ticket for everything that is not in <see cref="Tickets"/>.</summary>
+    public byte[]? OtherTicket { get; init; }
+
+    /// <summary>The names of the records which were looked up.</summary>
+    public ConcurrentQueue<string> LookedUp { get; } = [];
+
     public int LookupsBeforeTicket { get; init; }
 
     public bool HasIssuer { get; init; } = true;
@@ -163,7 +169,9 @@ public sealed class FakeAppleServer : IDisposable
             var lookup = await JsonSerializer.DeserializeAsync<JsonElement>(request.InputStream);
             var recordName = Assert.Single(lookup.GetProperty("records").EnumerateArray()).GetProperty("recordName").GetString()!;
             if (LookupAnswer != HttpStatusCode.OK) return (LookupAnswer, """{"reason":"bad request"}""");
-            object record = Lookups++ >= LookupsBeforeTicket && Tickets.TryGetValue(recordName, out var ticket)
+            LookedUp.Enqueue(recordName);
+            var ticket = Tickets.GetValueOrDefault(recordName, OtherTicket!);
+            object record = Lookups++ >= LookupsBeforeTicket && ticket != null
                 ? new { recordName, fields = new { signedTicket = new { value = Convert.ToBase64String(ticket), type = "BYTES" } } }
                 : new { recordName, reason = "Record not found", serverErrorCode = "NOT_FOUND" };
             return (HttpStatusCode.OK, JsonSerializer.Serialize(new { records = new[] { record } }));

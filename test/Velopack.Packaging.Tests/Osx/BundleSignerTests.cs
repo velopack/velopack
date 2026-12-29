@@ -336,6 +336,15 @@ public sealed class BundleSignerTests : IDisposable
         AddFile("Contents/MacOS/Test.dSYM/Contents/Resources/DWARF/Test", (new MachOBuilder { FileType = MachOBuilder.DebugSymbols }).Build());
         AddText("Contents/Resources/de.lproj/Main.strings");
         Sign();
+        AssertAppleAcceptsIt();
+
+        // Stapling adds a file to the signed app. Its content does not matter here, only that it does not break the seal.
+        AddText("Contents/CodeResources");
+        AssertAppleAcceptsIt();
+    }
+
+    private void AssertAppleAcceptsIt()
+    {
         using var process = Process.Start(new ProcessStartInfo("/usr/bin/codesign", ["--verify", "--deep", "--strict", "--verbose=4", _app]) {
             RedirectStandardError = true,
         })!;
