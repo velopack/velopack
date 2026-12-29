@@ -103,8 +103,8 @@ samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
 ### Delta updates (delta v2: chunk-based, any-to-any)
 
 Every OS packs a chunk index, and every library updates with it on every OS, through the `stage` command (see "Store, records and
-prepared directories"). The legacy system (`-delta.nupkg`, zstd `.zsdiff`, `DeltasToTarget`, `vpk delta`, `--delta`) is gone; the bins still
-implement `patch` and feeds with `Delta` assets still parse (ignored by clients, kept by vpk merges), because old
+prepared directories"). The legacy system (`-delta.nupkg`, zstd `.zsdiff`, `DeltasToTarget`, `vpk delta`, `--delta`) is gone; the
+bins still implement `patch` and feeds with `Delta` assets still parse (ignored by clients, kept by vpk merges), because old
 libraries in the field call newer binaries.
 
 **Format** (byte-exact, little-endian, SHA-256 everywhere). vpk writes it with `Velopack.Packaging/Chunking/ChunkIndex.cs`,
@@ -564,8 +564,9 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
   missing toolchain skips just that language's rows.
 - A source row installs version 1.0.0 for real (`InstalledAppFixture.CreateInstalledLayout`, with the update binary of the build)
   and passes when the 2.0.0 update waits to be applied (`pendingVersion` of the harness result). The file and HTTP rows
-  read `RangedFeedDir`, whose checksums no package has, so only a download in ranges passes; the rows that upload the feed to a service use the true feed. `CppSourceTests` runs a C++ subclass of `IUpdateSource` with and without
-  a range method (the harness source kind `custom`).
+  read `RangedFeedDir`, whose checksums no package has, so only a download in ranges passes; the rows that upload the feed to a
+  service use the true feed. `CppSourceTests` runs a C++ subclass of `IUpdateSource` with and without a range method (the
+  harness source kind `custom`).
 - **Avoid running test projects in parallel processes** — the C# TestApp is published once per
   test process (cached in `Velopack.TestCommon.TestApp`; the test string is injected via a
   `test_string.txt` file at pack time, not compiled in), but that publish still writes referenced

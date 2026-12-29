@@ -31,7 +31,7 @@ public static class TestHelper
     /// <summary> Deletes what the libraries keep of an app outside of its install (best effort). </summary>
     public static void DeleteAppState(string id)
     {
-        // the last one is that of the Rust library
+        // the last one is that of older versions of the libraries
         var oldPackagesDir = VelopackRuntimeInfo.IsOSX
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", "velopack", id)
             : Path.Combine("/var/tmp/velopack", id);
