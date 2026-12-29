@@ -3,16 +3,21 @@ use crate::prepared::{dir, files};
 use crate::shared::{self, failpoint};
 use anyhow::{Context, Result};
 use std::cell::Cell;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use velopack::store::{self, Record, RecordState};
 use velopack::VelopackAsset;
 
-/// Runs `on_exit` on a background thread as soon as process `pid` has exited (or cannot be waited on).
+/// Runs `on_exit` on a background thread as soon as process `pid` has exited (or cannot be found). Where the system
+/// cannot wait for a process, nothing is watched.
 pub(crate) fn spawn_parent_watchdog(pid: u32, on_exit: impl FnOnce() + Send + 'static) {
-    std::thread::spawn(move || {
-        let result = velopack::process::wait_for_pid_to_exit(pid, None);
-        debug!("Watched process {} has exited ({:?})", pid, result);
-        on_exit();
+    std::thread::spawn(move || match velopack::process::wait_for_pid_to_exit(pid, None) {
+        // a Linux kernel before 5.3 cannot wait for a process that is not a child
+        Err(e) if e.kind() == ErrorKind::Unsupported => warn!("Process {} cannot be watched ({}). Continuing...", pid, e),
+        result => {
+            debug!("Watched process {} has exited ({:?})", pid, result);
+            on_exit();
+        }
     });
 }
 
