@@ -111,7 +111,7 @@ pub struct PyVelopackLocatorConfig {
     /// The path to the Update.exe binary.
     #[pyo3(get, set)]
     pub UpdateExePath: PathBuf,
-    /// The path to the packages' directory.
+    /// The directory where Velopack keeps the state of the updates of this user. Empty means the default one.
     #[pyo3(get, set)]
     pub PackagesDir: PathBuf,
     /// The current app manifest.

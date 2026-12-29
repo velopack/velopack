@@ -476,12 +476,12 @@ class VelopackLocatorConfig:
     @property
     def PackagesDir(self) -> pathlib.Path:
         r"""
-        The path to the packages' directory.
+        The directory where Velopack keeps the state of the updates of this user. Empty means the default one.
         """
     @PackagesDir.setter
     def PackagesDir(self, value: builtins.str | os.PathLike | pathlib.Path) -> None:
         r"""
-        The path to the packages' directory.
+        The directory where Velopack keeps the state of the updates of this user. Empty means the default one.
         """
     @property
     def ManifestPath(self) -> pathlib.Path:

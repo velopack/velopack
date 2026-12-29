@@ -25,7 +25,7 @@ export type VelopackLocatorConfig = {
     RootAppDir: string,
     /** The path to the Update.exe binary. */
     UpdateExePath: string,
-    /** The path to the packages' directory. */
+    /** The directory where Velopack keeps the state of the updates of this user. Empty means the default one. */
     PackagesDir: string,
     /** The current app manifest. */
     ManifestPath: string,

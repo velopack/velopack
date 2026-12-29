@@ -218,7 +218,7 @@ typedef struct vpkc_locator_config_t {
    */
   char *UpdateExePath;
   /**
-   * The path to the packages' directory.
+   * The directory where Velopack keeps the state of the updates of this user. Empty means the default one.
    */
   char *PackagesDir;
   /**

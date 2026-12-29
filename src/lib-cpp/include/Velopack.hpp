@@ -236,7 +236,7 @@ struct VelopackLocatorConfig {
     std::string RootAppDir;
     /** The path to the Update.exe binary. */
     std::string UpdateExePath;
-    /** The path to the packages' directory. */
+    /** The directory where Velopack keeps the state of the updates of this user. Empty means the default one. */
     std::string PackagesDir;
     /** The current app manifest. */
     std::string ManifestPath;

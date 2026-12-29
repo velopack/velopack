@@ -311,7 +311,7 @@ pub struct vpkc_locator_config_t {
     pub RootAppDir: *mut c_char,
     /// The path to the Update.exe binary.
     pub UpdateExePath: *mut c_char,
-    /// The path to the packages' directory.
+    /// The directory where Velopack keeps the state of the updates of this user. Empty means the default one.
     pub PackagesDir: *mut c_char,
     /// The current app manifest.
     pub ManifestPath: *mut c_char,
