@@ -867,7 +867,7 @@ public:
      *   exception is a failure, after which the call is made again.
      * - A request that the server lets hang must fail by itself: no timeout is set around this method.
      */
-    virtual int32_t DownloadReleaseEntryRange(const VelopackAsset& asset, uint64_t offset, uint8_t* buffer, size_t length) {
+    virtual int32_t DownloadReleaseEntryRange(const VelopackAsset& /*asset*/, uint64_t /*offset*/, uint8_t* /*buffer*/, size_t /*length*/) {
         return VPKC_RANGE_NOT_SUPPORTED;
     }
 };
