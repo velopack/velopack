@@ -34,9 +34,6 @@ pub mod apply_prepared_windows;
 #[cfg(target_os = "windows")]
 pub mod apply_staged_windows_impl;
 #[cfg(target_os = "windows")]
-mod apply_windows_impl;
-
-#[cfg(target_os = "windows")]
 mod start_windows_impl;
 
 #[cfg(target_os = "windows")]

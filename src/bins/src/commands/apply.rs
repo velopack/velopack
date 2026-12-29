@@ -2,12 +2,12 @@ use super::apply_prepared::{remove_garbage, root_of};
 use crate::shared::{self, OperationWait};
 use anyhow::{anyhow, Result};
 use std::{ffi::OsString, path::PathBuf};
-use velopack::{constants, locator, locator::VelopackLocator, store};
+use velopack::{constants, locator::VelopackLocator, store};
 
 #[cfg(unix)]
 use super::apply_package::apply_package_impl;
 #[cfg(target_os = "windows")]
-use super::apply_windows_impl::apply_package_impl;
+use super::apply_prepared_windows::apply_package_impl;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum HookRunMode {
@@ -20,6 +20,8 @@ pub enum HookRunMode {
     PostOnly,
 }
 
+/// The `apply` command, which old libraries use: applies the given package to the app of `locator`. When a restart was
+/// asked for, the app is started again whatever became of the update.
 pub fn apply(
     locator: &VelopackLocator,
     restart: bool,
@@ -30,9 +32,6 @@ pub fn apply(
 ) -> Result<VelopackLocator> {
     shared::operation_wait(wait);
 
-    let packages_dir = locator.get_packages_dir();
-    let package = package.cloned().or_else(|| locator::find_latest_full_package(&packages_dir).map(|x| x.0));
-
     let applied = match package {
         Some(package) => {
             info!(
@@ -41,7 +40,7 @@ pub fn apply(
                 locator.get_manifest_version_full_string(),
                 package
             );
-            apply_package_impl(locator, &package, hook_mode).map_err(|e| anyhow!("Error applying package: {:#}", e))
+            apply_package_impl(locator, package, hook_mode).map_err(|e| anyhow!("Error applying package: {:#}", e))
         }
         None => Err(anyhow!(
             "Failed to locate full package to apply. Please provide with the --package {{path}} argument"

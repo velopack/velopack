@@ -338,6 +338,86 @@ fn an_elevated_copy_that_was_killed_is_made_again_by_the_next_apply() {
     update.assert_deleted();
 }
 
+// ---- the apply command of old libraries
+
+/// Deletes the update that is ready and writes the package of the same version where an old library downloads it
+/// to. Returns the packages directory of that library and the package.
+fn downloaded_by_an_old_library(update: &Update) -> (PathBuf, PathBuf) {
+    fs::remove_dir_all(&update.dir).unwrap();
+    fs::remove_file(update.record_path()).unwrap();
+    let packages = update.tmp.path().join("packages of the old library");
+    fs::create_dir_all(&packages).unwrap();
+    let package = packages.join(format!("{APP}-2.0.0-full.nupkg"));
+    fs::write(&package, pack(APP, "2.0.0", &update.tree).bytes).unwrap();
+    (packages, package)
+}
+
+fn names_in(folder: &Path) -> Vec<String> {
+    let entries = fs::read_dir(folder).unwrap().flatten();
+    entries.map(|entry| entry.file_name().to_string_lossy().into_owned()).collect()
+}
+
+#[test]
+fn a_package_of_an_old_library_is_applied_through_a_prepared_directory() {
+    for with_package in [true, false] {
+        let update = portable_update();
+        let (packages, package) = downloaded_by_an_old_library(&update);
+        let mut args = vec!["apply", "--norestart", "--packageDir", packages.to_str().unwrap()];
+        if with_package {
+            args.extend(["--package", package.to_str().unwrap()]);
+        }
+        let applied = run_update(&update, &args, "");
+        assert!(applied.status.success(), "{}", log_of(&update));
+
+        assert_new_version(&update);
+        assert!(updater_in_root(&update) == new_updater(&update));
+        // the package is read where it is, and the directory of the old library never becomes the store
+        assert_eq!(names_in(&packages), [format!("{APP}-2.0.0-full.nupkg")]);
+        assert!(store::read_records(&update.store).is_empty(), "a record is left");
+        assert!(
+            !names_in(&update.root).iter().any(|name| name.starts_with(".velopack-")),
+            "a directory is left"
+        );
+    }
+}
+
+#[test]
+fn the_apply_command_without_a_package_applies_the_update_that_is_ready() {
+    let update = portable_update();
+    let applied = run_update(&update, &["apply", "--norestart"], "");
+    assert!(applied.status.success(), "{}", log_of(&update));
+    assert_new_version(&update);
+    update.assert_deleted();
+}
+
+#[test]
+fn a_package_that_cannot_be_used_is_deleted_and_one_that_cannot_be_applied_is_kept() {
+    let update = portable_update();
+    let (packages, package) = downloaded_by_an_old_library(&update);
+    let before = update.installed();
+    let args = ["apply", "--norestart", "--package", package.to_str().unwrap()];
+
+    // a file of the app that is open keeps `current` from being renamed
+    let open = fs::File::open(update.root.join("current").join("sq.version")).unwrap();
+    assert!(!run_update(&update, &args, "").status.success());
+    drop(open);
+    assert!(package.exists(), "a package that can be applied later was deleted");
+
+    fs::write(&package, "not a package").unwrap();
+    assert!(!run_update(&update, &args, "").status.success());
+    assert!(
+        names_in(&packages).is_empty(),
+        "the app would have the package applied again at every start"
+    );
+
+    assert!(update.installed() == before, "the app was changed");
+    assert!(store::read_records(&update.store).is_empty(), "a record is left");
+    assert!(
+        !names_in(&update.root).iter().any(|name| name.starts_with(".velopack-")),
+        "a directory is left"
+    );
+}
+
 // ---- locks
 
 /// While an apply or Setup replaces an app, it holds the lock of the app, so nothing that another app does then

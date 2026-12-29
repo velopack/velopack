@@ -1,13 +1,15 @@
 //! Windows: replaces the `current` directory of an app with the one that an update prepared.
 
-use super::HookRunMode;
+use super::apply_prepared::{discard, lock_app};
+use super::{stage_bundle, HookRunMode};
+use crate::delta::stage::{package_error, Invalid};
 use crate::prepared::{dir, files, recover};
 use crate::shared::{self, swap_windows};
 use crate::{dialogs, windows};
 use anyhow::{bail, Context, Result};
 use std::ffi::OsString;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use velopack::bundle::{self, Manifest};
 use velopack::constants;
@@ -35,6 +37,34 @@ pub fn apply_prepared_impl(locator: &VelopackLocator, id: &str, dir: &Path, reco
     let elevated = shared::is_elevated();
     let lock = lock_swap(&root, elevated)?;
     replace_or_elevate(locator, &prepared(&root, id, dir, record), lock, hook_mode, elevated)
+}
+
+/// What the `apply` command does with a package: it builds the tree of the package in a prepared directory and
+/// replaces the app with it like with an update that a download prepared.
+pub fn apply_package_impl(locator: &VelopackLocator, package: &PathBuf, hook_mode: HookRunMode) -> Result<VelopackLocator> {
+    let store = store::default_store_dir()?;
+    let root = store::resolve_root(&locator.get_root_dir());
+    let elevated = shared::is_elevated();
+    let _app_lock = lock_app(&store, &locator.get_manifest_id())?;
+    let swap_lock = lock_swap(&root, elevated)?;
+
+    let staged = stage_package(&store, &root, package, elevated);
+    if staged.as_ref().is_err_and(|e| e.is::<Invalid>()) {
+        // the app would have it applied again at every start
+        warn!("Deleting the package {:?}, which cannot be used.", package);
+        let _ = fs::remove_file(package);
+    }
+    let (id, record, dir) = staged?;
+    let applied = replace_or_elevate(locator, &prepared(&root, &id, &dir, &record), swap_lock, hook_mode, elevated);
+    // applied or not, the tree is not used again
+    discard(&store::record_path(&store, &id), record);
+    applied
+}
+
+fn stage_package(store: &Path, root: &Path, package: &Path, elevated: bool) -> Result<(String, Record, PathBuf)> {
+    let mut bundle = bundle::load_bundle_from_file(package).map_err(package_error)?;
+    let manifest = bundle.read_manifest().map_err(package_error)?;
+    stage_bundle(store, root, &manifest, &bundle, elevated, &|_| {})
 }
 
 fn prepared<'a>(root: &'a Path, id: &'a str, dir: &'a Path, record: &'a Record) -> Prepared<'a> {

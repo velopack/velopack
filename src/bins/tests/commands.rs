@@ -10,6 +10,22 @@ use velopack::bundle::load_bundle_from_file;
 use velopack::locator::{auto_locate_app_manifest, LocationContext};
 use velopack_bins::*;
 
+/// Moves the default store, which Setup and the `apply` command of old libraries use, into a temporary folder for as
+/// long as that folder lives. The tests that do this run one at a time.
+#[cfg(target_os = "windows")]
+fn test_store() -> tempfile::TempDir {
+    let store = tempdir().unwrap();
+    std::env::set_var("VELOPACK_TEST_STORE", store.path());
+    store
+}
+
+/// The prepared directories that are left in the root of an app.
+#[cfg(target_os = "windows")]
+fn prepared_dirs(root: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(root).unwrap().flatten().map(|entry| entry.path());
+    entries.filter(|path| path.file_name().and_then(prepared::dir::id_of).is_some()).collect()
+}
+
 #[cfg(target_os = "windows")]
 #[test]
 #[serial_test::file_serial(shortcuts)]
@@ -17,6 +33,7 @@ pub fn test_install_apply_uninstall() {
     use velopack_bins::windows::known_path;
 
     dialogs::set_silent(true);
+    let store = test_store();
 
     let fixtures = find_fixtures();
 
@@ -73,6 +90,8 @@ pub fn test_install_apply_uninstall() {
 
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
     assert_eq!(semver::Version::parse("1.0.15").unwrap(), locator.get_manifest_version());
+    assert!(prepared_dirs(&tmp_buf).is_empty());
+    assert!(velopack::store::read_records(store.path()).is_empty());
 
     commands::uninstall(&locator, false).unwrap();
     assert!(!tmp_buf.join("current").exists());
@@ -251,6 +270,7 @@ pub fn test_patch_command() {
 #[serial_test::file_serial(shortcuts)]
 pub fn test_apply_corrupt_package_is_deleted() {
     dialogs::set_silent(true);
+    let _store = test_store();
     let fixtures = find_fixtures();
 
     // 1. Install a valid app so we have a working locator
@@ -288,6 +308,7 @@ pub fn test_apply_corrupt_package_is_deleted() {
 #[serial_test::file_serial(shortcuts)]
 pub fn test_apply_locked_dir_does_not_delete_package() {
     dialogs::set_silent(true);
+    let _store = test_store();
     let fixtures = find_fixtures();
 
     // 1. Install a valid app so we have a working locator
@@ -325,13 +346,14 @@ pub fn test_apply_locked_dir_does_not_delete_package() {
     assert!(update_pkg.exists(), "Valid package should be preserved when install phase fails");
 }
 
-/// The classic apply holds the swap lock across its renames, like apply-staged, so recovery in `start`
-/// cannot restore a stale backup while `current` is briefly missing.
+/// The `apply` command holds the swap lock across its renames, so the recovery of another command cannot put a
+/// previous version back while `current` is missing for a moment.
 #[cfg(target_os = "windows")]
 #[test]
 #[serial_test::file_serial(shortcuts)]
 pub fn test_apply_holds_the_swap_lock() {
     dialogs::set_silent(true);
+    let _store = test_store();
     let fixtures = find_fixtures();
     let tmp_dir = tempdir().unwrap();
     let tmp_buf = tmp_dir.path().to_path_buf();
@@ -351,7 +373,7 @@ pub fn test_apply_holds_the_swap_lock() {
     };
 
     // another process is swapping (or recovering) the application directory
-    let lock = velopack::lockfile::LockFile::try_acquire_lock(tmp_buf.join(velopack::chunks::SWAP_LOCK_NAME)).unwrap();
+    let lock = velopack::lockfile::LockFile::try_acquire_lock(tmp_buf.join(prepared::recover::SWAP_LOCK_NAME)).unwrap();
     assert!(apply(&locator).is_err(), "apply must not swap while the swap lock is held");
     let still = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
     assert_eq!(semver::Version::parse("1.0.11").unwrap(), still.get_manifest_version());
@@ -361,7 +383,7 @@ pub fn test_apply_holds_the_swap_lock() {
     let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
     assert_eq!(semver::Version::parse("1.0.15").unwrap(), locator.get_manifest_version());
     // the lock is released once the swap is done
-    drop(velopack::lockfile::LockFile::try_acquire_lock_once(tmp_buf.join(velopack::chunks::SWAP_LOCK_NAME)).unwrap());
+    drop(velopack::lockfile::LockFile::try_acquire_lock_once(tmp_buf.join(prepared::recover::SWAP_LOCK_NAME)).unwrap());
     commands::uninstall(&locator, false).unwrap();
 }
 
@@ -398,13 +420,14 @@ pub fn test_delta_apply_legacy() {
 }
 
 /// A package produced by the chunk-aligned writer (golden fixture from the vpk side) must install and
-/// classic-apply exactly like an EasyZip package: `sq.chunks` lands in `current/` and the metadata
+/// apply as a whole exactly like an EasyZip package: `sq.chunks` lands in `current/` and the metadata
 /// trailer entry is ignored.
 #[cfg(target_os = "windows")]
 #[test]
 #[serial_test::file_serial(shortcuts)]
 pub fn test_apply_v2_fixture_with_classic_apply() {
     dialogs::set_silent(true);
+    let _store = test_store();
     let fixtures = find_fixtures().join("delta-v2");
     let v1 = fixtures.join("ChunkTestApp-1.0.0-win-full.nupkg");
     let v2 = fixtures.join("ChunkTestApp-1.1.0-win-full.nupkg");
@@ -431,7 +454,7 @@ pub fn test_apply_v2_fixture_with_classic_apply() {
 
     // the installed tree equals the package's lib/app contents, byte for byte
     let extracted = tmp_dir.path().join("extracted");
-    let mut v2_zip = load_bundle_from_file(&v2).unwrap();
+    let v2_zip = load_bundle_from_file(&v2).unwrap();
     v2_zip.extract_lib_contents_to_path(&extracted, |_| {}).unwrap();
     for entry in walkdir::WalkDir::new(&extracted) {
         let entry = entry.unwrap();

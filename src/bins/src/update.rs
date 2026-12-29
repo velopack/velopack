@@ -266,7 +266,7 @@ fn main_inner() -> Result<()> {
         #[cfg(target_os = "windows")]
         "update-self" => update_self(location_context, subcommand_matches).map_err(|e| anyhow!("Update-self error: {}", e)),
         "start" => start(location_context, subcommand_matches).map_err(|e| anyhow!("Start error: {}", e)),
-        "apply" => apply(location_context, subcommand_matches).map_err(|e| anyhow!("Apply error: {}", e)),
+        "apply" => apply(location_context, &matches, subcommand_matches).map_err(|e| anyhow!("Apply error: {:#}", e)),
         "patch" => patch(location_context, subcommand_matches).map_err(|e| anyhow!("Patch error: {}", e)),
         _ => bail!("Unknown subcommand '{subcommand}'. Try `--help` for more information."),
     };
@@ -309,8 +309,8 @@ fn get_apply_args(matches: &ArgMatches) -> (OperationWait, bool, Option<&PathBuf
     (wait, restart, package, exe_args)
 }
 
-fn apply(context: LocationContext, matches: &ArgMatches) -> Result<()> {
-    let (wait, restart, package, exe_args) = get_apply_args(matches);
+fn apply(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> {
+    let (wait, restart, package, exe_args) = get_apply_args(sub_matches);
     info!("Command: Apply");
     info!("    Restart: {:?}", restart);
     info!("    Wait: {:?}", wait);
@@ -318,10 +318,26 @@ fn apply(context: LocationContext, matches: &ArgMatches) -> Result<()> {
     info!("    Exe Args: {:?}", exe_args);
 
     let locator = auto_locate_app_manifest(context)?;
-    // Note: lock is NOT acquired here. It's acquired inside apply_package_impl
-    // AFTER the self-elevation check, to avoid deadlock when the non-elevated
-    // parent spawns an elevated child (both would try to lock the same file).
-    let _ = commands::apply(&locator, restart, wait, package, exe_args, commands::HookRunMode::All)?;
+    let mut package = package.cloned();
+    if package.is_none() {
+        let pending = get_store_dir(matches).ok().and_then(|store| {
+            let (id, _) = store::find_pending(&store, &commands::root_of(&locator))?;
+            Some((store, id))
+        });
+        if let Some((store, id)) = pending {
+            return commands::apply_prepared(&store, &locator, &id, shared::is_elevated(), wait, restart, exe_args);
+        }
+        // where an old library keeps its packages, which is never the store
+        #[cfg(windows)]
+        let packages_dir = matches
+            .get_one::<PathBuf>("packageDir")
+            .cloned()
+            .unwrap_or_else(|| locator.get_root_dir().join("packages"));
+        #[cfg(unix)]
+        let packages_dir = locator.get_packages_dir();
+        package = velopack::locator::find_latest_full_package(&packages_dir).map(|found| found.0);
+    }
+    commands::apply(&locator, restart, wait, package.as_ref(), exe_args, commands::HookRunMode::All)?;
     Ok(())
 }
 
