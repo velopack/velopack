@@ -321,6 +321,9 @@ fn apply_staged_success() {
     use velopack::bundle::load_bundle_from_file;
     use velopack_bins::windows::known_path;
     dialogs::set_silent(true);
+    // Setup and the uninstall work with the default store
+    let store = tempdir().unwrap();
+    std::env::set_var("VELOPACK_TEST_STORE", store.path());
     let fixtures = find_fixtures();
 
     let app_id = "AvaloniaCrossPlat";
