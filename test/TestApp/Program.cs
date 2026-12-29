@@ -129,20 +129,6 @@ try {
             return 0;
         }
 
-#if !LEGACY_VELOPACK_API
-        if (args[0] == "pending") {
-            var pending = CreateManager().UpdatePendingRestart;
-            if (pending == null) {
-                Console.WriteLine("no pending");
-                return 0;
-            }
-
-            var chunkIndex = String.IsNullOrEmpty(pending.ChunkIndexSHA256) ? "-" : pending.ChunkIndexSHA256;
-            Console.WriteLine($"pending: {pending.Version} {pending.FileName} {chunkIndex}");
-            return 0;
-        }
-#endif
-
         if (args[0] == "apply") {
             var um = CreateManager();
 #if LEGACY_VELOPACK_API
@@ -162,7 +148,8 @@ try {
             }
 
             Console.WriteLine("applying...");
-            um.ApplyUpdatesAndRestart(update, ["test", "args !!"]);
+            // null is whatever is ready
+            um.ApplyUpdatesAndRestart(args.Length == 3 ? update : null, ["test", "args !!"]);
 #endif
             return 0;
         }
