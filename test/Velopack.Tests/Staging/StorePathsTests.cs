@@ -146,21 +146,22 @@ public class StorePathsTests
         Assert.Contains("belongs to another user", ex.Message);
     }
 
-    [Fact]
-    public void OldPackagesDirectoryOfAnotherUserIsNotUsed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OldPackagesDirectoryIsOnlyUsedWhenItIsTheUsersOwn(bool foreign)
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsLinux, "Only on Linux it was in a folder that everybody can write");
+        Assert.SkipWhen(foreign && Environment.UserName != "root", "Only root can give a directory away");
         var appId = "StorePathsTests-" + Guid.NewGuid().ToString("N");
         var appDir = Path.Combine("/var/tmp/velopack", appId);
         var packages = Path.Combine(appDir, "packages");
+        Assert.Equal(["/store"], StorePaths.GetOldPackagesDirs("/store", appId, null));
+        Directory.CreateDirectory(packages);
         try {
-            Assert.Equal(["/store"], StorePaths.GetOldPackagesDirs("/store", appId, null));
-            Directory.CreateDirectory(packages);
-            Assert.Equal(["/store", packages], StorePaths.GetOldPackagesDirs("/store", appId, null));
-
-            Assert.SkipUnless(Environment.UserName == "root", "Only root can give a directory away");
-            GiveToAnotherUser(packages);
-            Assert.Equal(["/store"], StorePaths.GetOldPackagesDirs("/store", appId, null));
+            if (foreign) GiveToAnotherUser(packages);
+            string[] expected = foreign ? ["/store"] : ["/store", packages];
+            Assert.Equal(expected, StorePaths.GetOldPackagesDirs("/store", appId, null));
         } finally {
             Directory.Delete(appDir, true);
         }
