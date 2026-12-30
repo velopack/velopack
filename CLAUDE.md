@@ -192,7 +192,8 @@ The contract of `apply_prepared_impl` is the module comment of `apply_prepared.r
   everything by argument. Before the app is stopped it takes the update into `Root\.velopack-<id>`: `current` is moved, or copied when it is on
   another volume or in use, and checked there against the list that the parent verified. `prepared/adopt.rs` gives a moved tree the owner
   and access rights of the root. It works on handles and refuses links, junctions and files with a second name: never set
-  security by path, that follows links. A handle that the user opened before keeps its rights; that is accepted.
+  security by path, that follows links. A handle that the user opened before keeps its rights; that is accepted. The elevated child
+  deletes the previous version before it exits, so there the app starts only after that: nobody else may delete it.
 - **macOS**: bundle and `current` are exchanged in one step (`RENAME_SWAP`), or with two renames on a volume that cannot do that.
 - **Linux**: `current` is renamed over the resolved path of the AppImage.
 - **macOS and Linux, more rights needed** (`elevate_unix.rs`): one constant script runs as root through `osascript` or `pkexec`. Names are
@@ -276,14 +277,10 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 
 4. **Package creation** (parallel): Builds multiple outputs simultaneously:
    - **Release package** (`.nupkg`): ZIP with `lib/app/` containing all app files + update binary + `sq.version` manifest, plus a `.nuspec` with metadata. This is the canonical package format.
-     A symlink is an entry `<name>.__symlink` that holds the target. With a content index it is written by `Chunking/ChunkedZipWriter` instead of `EasyZip`: each indexed file is deflated
-     chunk by chunk (fresh `DeflateStream` + sync flush per chunk, `03 00` final block; stored when that is not smaller), so
-     every chunk is a known byte range, and the index trailer (A ‖ B transport map) is the stored, **last** entry
-     `package/velopack/chunks.idx` (`idx` is added to `[Content_Types].xml`). Entry order is root metadata, then
-     `lib/app/Squirrel.exe`, then the rest of `lib/**` in ordinal UTF-8 order, so old readers' first-suffix matches
-     (`.nuspec`, `Squirrel.exe`) are unchanged; no data descriptors, Zip64 only when needed. `VelopackAsset.FromZipPackageNoChecksum`
-     locates the trailer and the feed gets `ChunkIndexOffset/Length/SHA256`. The `Legacy*AppCanMigrate*` tests are the
-     acceptance criterion for old-reader compatibility of this writer.
+     A symlink is an entry `<name>.__symlink` that holds the target. A package with a content index is written by `Chunking/ChunkedZipWriter`
+     instead of `EasyZip`, so that every chunk is a known byte range and the index is the stored, **last** entry. The order is root metadata,
+     then `lib/app/Squirrel.exe`, then the rest of `lib/**`, because old readers take the first entry with a suffix (`.nuspec`,
+     `Squirrel.exe`). The `Legacy*AppCanMigrate*` tests are the acceptance criterion for old-reader compatibility of this writer.
    - **Portable package**: On Windows: ZIP with `Update.exe`, `current/` dir, execution stub, and `.portable` marker. On Linux: AppImage (squashfs appended to runtime binary). On macOS: ditto ZIP of `.app` bundle.
    - **Setup installer**: On Windows: `setup.exe` template with the `.nupkg` appended as a bundle (offset+length header + signature). Optional MSI via WiX 5 compilation from Handlebars templates. On macOS: `.pkg` via `pkgbuild`.
    - **No delta packages**: vpk no longer creates `-delta.nupkg` files (no `--delta` option, no `vpk delta`
@@ -293,11 +290,8 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 
 5. **Post-processing**: Writes `releases.<channel>.json` (asset feed for update clients) and legacy `RELEASES` file.
 
-vpk only ships on net10.0+, so the chunk writer always runs on zlib-ng and no test asserts byte-identical repacks. The packed golden fixtures
-`test/fixtures/chunk-index/ChunkTestApp-*.nupkg` + `releases.win.json` are produced by
-`dotnet test --project test/Velopack.Packaging.Tests -- --filter-method "*RegenerateChunkTestAppFixtures*" -explicit only`
-(xunit v3 skips `Explicit` tests without `-explicit on|only`) and pinned (Section A, contents, feed pointers) by
-`ChunkTestAppFixturesMatchGenerator` and `UnixFixturesMatchGenerator`. `*.nupkg` is git-ignored: add new ones with `git add -f`.
+vpk only ships on net10.0+, so no test asserts byte-identical repacks. The packed fixtures and how to regenerate them are described in
+`test/fixtures/chunk-index/README.md`. `*.nupkg` is git-ignored: add new ones with `git add -f`.
 
 **`--signTemplate`** (`CodeSign.Sign`): the template is a shell command, run by `cmd.exe /C` on Windows and by
 `bash -c` on Linux/macOS (passed via `ArgumentList`, unescaped, so quotes/`$VAR`/backticks behave as in bash).
@@ -400,7 +394,7 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
   process is refused too. The file itself stays.
 - **Temporary files**: `TempUtil` (C#) and `scratch::ScratchDir` (Rust) name an entry `<32 hex>` and hold `<name>.lock` beside it while it
   is in use; an entry whose lock is free is a leftover and is swept. The C# root is `VELOPACK_TEMP`, else `<temp>\velopack` on Windows and
-  `<temp>/velopack-<user>` on Linux/macOS.
+  `<temp>/velopack-<user>` on Linux/macOS, where a default folder of another user is refused.
 - **Deleting directories in Rust bins**: use `shared::remove_dir_all` / `remove_dir_contents_except_self`
   (`src/bins/src/shared/remove_dir.rs`): std first, then on Windows a best-effort
   walkdir pass that removes everything except what is locked (on Linux/macOS std's result stands). Do not bring back the `remove_dir_all` crate (it opens every file with
