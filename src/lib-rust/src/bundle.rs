@@ -234,10 +234,7 @@ impl BundleZip<'_> {
             let dest_path = dir.join(&dest_name);
             drop(archive);
             info!("Extracting stub '{}' to '{:?}'", file_name, dest_path);
-            match self.extract_zip_idx_to_path(i, &dest_path) {
-                Ok(_) => info!("Successfully extracted stub executable: {:?}", dest_path),
-                Err(e) => warn!("Failed to extract stub executable {:?}: {} (non-fatal)", dest_path, e),
-            }
+            self.extract_zip_idx_to_path(i, &dest_path)?;
             archive = self.zip.borrow_mut();
         }
         Ok(())
@@ -565,4 +562,22 @@ fn test_read_manifest_refuses_an_id_or_main_exe_that_is_a_path_elsewhere() {
     ] {
         assert!(matches!(read("App", main_exe), Err(Error::InvalidPackage(_))), "{main_exe}");
     }
+}
+
+#[test]
+fn test_a_stub_that_cannot_be_extracted_is_an_error() {
+    let content = b"the stub of the app";
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("lib/app/App_ExecutionStub.exe", stored).unwrap();
+    zip.write_all(content).unwrap();
+    let mut package = zip.finish().unwrap().into_inner();
+    let dir = tempfile::tempdir().unwrap();
+
+    load_bundle_from_memory(&package).unwrap().extract_stubs_to_dir(dir.path()).unwrap();
+    assert_eq!(fs::read(dir.path().join("App.exe")).unwrap(), content);
+
+    let at = package.windows(content.len()).position(|window| window == content).unwrap();
+    package[at] ^= 1;
+    assert!(load_bundle_from_memory(&package).unwrap().extract_stubs_to_dir(dir.path()).is_err());
 }
