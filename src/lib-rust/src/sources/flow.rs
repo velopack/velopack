@@ -7,6 +7,7 @@ use std::{
 use serde::Deserialize;
 
 use crate::bundle::Manifest;
+use crate::download::RangeClient;
 use crate::*;
 
 use super::UpdateSource;
@@ -23,6 +24,7 @@ struct FlowReleaseAsset {
 pub struct VelopackFlowSource {
     base_uri: String,
     asset_ids: Mutex<HashMap<String, String>>,
+    ranges: RangeClient,
 }
 
 impl VelopackFlowSource {
@@ -38,7 +40,19 @@ impl VelopackFlowSource {
         VelopackFlowSource {
             base_uri: uri,
             asset_ids: Mutex::new(HashMap::new()),
+            ranges: RangeClient::default(),
         }
+    }
+
+    fn get_asset_url(&self, asset: &VelopackAsset) -> Result<String, Error> {
+        let ids = self.asset_ids.lock().unwrap();
+        let release_id = ids.get(&asset.FileName).ok_or_else(|| {
+            Error::NotSupported(format!(
+                "no release ID is known for asset '{}'. Make sure to call get_release_feed first.",
+                asset.FileName
+            ))
+        })?;
+        Ok(format!("{}v1.0/download/{}", self.base_uri, release_id))
     }
 }
 
@@ -48,6 +62,7 @@ impl Clone for VelopackFlowSource {
         VelopackFlowSource {
             base_uri: self.base_uri.clone(),
             asset_ids: Mutex::new(ids),
+            ranges: self.ranges.clone(),
         }
     }
 }
@@ -90,15 +105,7 @@ impl UpdateSource for VelopackFlowSource {
     }
 
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error> {
-        let ids = self.asset_ids.lock().unwrap();
-        let release_id = ids.get(&asset.FileName).ok_or_else(|| {
-            Error::Other(format!(
-                "Could not find release ID for asset '{}'. Make sure to call get_release_feed first.",
-                asset.FileName
-            ))
-        })?;
-
-        let download_url = format!("{}v1.0/download/{}", self.base_uri, release_id);
+        let download_url = self.get_asset_url(asset)?;
         info!("Downloading '{}' from '{}'.", asset.FileName, download_url);
         download::download_url_to_file(&download_url, local_file, None, move |p| {
             if let Some(progress_sender) = &progress_sender {
@@ -106,5 +113,10 @@ impl UpdateSource for VelopackFlowSource {
             }
         })?;
         Ok(())
+    }
+
+    fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        let locate = || Ok((self.get_asset_url(asset)?, HttpOptions::default()));
+        self.ranges.download(asset, offset, length, locate)
     }
 }

@@ -1,15 +1,16 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Velopack.Locators;
 using Velopack.Logging;
 using Velopack.TestCommon;
+using Velopack.Util;
 
 namespace Velopack.Deployment.Tests;
 
 /// <summary>
-/// The absolute paths describing a fabricated installed-app layout, in the neutral shape consumed by
+/// The absolute paths describing an installed app, in the neutral shape consumed by
 /// every language's <c>VelopackLocatorConfig</c> (see <c>src/lib-rust/src/locator.rs</c>).
+/// <c>PackagesDir</c> is the directory where the library keeps the state of the updates.
 /// </summary>
 public sealed record LocatorSpec(
     string RootAppDir,
@@ -35,8 +36,8 @@ public sealed record LocatorSpec(
 
 /// <summary>
 /// A once-per-process fixture that packs a two-version <c>SourceTestApp</c> feed (1.0.0 installed,
-/// 2.0.0 available) on the <c>stable</c> channel and can fabricate fake installed-app layouts that
-/// point at a locator pointing at the 1.0.0 manifest. Used by every source test across all client
+/// 2.0.0 available) on the <c>stable</c> channel and can install version 1.0.0 into a temporary
+/// folder, with the update binary of this build. Used by every source test across all client
 /// languages.
 /// </summary>
 public sealed class InstalledAppFixture
@@ -47,7 +48,7 @@ public sealed class InstalledAppFixture
     /// <summary> The channel the feed is packed on. </summary>
     public const string Channel = "stable";
 
-    /// <summary> The version the fabricated install reports as currently installed. </summary>
+    /// <summary> The version that is installed. </summary>
     public const string InstalledVersion = "1.0.0";
 
     /// <summary> The version available in the feed as an update. </summary>
@@ -56,8 +57,11 @@ public sealed class InstalledAppFixture
     /// <summary> The release directory containing releases.stable.json and the packed nupkgs. </summary>
     public string FeedDir { get; }
 
-    /// <summary> The uppercase hex SHA256 of the 2.0.0 full nupkg (matches the feed asset checksum format). </summary>
-    public string Sha256OfLatestFullPackage { get; }
+    /// <summary>
+    /// A copy of <see cref="FeedDir"/> whose feed has checksums that no package has. The whole package of an
+    /// update from it is refused, so an update that gets ready was downloaded in ranges.
+    /// </summary>
+    public string RangedFeedDir { get; }
 
     private static readonly object _gate = new();
     private static InstalledAppFixture? _instance;
@@ -87,42 +91,84 @@ public sealed class InstalledAppFixture
         TestApp.PackTestApp(AppId, InstalledVersion, "source-1", FeedDir, log, channel: Channel);
         TestApp.PackTestApp(AppId, LatestVersion, "source-2", FeedDir, log, channel: Channel);
 
-        Sha256OfLatestFullPackage = ComputeSha256(FullNupkgPath(LatestVersion));
+        RangedFeedDir = FeedDir + "-ranged";
+        if (Directory.Exists(RangedFeedDir))
+            Directory.Delete(RangedFeedDir, true);
+        Directory.CreateDirectory(RangedFeedDir);
+        foreach (var file in Directory.GetFiles(FeedDir)) {
+            File.Copy(file, Path.Combine(RangedFeedDir, Path.GetFileName(file)));
+        }
+        ReleaseFeedHelper.CorruptFullAssetChecksums(RangedFeedDir, Channel, requireChunkIndex: true);
     }
 
     /// <summary> The absolute path of the full nupkg for the given version in <see cref="FeedDir"/>. </summary>
     public string FullNupkgPath(string version) => Path.Combine(FeedDir, $"{AppId}-{version}-{Channel}-full.nupkg");
 
     /// <summary>
-    /// Builds a fresh temp install layout with an extracted <c>sq.version</c> (from the 1.0.0 full
-    /// nupkg), an empty packages dir and a dummy update executable, and returns its absolute paths.
-    /// The caller owns the returned directory's lifetime.
+    /// Installs version 1.0.0 from its package into a fresh temporary folder, in the layout of this OS and
+    /// with an empty directory for the state of the updates, and returns its absolute paths. The caller
+    /// deletes <paramref name="tempDir"/>.
     /// </summary>
-    public LocatorSpec CreateInstalledLayout(out string rootDir)
+    public LocatorSpec CreateInstalledLayout(out string tempDir)
     {
-        rootDir = Path.Combine(Path.GetTempPath(), "velopack-sourcetest-install-" + Guid.NewGuid().ToString("N"));
-        var currentDir = Path.Combine(rootDir, "current");
-        var packagesDir = Path.Combine(rootDir, "packages");
-        Directory.CreateDirectory(currentDir);
-        Directory.CreateDirectory(packagesDir);
+        tempDir = Path.Combine(Path.GetTempPath(), "velopack-sourcetest-install-" + Guid.NewGuid().ToString("N"));
+        var storeDir = Path.Combine(tempDir, "store");
+        Directory.CreateDirectory(storeDir);
+        var packageDir = Path.Combine(tempDir, "package");
+        ZipFile.ExtractToDirectory(FullNupkgPath(InstalledVersion), packageDir);
+        foreach (var entry in Directory.GetFiles(packageDir, "*" + EasyZip.SYMLINK_EXT, SearchOption.AllDirectories)) {
+            File.CreateSymbolicLink(entry[..^EasyZip.SYMLINK_EXT.Length], File.ReadAllText(entry));
+            File.Delete(entry);
+        }
 
-        var manifestPath = Path.Combine(currentDir, "sq.version");
-        ExtractSqVersion(FullNupkgPath(InstalledVersion), manifestPath);
+        var appDir = Path.Combine(packageDir, "lib", "app");
 
-        var updateExeName = OperatingSystem.IsWindows() ? "Update.exe" : OperatingSystem.IsMacOS() ? "UpdateMac" : "UpdateNix";
-        var updateExePath = Path.Combine(rootDir, updateExeName);
-        File.WriteAllBytes(updateExePath, new byte[] { 0 });
+        if (OperatingSystem.IsWindows()) {
+            var rootDir = Path.Combine(tempDir, AppId);
+            var currentDir = Path.Combine(rootDir, "current");
+            Directory.CreateDirectory(rootDir);
+            Directory.Move(appDir, currentDir);
+            var updateExe = Path.Combine(rootDir, "Update.exe");
+            File.Move(Path.Combine(currentDir, "Squirrel.exe"), updateExe);
+            return new LocatorSpec(rootDir, updateExe, storeDir, Path.Combine(currentDir, "sq.version"), currentDir, IsPortable: true);
+        }
 
-        return new LocatorSpec(rootDir, updateExePath, packagesDir, manifestPath, currentDir, IsPortable: true);
+        if (OperatingSystem.IsMacOS()) {
+            var bundleDir = Path.Combine(tempDir, AppId + ".app");
+            Directory.Move(appDir, bundleDir);
+            var binDir = Path.Combine(bundleDir, "Contents", "MacOS");
+            var updateMac = Path.Combine(binDir, "UpdateMac");
+            MakeExecutable(updateMac);
+            return new LocatorSpec(bundleDir, updateMac, storeDir, Path.Combine(binDir, "sq.version"), binDir, IsPortable: true);
+        }
+
+        var appImage = Path.Combine(tempDir, AppId + ".AppImage");
+        File.Move(Directory.GetFiles(appDir, "*.AppImage").Single(), appImage);
+        MakeExecutable(appImage);
+        // The update binary of an AppImage runs from where the image is mounted, with the manifest beside it.
+        // Nothing mounts the image here, so both are put into a folder with the same name.
+        var mountedBinDir = Path.Combine(tempDir, "mount", "usr", "bin");
+        Directory.CreateDirectory(mountedBinDir);
+        var updateNix = Path.Combine(mountedBinDir, "UpdateNix");
+        PathHelper.CopyUpdateTo(updateNix);
+        var manifestPath = Path.Combine(mountedBinDir, "sq.version");
+        File.Copy(Directory.GetFiles(packageDir, "*.nuspec").Single(), manifestPath);
+        return new LocatorSpec(appImage, updateNix, storeDir, manifestPath, mountedBinDir, IsPortable: true);
+    }
+
+    private static void MakeExecutable(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, File.GetUnixFileMode(path) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
     }
 
     /// <summary>
-    /// Fabricates the C# equivalent of the installed layout as a <see cref="TestVelopackLocator"/> for
+    /// The C# equivalent of the installed layout as a <see cref="TestVelopackLocator"/> for
     /// the in-process csharp source rows.
     /// </summary>
-    public TestVelopackLocator CreateCSharpLocator(out string rootDir, IVelopackLogger? logger = null)
+    public TestVelopackLocator CreateCSharpLocator(out string tempDir, IVelopackLogger? logger = null)
     {
-        var spec = CreateInstalledLayout(out rootDir);
+        var spec = CreateInstalledLayout(out tempDir);
         return new TestVelopackLocator(
             AppId,
             InstalledVersion,
@@ -132,33 +178,5 @@ public sealed class InstalledAppFixture
             updateExe: spec.UpdateExePath,
             channel: Channel,
             logger: logger);
-    }
-
-    private static void ExtractSqVersion(string nupkgPath, string destPath)
-    {
-        using var archive = ZipFile.OpenRead(nupkgPath);
-        // Prefer the canonical path; otherwise pick the largest "*/sq.version" so we don't pick up a tiny
-        // symlink entry (e.g. the macOS Contents/MacOS -> ../Resources link) over the real manifest.
-        // On Linux the nupkg's lib/app contains only the packed .AppImage (sq.version lives inside its
-        // squashfs), so fall back to the root {PackId}.nuspec — packaging writes both files from the
-        // same GenerateNuspecContent(), so the content is identical.
-        var entry = archive.GetEntry("lib/app/sq.version")
-            ?? archive.Entries
-                .Where(e => e.FullName.Replace('\\', '/').EndsWith("/sq.version", StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(e => e.Length)
-                .FirstOrDefault()
-            ?? archive.Entries
-                .FirstOrDefault(e => !e.FullName.Replace('\\', '/').Contains('/') &&
-                    e.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase))
-            ?? throw new FileNotFoundException($"sq.version (or root .nuspec) not found inside {nupkgPath}");
-        entry.ExtractToFile(destPath, overwrite: true);
-    }
-
-    private static string ComputeSha256(string filePath)
-    {
-        using var stream = File.OpenRead(filePath);
-        using var sha256 = SHA256.Create();
-        var hash = sha256.ComputeHash(stream);
-        return BitConverter.ToString(hash).Replace("-", String.Empty);
     }
 }

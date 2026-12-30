@@ -63,6 +63,28 @@ fn feed_success() {
 }
 
 #[test]
+fn only_a_missing_release_feed_is_skipped() {
+    for (response_code, response_body, expected) in [(404, "", Some(0)), (403, "", None), (200, "not json", None)] {
+        let server = MockHttpServer::empty();
+        server.add_route(MockRoute {
+            path_contains: "/api/v1/repos/testuser/testrepo/releases?".into(),
+            response_code: 200,
+            response_body: gitea_releases_json(&server.url()).into_bytes(),
+            expected_headers: vec![],
+        });
+        server.add_route(MockRoute {
+            path_contains: "releases.stable.json".into(),
+            response_code,
+            response_body: response_body.into(),
+            expected_headers: vec![],
+        });
+        let source = GiteaSource::new(&format!("{}/testuser/testrepo", server.url()), None, false);
+        let feed = source.get_release_feed("stable", &test_manifest(), "");
+        assert_eq!(feed.ok().map(|f| f.Assets.len()), expected, "status {}", response_code);
+    }
+}
+
+#[test]
 fn filters_prereleases() {
     let server = MockHttpServer::empty();
     let releases_json = gitea_releases_json(&server.url());

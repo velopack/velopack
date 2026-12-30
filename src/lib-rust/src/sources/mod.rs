@@ -3,7 +3,6 @@ use std::{
     sync::{mpsc::Sender, Arc},
 };
 
-use crate::bundle::Manifest;
 use crate::*;
 
 mod file;
@@ -20,16 +19,52 @@ pub use github::GithubSource;
 pub use gitlab::GitlabSource;
 pub use http::HttpSource;
 
+pub use crate::bundle::Manifest;
+
 /// Abstraction for finding and downloading updates from a package source / repository.
 /// An implementation may copy a file from a local repository, download from a web address,
 /// or even use third party services and parse proprietary data to produce a package feed.
 pub trait UpdateSource: Send + Sync {
     /// Retrieve the list of available remote releases from the package source. These releases
     /// can subsequently be downloaded with download_release_entry.
-    fn get_release_feed(&self, channel: &str, app: &bundle::Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error>;
+    fn get_release_feed(&self, channel: &str, app: &Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error>;
     /// Download the specified VelopackAsset to the provided local file path.
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error>;
+    /// Download `length` bytes of the specified VelopackAsset, starting at `offset`. An update downloads only the parts
+    /// of a package that the installed version does not have, if the source can do this.
+    /// - This is one plain request for exactly these bytes, without retry, resume or checksum: the caller tries again,
+    ///   and every byte is verified before it is used.
+    /// - It is called from up to 4 threads at once.
+    /// - A call asks for at most 1 MiB, or for one part of the package that is larger (at most 64 MiB).
+    /// - `Error::NotSupported` means that this source cannot download ranges, and so does a result that is not exactly
+    ///   `length` bytes: the whole package is then downloaded with `download_release_entry`. Any other error is a
+    ///   failure, after which the call is made again.
+    /// - A request that the server lets hang must fail by itself: no timeout is set around this method.
+    fn download_release_entry_range(&self, _asset: &VelopackAsset, _offset: u64, _length: usize) -> Result<Vec<u8>, Error> {
+        Err(Error::NotSupported("This source does not download ranges.".to_owned()))
+    }
 }
+
+macro_rules! impl_update_source_for_pointer {
+    ($pointer:ident) => {
+        impl<T: UpdateSource + ?Sized> UpdateSource for $pointer<T> {
+            fn get_release_feed(&self, channel: &str, app: &Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error> {
+                (**self).get_release_feed(channel, app, staged_user_id)
+            }
+
+            fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error> {
+                (**self).download_release_entry(asset, local_file, progress_sender)
+            }
+
+            fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+                (**self).download_release_entry_range(asset, offset, length)
+            }
+        }
+    };
+}
+
+impl_update_source_for_pointer!(Box);
+impl_update_source_for_pointer!(Arc);
 
 /// A source that does not provide any update capability.
 #[derive(Clone)]
@@ -95,12 +130,16 @@ impl AutoSource {
 }
 
 impl UpdateSource for AutoSource {
-    fn get_release_feed(&self, channel: &str, app: &bundle::Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error> {
+    fn get_release_feed(&self, channel: &str, app: &Manifest, staged_user_id: &str) -> Result<VelopackAssetFeed, Error> {
         self.source.get_release_feed(channel, app, staged_user_id)
     }
 
     fn download_release_entry(&self, asset: &VelopackAsset, local_file: &Path, progress_sender: Option<Sender<i16>>) -> Result<(), Error> {
         self.source.download_release_entry(asset, local_file, progress_sender)
+    }
+
+    fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        self.source.download_release_entry_range(asset, offset, length)
     }
 }
 
@@ -108,7 +147,8 @@ impl UpdateSource for AutoSource {
 
 /// Given a list of releases (already fetched and filtered by the specific source),
 /// downloads the releases.{channel}.json asset from each release, parses it,
-/// and merges all assets into a single VelopackAssetFeed.
+/// and merges all assets into a single VelopackAssetFeed. A release without that asset is skipped; any other
+/// failure is an error, because a feed without the releases that failed could offer the wrong version.
 fn get_git_release_feed<F>(channel: &str, options: &download::HttpOptions, release_count: usize, get_asset_url: F) -> Result<VelopackAssetFeed, Error>
 where
     F: Fn(usize, &str) -> Result<String, Error>,
@@ -126,17 +166,11 @@ where
         };
 
         match download::download_url_as_string(&asset_url, Some(options)) {
-            Ok(json) => match serde_json::from_str::<VelopackAssetFeed>(&json) {
-                Ok(feed) => {
-                    all_assets.extend(feed.Assets);
-                }
-                Err(e) => {
-                    trace!("Failed to parse release feed from release {}: {}", i, e);
-                }
-            },
-            Err(e) => {
-                trace!("Failed to download release feed from release {}: {}", i, e);
+            Ok(json) => all_assets.extend(serde_json::from_str::<VelopackAssetFeed>(&json)?.Assets),
+            Err(Error::Network(e)) if matches!(*e, NetworkError::Http(ureq::Error::StatusCode(404))) => {
+                trace!("Skipping release {}: {}", i, e);
             }
+            Err(e) => return Err(e),
         }
     }
 

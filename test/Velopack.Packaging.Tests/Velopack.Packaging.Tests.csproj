@@ -12,6 +12,9 @@
   <ItemGroup>
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="WixToolset.Dtf.WindowsInstaller" Version="5.0.2" />
+    <!-- third-party readers the chunk-aligned nupkg writer must stay compatible with -->
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
+    <PackageReference Include="System.IO.Packaging" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

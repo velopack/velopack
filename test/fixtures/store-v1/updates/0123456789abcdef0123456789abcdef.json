@@ -1,0 +1,22 @@
+{
+  "Format": 1,
+  "AppId": "StoreTestApp",
+  "Root": "C:\\Users\\velopack\\AppData\\Local\\StoreTestApp",
+  "State": "Ready",
+  "BaseStamp": "412:1766966400",
+  "FilesSHA256": "9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08",
+  "Asset": {
+    "PackageId": "StoreTestApp",
+    "Version": "1.2.3",
+    "Type": "Full",
+    "FileName": "StoreTestApp-1.2.3-full.nupkg",
+    "SHA1": "A94A8FE5CCB19BA61C4C0873D391E987982FBBD3",
+    "SHA256": "2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824",
+    "Size": 1048576,
+    "NotesMarkdown": "A \"quoted\" note",
+    "NotesHtml": "<p>A &quot;quoted&quot; note</p>",
+    "ChunkIndexOffset": 1040000,
+    "ChunkIndexLength": 8000,
+    "ChunkIndexSHA256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+  }
+}

@@ -18,9 +18,13 @@ internal interface IWindowsHost
 
     (int ExitCode, string StdOutput) Run(string exe, params string[] args);
 
+    /// <summary> Whether a file or directory has this path, whose last part can have wildcards. </summary>
     bool Exists(string path);
 
     void Delete(string path);
+
+    /// <summary> Copies a file of the host over another one. </summary>
+    void Copy(string from, string to);
 }
 
 internal static class WindowsHostExtensions
@@ -48,9 +52,15 @@ internal sealed class LocalWindowsHost : IWindowsHost
         return (result.ExitCode, result.StdOutput);
     }
 
-    public bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+    public bool Exists(string path)
+    {
+        var folder = new DirectoryInfo(Path.GetDirectoryName(path)!);
+        return folder.Exists && folder.EnumerateFileSystemInfos(Path.GetFileName(path)).Any();
+    }
 
     public void Delete(string path) => IoUtil.DeleteFileOrDirectoryHard(path);
+
+    public void Copy(string from, string to) => File.Copy(from, to, overwrite: true);
 }
 
 /// <summary>
@@ -136,6 +146,13 @@ internal sealed class SshWindowsHost : IWindowsHost
 
     public void Delete(string path) =>
         Shell($"if exist \"{path}\\*\" (rmdir /s /q \"{path}\") else if exist \"{path}\" (del /f /q \"{path}\")");
+
+    public void Copy(string from, string to)
+    {
+        var (exitCode, output) = Shell($"copy /y /b \"{from}\" \"{to}\"");
+        if (exitCode != 0)
+            throw new Exception($"copy of {from} to {to} failed ({exitCode}): {output}");
+    }
 
     private (int ExitCode, string StdOutput) Shell(string command)
     {

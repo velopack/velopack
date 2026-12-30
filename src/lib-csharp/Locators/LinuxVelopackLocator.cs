@@ -8,8 +8,8 @@ using Velopack.Util;
 namespace Velopack.Locators
 {
     /// <summary>
-    /// The default for OSX. All application files will remain in the '.app'.
-    /// All additional files (log, etc) will be placed in a temporary directory.
+    /// The default for Linux. All application files will remain in the '.AppImage'.
+    /// All additional files (log, etc) will be placed in the directory of Velopack for this user.
     /// </summary>
     [SupportedOSPlatform("linux")]
     public class LinuxVelopackLocator : VelopackLocator
@@ -44,24 +44,12 @@ namespace Velopack.Locators
         /// <inheritdoc />
         public override bool IsPortable => true;
 
-        /// <inheritdoc />
-        public override string? AppTempDir => CreateSubDirIfDoesNotExist(TempUtil.GetDefaultTempBaseDirectory(), AppId);
-
-        /// <inheritdoc />
-        public override string? PackagesDir => CreateSubDirIfDoesNotExist(PersistentTempDir, "packages");
-
-        /// <summary> /var/tmp/{velopack}/{appid}, for storing app specific files which need to be preserved. </summary>
-        public string? PersistentTempDir => CreateSubDirIfDoesNotExist(PersistentVelopackDir, AppId);
-
-        /// <summary> A pointer to /var/tmp/{velopack}, a location on linux which is semi-persistent. </summary>
-        public string? PersistentVelopackDir => CreateSubDirIfDoesNotExist("/var/tmp", "velopack");
-
         /// <summary> File path of the .AppImage which mounted and ran this application. </summary>
         public string? AppImagePath => Environment.GetEnvironmentVariable("APPIMAGE");
 
         /// <summary>
-        /// Creates a new <see cref="OsxVelopackLocator"/> and auto-detects the
-        /// app information from metadata embedded in the .app.
+        /// Creates a new <see cref="LinuxVelopackLocator"/> and auto-detects the
+        /// app information from metadata embedded in the .AppImage.
         /// </summary>
         public LinuxVelopackLocator(IProcessImpl? processImpl, IVelopackLogger? customLog)
         {
@@ -76,7 +64,9 @@ namespace Velopack.Locators
 
             using var initLog = new CachedVelopackLogger(CombinedLogger);
             initLog.Info($"Initializing {nameof(LinuxVelopackLocator)}");
-            var logFilePath = Path.Combine(Path.GetTempPath(), DefaultLoggingFileName);
+            // the updater logs to the same file
+            var logDir = base.PackagesDir ?? Path.GetTempPath();
+            var logFilePath = Path.Combine(logDir, DefaultLoggingFileName);
 
             // are we inside a mounted .AppImage?
             var ix = ourPath.IndexOf("/usr/bin/", StringComparison.InvariantCultureIgnoreCase);
@@ -97,7 +87,7 @@ namespace Velopack.Locators
                         Channel = manifest.Channel;
                         CurrentReleaseNotesMarkdown = manifest.ReleaseNotes;
                         CurrentReleaseNotesHtml = manifest.ReleaseNotesHtml;
-                        logFilePath = Path.Combine(Path.GetTempPath(), $"velopack_{manifest.Id}.log");
+                        logFilePath = Path.Combine(logDir, $"velopack_{manifest.Id}.log");
                     } else {
                         initLog.Error("Unable to locate UpdateNix in " + contentsDir);
                     }
@@ -111,6 +101,7 @@ namespace Velopack.Locators
             }
 
             try {
+                Directory.CreateDirectory(logDir);
                 var fileLog = new FileVelopackLogger(logFilePath, currentProcessId);
                 CombinedLogger.Add(fileLog);
             } catch (Exception ex) {

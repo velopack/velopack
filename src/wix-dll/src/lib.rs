@@ -83,8 +83,9 @@ pub extern "system" fn EarlyBootstrap(h_install: MSIHANDLE) -> c_uint {
 
 /// Parses the CustomActionData marshaled by SetRustCleanupData / SetUserRustCleanupData:
 /// `[INSTALLFOLDER]"[RustAppId]"[TempFolder]"[LocalAppDataFolder]"[UPGRADINGPRODUCTCODE]"[ALLUSERS]`
-/// UPGRADINGPRODUCTCODE is empty unless the product is being removed as part of a major upgrade
-/// (and always empty for UserRustCleanup); ALLUSERS is "1" for per-machine installs.
+/// The two folders of the user are empty for RustCleanup, which is not impersonated and works in the install dir only.
+/// UPGRADINGPRODUCTCODE is empty unless the product is being removed as part of a major upgrade; ALLUSERS is "1" for
+/// per-machine installs.
 struct CleanupData {
     install_dir: String,
     app_id: String,
@@ -105,7 +106,7 @@ fn parse_cleanup_data(custom_data: &str) -> CleanupData {
     let per_machine = parts.next().map(|s| s == "1").unwrap_or(false);
     // app_id is joined onto profile paths and deleted recursively, so it must be a plain
     // single path component
-    if app_id == "." || app_id == ".." || app_id.contains(['/', '\\', ':']) {
+    if !velopack::names::is_plain_name(&app_id) {
         app_id = String::new();
     }
     CleanupData {
@@ -158,7 +159,26 @@ fn remove_msi_arp_registry_key(fn_name: &str, app_id: &str, per_machine: bool) {
     }
 }
 
-/// Deletes the downloaded `*.nupkg` packages in a packages dir. Used on major upgrade: a package
+/// Where the packages that an app downloaded can be in its install dir: the packages directory of a library before
+/// v2, and the folder where a newer library puts the package when the installed updater is older than it.
+fn package_dirs_in_install_dir(install_dir: &Path) -> [PathBuf; 2] {
+    [install_dir.join("packages"), install_dir.join(".velopack-legacy")]
+}
+
+/// Where the same two are when the install dir is not writable (per-machine installs): in the local app data of the
+/// user.
+fn package_dirs_of_user(data: &CleanupData) -> Vec<PathBuf> {
+    if data.app_id.is_empty() || data.local_app_data.is_empty() {
+        return Vec::new();
+    }
+    let local_app_data = Path::new(&data.local_app_data);
+    vec![
+        local_app_data.join(&data.app_id).join("packages"),
+        local_app_data.join("velopack").join("apps").join(&data.app_id).join("legacy"),
+    ]
+}
+
+/// Deletes the downloaded `*.nupkg` packages in `dir`. Used on major upgrade: a package
 /// newer than the incoming MSI would otherwise be auto-applied on the next app start and silently
 /// undo the upgrade (or an admin's rollback). Packages can always be downloaded again.
 fn remove_packages_in_dir(fn_name: &str, dir: &Path) {
@@ -180,7 +200,7 @@ fn remove_packages_in_dir(fn_name: &str, dir: &Path) {
 /// everything left in the install dir (files from in-app updates, logs, user data — mirroring the
 /// Setup.exe/Update.exe uninstall behavior) plus any leftover ARP registry key. During a major
 /// upgrade it only purges the `current` payload dir (so the incoming MSI lays down a clean payload) and
-/// the downloaded packages; other files outside `current` (user data, logs) survive.
+/// the downloaded packages in the install dir; other files outside `current` (user data, logs) survive.
 #[no_mangle]
 pub extern "system" fn CleanupDeferred(h_install: MSIHANDLE) -> c_uint {
     let custom_data = msi_get_property(h_install, "CustomActionData");
@@ -197,11 +217,8 @@ pub extern "system" fn CleanupDeferred(h_install: MSIHANDLE) -> c_uint {
         if data.is_upgrading {
             show_debug_message("CleanupDeferred", "Major upgrade in progress, purging 'current' and packages".to_string());
             remove_dir_logged("CleanupDeferred", &install_dir.join("current"), false);
-            remove_packages_in_dir("CleanupDeferred", &install_dir.join("packages"));
-            if !data.app_id.is_empty() && !data.local_app_data.is_empty() {
-                // packages fallback used when the install dir is not writable (per-machine installs)
-                let fallback = PathBuf::from(&data.local_app_data).join(&data.app_id).join("packages");
-                remove_packages_in_dir("CleanupDeferred", &fallback);
+            for dir in package_dirs_in_install_dir(install_dir) {
+                remove_packages_in_dir("CleanupDeferred", &dir);
             }
             return ERROR_SUCCESS.0;
         }
@@ -226,11 +243,11 @@ pub extern "system" fn CleanupDeferred(h_install: MSIHANDLE) -> c_uint {
     ERROR_SUCCESS.0
 }
 
-/// Deferred, impersonated as the installing user. Runs on full uninstall only, and cleans up the
-/// per-user state which CleanupDeferred cannot reliably reach when it runs as SYSTEM on
-/// per-machine installs: shortcuts pointing into the install dir, the `%LocalAppData%\{AppId}`
-/// fallback dir (packages + Update.exe copied there when the install dir is not writable), the
-/// velopack temp dir, and the HKCU ARP key.
+/// Deferred, impersonated as the installing user. Cleans up the per-user state, which CleanupDeferred
+/// leaves to it. On a full uninstall: shortcuts pointing into the install dir, the updates that were
+/// prepared for the app, the `%LocalAppData%\{AppId}` fallback dir (packages + Update.exe copied there
+/// when the install dir is not writable), the velopack temp dir, and the HKCU ARP key. During a major
+/// upgrade only the downloaded packages in the local app data are purged.
 #[no_mangle]
 pub extern "system" fn UserCleanupDeferred(h_install: MSIHANDLE) -> c_uint {
     let custom_data = msi_get_property(h_install, "CustomActionData");
@@ -238,10 +255,17 @@ pub extern "system" fn UserCleanupDeferred(h_install: MSIHANDLE) -> c_uint {
 
     if let Some(custom_data) = custom_data {
         let data = parse_cleanup_data(&custom_data);
+        if data.is_upgrading {
+            for dir in package_dirs_of_user(&data) {
+                remove_packages_in_dir("UserCleanupDeferred", &dir);
+            }
+            return ERROR_SUCCESS.0;
+        }
 
         if !data.install_dir.is_empty() {
             velopack_bins::windows::remove_all_shortcuts_for_root_dir(&data.install_dir);
         }
+        remove_updates_of_user(&data);
 
         if !data.app_id.is_empty() {
             if !data.local_app_data.is_empty() {
@@ -265,6 +289,15 @@ pub extern "system" fn UserCleanupDeferred(h_install: MSIHANDLE) -> c_uint {
     }
 
     ERROR_SUCCESS.0
+}
+
+/// Removes the updates that the user prepared for the app, which are in the Velopack directory of that user.
+fn remove_updates_of_user(data: &CleanupData) {
+    if data.install_dir.is_empty() || data.app_id.is_empty() || data.local_app_data.is_empty() {
+        return;
+    }
+    let store = PathBuf::from(&data.local_app_data).join("velopack");
+    velopack_bins::commands::remove_updates(&store, Path::new(&data.install_dir), &data.app_id);
 }
 
 #[no_mangle]
@@ -484,18 +517,68 @@ mod tests {
     fn upgrade_package_purge_only_removes_nupkgs() {
         let dir = std::env::temp_dir().join(format!("velopack_wix_pkg_test_{}", std::process::id()));
         std::fs::create_dir_all(dir.join("VelopackTemp")).unwrap();
-        for f in ["App-1.5.0-full.nupkg", "App-1.5.0-delta.NUPKG", ".betaId", ".velopack_lock"] {
+        for f in ["App-1.5.0-full.nupkg", "App-1.6.0-full.NUPKG", ".betaId", ".velopack_lock"] {
             std::fs::write(dir.join(f), b"x").unwrap();
         }
 
         remove_packages_in_dir("test", &dir);
 
         assert!(!dir.join("App-1.5.0-full.nupkg").exists());
-        assert!(!dir.join("App-1.5.0-delta.NUPKG").exists());
+        assert!(!dir.join("App-1.6.0-full.NUPKG").exists());
         assert!(dir.join(".betaId").exists(), "staged-rollout id must survive");
         assert!(dir.join(".velopack_lock").exists());
         assert!(dir.join("VelopackTemp").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn packages_are_purged_wherever_an_app_can_have_them() {
+        let install_dir = Path::new("C:\\install");
+        let in_install_dir = package_dirs_in_install_dir(install_dir);
+        assert_eq!(in_install_dir, [install_dir.join("packages"), install_dir.join(".velopack-legacy")]);
+        // the action that is not impersonated stays in the install dir
+        assert!(in_install_dir.iter().all(|dir| dir.starts_with(install_dir)));
+
+        let of_user = |data: &str| package_dirs_of_user(&parse_cleanup_data(data));
+        assert_eq!(
+            of_user("C:\\install\"MyApp\"C:\\temp\"C:\\lad"),
+            [Path::new("C:\\lad\\MyApp\\packages"), Path::new("C:\\lad\\velopack\\apps\\MyApp\\legacy")]
+        );
+        assert!(of_user("C:\\install\"\"C:\\temp\"C:\\lad").is_empty(), "without a valid app id");
+        assert!(
+            of_user("C:\\install\"MyApp\"\"\"{PRODUCT-CODE}\"1").is_empty(),
+            "the data of the action that is not impersonated"
+        );
+    }
+
+    #[test]
+    fn user_cleanup_removes_the_updates_that_the_user_prepared() {
+        use velopack::store::{record_path, Record, RecordState, RECORD_FORMAT};
+
+        let tmp = tempfile::tempdir().unwrap();
+        let (install_dir, local_app_data) = (tmp.path().join("Program Files").join("App"), tmp.path().join("Local"));
+        std::fs::create_dir_all(&install_dir).unwrap();
+        // an update of a per-machine install waits in the directory of the user, who may not write the install directory
+        let store = local_app_data.join("velopack");
+        let id = "0123456789abcdef0123456789abcdef";
+        let prepared = store.join("areas").join(format!(".velopack-{id}"));
+        std::fs::create_dir_all(prepared.join("current")).unwrap();
+        let record = Record {
+            Format: RECORD_FORMAT,
+            AppId: "App".to_string(),
+            Root: install_dir.to_string_lossy().into_owned(),
+            State: RecordState::Ready,
+            BaseStamp: String::new(),
+            FilesSHA256: String::new(),
+            Asset: Default::default(),
+        };
+        record.write(&record_path(&store, id)).unwrap();
+
+        // the folders of an MSI end with a separator
+        let data = format!("{}\\\"App\"C:\\temp\"{}\\\"\"1", install_dir.display(), local_app_data.display());
+        remove_updates_of_user(&parse_cleanup_data(&data));
+        assert!(!prepared.exists());
+        assert!(!record_path(&store, id).exists());
     }
 
     #[test]

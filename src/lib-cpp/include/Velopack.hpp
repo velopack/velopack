@@ -163,7 +163,7 @@ struct HttpOptions {
     std::vector<HttpHeader> Headers;
     /**
      * Timeout applied to the entire request (connection + transfer), in milliseconds.
-     * The default of 0 means requests never time out.
+     * The default of 0 means a request may take any time as long as it keeps receiving data.
      */
     uint64_t TimeoutMilliseconds;
 };
@@ -236,7 +236,7 @@ struct VelopackLocatorConfig {
     std::string RootAppDir;
     /** The path to the Update.exe binary. */
     std::string UpdateExePath;
-    /** The path to the packages' directory. */
+    /** The directory where Velopack keeps the state of the updates of this user. Empty means the default one. */
     std::string PackagesDir;
     /** The current app manifest. */
     std::string ManifestPath;
@@ -326,7 +326,7 @@ struct VelopackAsset {
     std::string PackageId;
     /** The version of this release. */
     std::string Version;
-    /** The type of asset (eg. "Full" or "Delta"). */
+    /** The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2. */
     std::string Type;
     /** The filename of the update package containing this release. */
     std::string FileName;
@@ -340,6 +340,12 @@ struct VelopackAsset {
     std::string NotesMarkdown;
     /** The release notes in HTML format, transformed from Markdown when packaging the release. This may be an empty string. */
     std::string NotesHtml;
+    /** The byte offset of the chunk index trailer inside the package, or 0 if the package has no chunk index. */
+    uint64_t ChunkIndexOffset;
+    /** The byte length of the chunk index trailer inside the package, or 0 if the package has no chunk index. */
+    uint64_t ChunkIndexLength;
+    /** The SHA256 checksum (uppercase hex) of the chunk index trailer, or an empty string if the package has no chunk index. */
+    std::string ChunkIndexSHA256;
 };
 
 static inline std::optional<VelopackAsset> to_cpp_VelopackAsset(const vpkc_asset_t* dto) {
@@ -354,6 +360,9 @@ static inline std::optional<VelopackAsset> to_cpp_VelopackAsset(const vpkc_asset
         dto->Size,
         unwrap(to_cpp_string(dto->NotesMarkdown), "Required property NotesMarkdown was null"),
         unwrap(to_cpp_string(dto->NotesHtml), "Required property NotesHtml was null"),
+        dto->ChunkIndexOffset,
+        dto->ChunkIndexLength,
+        unwrap(to_cpp_string(dto->ChunkIndexSHA256), "Required property ChunkIndexSHA256 was null"),
     });
 }
 
@@ -381,6 +390,9 @@ static inline vpkc_asset_t* alloc_c_VelopackAsset_ptr(const VelopackAsset* dto) 
     obj->Size = dto->Size;
     obj->NotesMarkdown = alloc_c_string(dto->NotesMarkdown);
     obj->NotesHtml = alloc_c_string(dto->NotesHtml);
+    obj->ChunkIndexOffset = dto->ChunkIndexOffset;
+    obj->ChunkIndexLength = dto->ChunkIndexLength;
+    obj->ChunkIndexSHA256 = alloc_c_string(dto->ChunkIndexSHA256);
     return obj;
 }
 
@@ -414,6 +426,9 @@ static inline void free_c_VelopackAsset(vpkc_asset_t* obj) {
     
     free_c_string(obj->NotesMarkdown);
     free_c_string(obj->NotesHtml);
+    
+    
+    free_c_string(obj->ChunkIndexSHA256);
     delete obj;
 }
 
@@ -429,15 +444,7 @@ static inline void free_c_VelopackAsset_vec(vpkc_asset_t** arr, size_t count) {
 struct UpdateInfo {
     /** The available version that we are updating to. */
     VelopackAsset TargetFullRelease;
-    /** The base release that this update is based on. This is only available if the update is a delta update. */
-    std::optional<VelopackAsset> BaseRelease;
-    /** The list of delta updates that can be applied to the base version to get to the target version. */
-    std::vector<VelopackAsset> DeltasToTarget;
-    /**
-     * True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-     * In this case, only full updates are allowed, and any local packages on disk newer than the downloaded version will be
-     * deleted.
-     */
+    /** True if the update is a version downgrade or lateral move (such as when switching channels to the same version number). */
     bool IsDowngrade;
 };
 
@@ -445,8 +452,6 @@ static inline std::optional<UpdateInfo> to_cpp_UpdateInfo(const vpkc_update_info
     if (dto == nullptr) { return std::nullopt; }
     return std::optional<UpdateInfo>({
         unwrap(to_cpp_VelopackAsset(dto->TargetFullRelease), "Required property TargetFullRelease was null"),
-        to_cpp_VelopackAsset(dto->BaseRelease),
-        to_cpp_VelopackAsset_vec(dto->DeltasToTarget, dto->DeltasToTargetCount),
         dto->IsDowngrade,
     });
 }
@@ -467,8 +472,6 @@ static inline vpkc_update_info_t* alloc_c_UpdateInfo_ptr(const UpdateInfo* dto) 
     if (dto == nullptr) { return nullptr; }
     vpkc_update_info_t* obj = new vpkc_update_info_t{};
     obj->TargetFullRelease = alloc_c_VelopackAsset(dto->TargetFullRelease);
-    obj->BaseRelease = alloc_c_VelopackAsset(dto->BaseRelease);
-    obj->DeltasToTarget = alloc_c_VelopackAsset_vec(dto->DeltasToTarget, &obj->DeltasToTargetCount);
     obj->IsDowngrade = dto->IsDowngrade;
     return obj;
 }
@@ -495,8 +498,6 @@ static inline vpkc_update_info_t** alloc_c_UpdateInfo_vec(const std::vector<Upda
 static inline void free_c_UpdateInfo(vpkc_update_info_t* obj) {
     if (obj == nullptr) { return; }
     free_c_VelopackAsset(obj->TargetFullRelease);
-    free_c_VelopackAsset(obj->BaseRelease);
-    free_c_VelopackAsset_vec(obj->DeltasToTarget, obj->DeltasToTargetCount);
     
     delete obj;
 }
@@ -528,11 +529,6 @@ struct UpdateOptions {
      * without having to reinstall the application.
      */
     std::optional<std::string> ExplicitChannel;
-    /**
-     * Sets the maximum number of deltas to consider before falling back to a full update.
-     * The default is 10. Set to a negative number (eg. -1) to disable deltas.
-     */
-    int32_t MaximumDeltasBeforeFallback;
 };
 
 static inline std::optional<UpdateOptions> to_cpp_UpdateOptions(const vpkc_update_options_t* dto) {
@@ -540,7 +536,6 @@ static inline std::optional<UpdateOptions> to_cpp_UpdateOptions(const vpkc_updat
     return std::optional<UpdateOptions>({
         dto->AllowVersionDowngrade,
         to_cpp_string(dto->ExplicitChannel),
-        dto->MaximumDeltasBeforeFallback,
     });
 }
 
@@ -561,7 +556,6 @@ static inline vpkc_update_options_t* alloc_c_UpdateOptions_ptr(const UpdateOptio
     vpkc_update_options_t* obj = new vpkc_update_options_t{};
     obj->AllowVersionDowngrade = dto->AllowVersionDowngrade;
     obj->ExplicitChannel = alloc_c_string(dto->ExplicitChannel);
-    obj->MaximumDeltasBeforeFallback = dto->MaximumDeltasBeforeFallback;
     return obj;
 }
 
@@ -588,7 +582,6 @@ static inline void free_c_UpdateOptions(vpkc_update_options_t* obj) {
     if (obj == nullptr) { return; }
     
     free_c_string(obj->ExplicitChannel);
-    
     delete obj;
 }
 
@@ -797,7 +790,7 @@ public:
      * Default constructor for IUpdateSource. This will create a new custom source that calls back into the virtual methods of this class.
      */
     IUpdateSource() : IUpdateSourcePointer(nullptr) {
-        m_pSource = vpkc_new_source_custom_callback(
+        m_pSource = vpkc_new_source_custom_callback_with_range(
             [](void* userData, const char* releasesName) {
                 IUpdateSource* source = reinterpret_cast<IUpdateSource*>(userData);
                 std::string json = source->GetReleaseFeed(releasesName);
@@ -815,6 +808,16 @@ public:
                 };
                 return source->DownloadReleaseEntry(asset, localPath, progress_callback);
             },
+            [](void* userData, const struct vpkc_asset_t *pAsset, uint64_t offset, uint8_t* pBuffer, size_t cbBuffer) -> int32_t {
+                // an exception must not get into Velopack
+                try {
+                    IUpdateSource* source = reinterpret_cast<IUpdateSource*>(userData);
+                    VelopackAsset asset = to_cpp_VelopackAsset(pAsset).value();
+                    return source->DownloadReleaseEntryRange(asset, offset, pBuffer, cbBuffer);
+                } catch (...) {
+                    return VPKC_RANGE_FAILED;
+                }
+            },
             this);
         if (!m_pSource) {
             throw_last_error();
@@ -830,6 +833,22 @@ public:
      * Downloads an asset to the specified local file path. Progress is reported back to Velopack via a callback.
      */
     virtual bool DownloadReleaseEntry(const VelopackAsset& asset, const std::string localFilePath, vpkc_progress_send_t progress) = 0;
+
+    /**
+     * Downloads `length` bytes of an asset, starting at `offset`, into `buffer`, and returns VPKC_RANGE_OK. An update
+     * downloads only the parts of a package that the installed version does not have, if the source can do this.
+     * - This is one plain request for exactly these bytes, without retry, resume or checksum: Velopack tries again,
+     *   and every byte is verified before it is used.
+     * - It is called from up to 4 threads at once.
+     * - A call asks for at most 1 MiB, or for one part of the package that is larger (at most 64 MiB).
+     * - VPKC_RANGE_NOT_SUPPORTED, which a source returns unless it overrides this method, means that the source cannot
+     *   download ranges: the whole package is then downloaded with DownloadReleaseEntry. VPKC_RANGE_FAILED or an
+     *   exception is a failure, after which the call is made again.
+     * - A request that the server lets hang must fail by itself: no timeout is set around this method.
+     */
+    virtual int32_t DownloadReleaseEntryRange(const VelopackAsset& /*asset*/, uint64_t /*offset*/, uint8_t* /*buffer*/, size_t /*length*/) {
+        return VPKC_RANGE_NOT_SUPPORTED;
+    }
 };
 
 /**
@@ -1073,7 +1092,7 @@ public:
 
     /**
      * Checks for updates, returning null if there are none available. If there are updates available, this method will return an
-     * UpdateInfo object containing the latest available release, and any delta updates that can be applied if they are available.
+     * UpdateInfo object containing the latest available release.
      * @returns An UpdateInfo object if there is an update available, otherwise null.
      */
     std::optional<UpdateInfo> CheckForUpdates() {
@@ -1095,12 +1114,9 @@ public:
     };
 
     /**
-     * Downloads the specified updates to the local app packages directory. Progress is reported back to the caller via an optional callback.
+     * Downloads the specified update and prepares it, so that applying it only has to swap the app. Progress is reported back to the
+     * caller via an optional callback.
      * This function will acquire a global update lock so may fail if there is already another update operation in progress.
-     * - If the update contains delta packages and the delta feature is enabled
-     *   this method will attempt to unpack and prepare them.
-     * - If there is no delta update available, or there is an error preparing delta
-     *   packages, this method will fall back to downloading the full version of the update.
      * @param update The update to download.
      * @param progress A callback to report progress to.
      * @param pUserData A pointer to user data that will be passed to the progress callback.

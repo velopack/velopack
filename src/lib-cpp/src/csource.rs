@@ -31,6 +31,7 @@ pub struct CCallbackUpdateSource {
     pub cb_get_release_feed: vpkc_release_feed_delegate_t,
     pub cb_free_release_feed: vpkc_free_release_feed_t,
     pub cb_download_release_entry: vpkc_download_asset_delegate_t,
+    pub cb_download_range: vpkc_download_range_delegate_t,
 }
 
 unsafe impl Send for CCallbackUpdateSource {}
@@ -87,6 +88,25 @@ impl UpdateSource for CCallbackUpdateSource {
             Err(Error::Other("User vpkc_download_asset_delegate_t is null".to_string()))
         }
     }
+
+    fn download_release_entry_range(&self, asset: &VelopackAsset, offset: u64, length: usize) -> Result<Vec<u8>, Error> {
+        let Some(cb_download_range) = self.cb_download_range else {
+            return Err(Error::NotSupported("This source has no vpkc_download_range_delegate_t".to_string()));
+        };
+        let mut bytes = vec![0u8; length];
+        let asset_ptr = unsafe { allocate_VelopackAsset(asset) };
+        let result = (cb_download_range)(self.p_user_data, asset_ptr, offset, bytes.as_mut_ptr(), length);
+        unsafe { free_VelopackAsset(asset_ptr) };
+        match result {
+            VPKC_RANGE_OK => Ok(bytes),
+            VPKC_RANGE_NOT_SUPPORTED => Err(Error::NotSupported(
+                "User vpkc_download_range_delegate_t returned VPKC_RANGE_NOT_SUPPORTED".to_string(),
+            )),
+            _ => Err(Error::Other(
+                "User vpkc_download_range_delegate_t returned VPKC_RANGE_FAILED to indicate download failed".to_string(),
+            )),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -117,6 +137,7 @@ mod tests {
             Size: 1048576,
             NotesMarkdown: String::new(),
             NotesHtml: String::new(),
+            ..Default::default()
         }
     }
 
@@ -167,6 +188,7 @@ mod tests {
             cb_get_release_feed: Some(mock_get_feed),
             cb_free_release_feed: Some(mock_free_feed),
             cb_download_release_entry: None,
+            cb_download_range: None,
         };
 
         let manifest = test_manifest();
@@ -183,6 +205,7 @@ mod tests {
             cb_get_release_feed: None,
             cb_free_release_feed: None,
             cb_download_release_entry: None,
+            cb_download_range: None,
         };
 
         let manifest = test_manifest();
@@ -212,6 +235,7 @@ mod tests {
             cb_get_release_feed: Some(mock_get_feed),
             cb_free_release_feed: Some(counting_free),
             cb_download_release_entry: None,
+            cb_download_range: None,
         };
 
         let manifest = test_manifest();
@@ -226,6 +250,7 @@ mod tests {
             cb_get_release_feed: None,
             cb_free_release_feed: None,
             cb_download_release_entry: Some(mock_download_success),
+            cb_download_range: None,
         };
 
         let asset = test_asset();
@@ -244,6 +269,7 @@ mod tests {
             cb_get_release_feed: None,
             cb_free_release_feed: None,
             cb_download_release_entry: Some(mock_download_failure),
+            cb_download_range: None,
         };
 
         let asset = test_asset();
@@ -253,6 +279,56 @@ mod tests {
         assert!(result.is_err());
         let err = format!("{}", result.unwrap_err());
         assert!(err.contains("false") || err.contains("failed"), "Unexpected error: {}", err);
+    }
+
+    fn range_source(cb_download_range: vpkc_download_range_delegate_t) -> CCallbackUpdateSource {
+        CCallbackUpdateSource {
+            p_user_data: std::ptr::null_mut(),
+            cb_get_release_feed: None,
+            cb_free_release_feed: None,
+            cb_download_release_entry: None,
+            cb_download_range,
+        }
+    }
+
+    #[test]
+    fn range_callback_fills_the_buffer() {
+        extern "C" fn fill(_user_data: *mut c_void, asset: *const vpkc_asset_t, offset: u64, p_buffer: *mut u8, cb_buffer: size_t) -> i32 {
+            assert_eq!(c_to_String(unsafe { (*asset).FileName }).unwrap(), "TestApp-2.0.0-full.nupkg");
+            let buffer = unsafe { std::slice::from_raw_parts_mut(p_buffer, cb_buffer) };
+            for (index, byte) in buffer.iter_mut().enumerate() {
+                *byte = (offset as usize + index) as u8;
+            }
+            VPKC_RANGE_OK
+        }
+
+        let bytes = range_source(Some(fill)).download_release_entry_range(&test_asset(), 100, 5).unwrap();
+        assert_eq!(bytes, [100, 101, 102, 103, 104]);
+    }
+
+    #[test]
+    fn range_without_callback_or_support_is_not_supported() {
+        extern "C" fn not_supported(_: *mut c_void, _: *const vpkc_asset_t, _: u64, _: *mut u8, _: size_t) -> i32 {
+            VPKC_RANGE_NOT_SUPPORTED
+        }
+
+        for callback in [
+            None,
+            Some(not_supported as extern "C" fn(*mut c_void, *const vpkc_asset_t, u64, *mut u8, size_t) -> i32),
+        ] {
+            let result = range_source(callback).download_release_entry_range(&test_asset(), 0, 5);
+            assert!(matches!(result, Err(Error::NotSupported(_))), "{result:?}");
+        }
+    }
+
+    #[test]
+    fn range_failure_is_an_error_to_try_again() {
+        extern "C" fn failed(_: *mut c_void, _: *const vpkc_asset_t, _: u64, _: *mut u8, _: size_t) -> i32 {
+            VPKC_RANGE_FAILED
+        }
+
+        let result = range_source(Some(failed)).download_release_entry_range(&test_asset(), 0, 5);
+        assert!(matches!(result, Err(Error::Other(_))), "{result:?}");
     }
 
     #[test]
@@ -275,6 +351,7 @@ mod tests {
             cb_get_release_feed: None,
             cb_free_release_feed: None,
             cb_download_release_entry: Some(download_with_progress),
+            cb_download_range: None,
         };
 
         let asset = test_asset();

@@ -72,16 +72,28 @@ namespace Velopack.Sources
             if (releaseEntry == null) throw new ArgumentNullException(nameof(releaseEntry));
             if (localFile == null) throw new ArgumentNullException(nameof(localFile));
 
-            // releaseUri can be a relative url (eg. "MyPackage.nupkg") or it can be an 
-            // absolute url (eg. "https://example.com/MyPackage.nupkg"). In the former case
-            var sourceBaseUri = HttpUtil.EnsureTrailingSlash(BaseUri);
-
-            var source = HttpUtil.IsHttpUrl(releaseEntry.FileName)
-                ? releaseEntry.FileName
-                : HttpUtil.AppendPathToUri(sourceBaseUri, releaseEntry.FileName).ToString();
-
+            var source = GetAssetUrl(releaseEntry);
             logger.Info($"Downloading '{releaseEntry.FileName}' from '{source}'.");
             await Downloader.DownloadFile(source, localFile, progress, timeout: Timeout, cancelToken: cancelToken).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public virtual Task<byte[]> DownloadReleaseEntryRange(IVelopackLogger logger, VelopackAsset releaseEntry, long offset, int length,
+            CancellationToken cancelToken = default)
+        {
+            return Downloader.DownloadRange(GetAssetUrl(releaseEntry), offset, length, timeout: Timeout, cancelToken: cancelToken);
+        }
+
+        /// <summary>
+        /// The download URL of an asset: its file name can be a relative url (eg. "MyPackage.nupkg") resolved
+        /// against <see cref="BaseUri"/>, or an absolute url (eg. "https://example.com/MyPackage.nupkg").
+        /// </summary>
+        private string GetAssetUrl(VelopackAsset asset)
+        {
+            var sourceBaseUri = HttpUtil.EnsureTrailingSlash(BaseUri);
+            return HttpUtil.IsHttpUrl(asset.FileName)
+                ? asset.FileName
+                : HttpUtil.AppendPathToUri(sourceBaseUri, asset.FileName).ToString();
         }
     }
 }

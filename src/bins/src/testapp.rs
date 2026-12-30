@@ -1,7 +1,7 @@
 use anyhow::Result;
 use simplelog::*;
 use std::{env, fs, fs::OpenOptions, io::Write, process};
-use velopack::{locator, sources, UpdateCheck, UpdateManager, VelopackApp};
+use velopack::{locator, sources, UpdateCheck, UpdateManager, UpdateOptions, VelopackApp};
 
 // Lets the x86/x64 build start on Windows 7 (see src/win7-shims).
 #[cfg(windows)]
@@ -46,16 +46,24 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    if args.len() == 2 {
-        if args[0] == "https" {
-            println!("{}", velopack::download::download_url_as_string(&args[1], None)?.trim());
-            return Ok(());
-        }
+    if args.len() == 2 && args[0] == "https" {
+        println!("{}", velopack::download::download_url_as_string(&args[1], None)?.trim());
+        return Ok(());
+    }
+
+    if args.len() == 2 || args.len() == 3 {
+        // a third argument is the channel to update from, whose newest version can be lower than the installed one
+        let channel = args.get(2).cloned();
+        let create_manager = || {
+            let options = UpdateOptions {
+                AllowVersionDowngrade: channel.is_some(),
+                ExplicitChannel: channel.clone(),
+            };
+            UpdateManager::new(sources::AutoSource::new(&args[1]), Some(options), None)
+        };
 
         if args[0] == "check" {
-            let source = sources::FileSource::new(&args[1]);
-            let um = UpdateManager::new(source, None, None)?;
-            match um.check_for_updates()? {
+            match create_manager()?.check_for_updates()? {
                 UpdateCheck::UpdateAvailable(info) => {
                     println!("update: {}", info.TargetFullRelease.Version);
                 }
@@ -65,8 +73,7 @@ fn main() -> Result<()> {
         }
 
         if args[0] == "download" {
-            let source = sources::FileSource::new(&args[1]);
-            let um = UpdateManager::new(source, None, None)?;
+            let um = create_manager()?;
             match um.check_for_updates()? {
                 UpdateCheck::UpdateAvailable(info) => {
                     um.download_updates(&info, None)?;
@@ -80,9 +87,16 @@ fn main() -> Result<()> {
         }
 
         if args[0] == "apply" {
-            let source = sources::FileSource::new(&args[1]);
-            let um = UpdateManager::new(source, None, None)?;
-            match um.get_update_pending_restart() {
+            let um = create_manager()?;
+            // only an update to a higher version is ever pending, another one has to be named
+            let update = match channel {
+                None => um.get_update_pending_restart(),
+                Some(_) => match um.check_for_updates()? {
+                    UpdateCheck::UpdateAvailable(info) => Some(info.TargetFullRelease),
+                    _ => None,
+                },
+            };
+            match update {
                 Some(asset) => {
                     println!("applying...");
                     um.apply_updates_and_restart_with_args(&asset, vec!["test", "args !!"])?;

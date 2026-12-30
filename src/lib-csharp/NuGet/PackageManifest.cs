@@ -5,6 +5,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using Velopack.Util;
+
 namespace Velopack.NuGet
 {
     public class PackageManifest
@@ -90,6 +92,8 @@ namespace Velopack.NuGet
             string value = element.Value.SafeTrim();
             switch (element.Name.LocalName) {
             case "id":
+                // directories are named after it
+                if (!PathUtil.IsPlainName(value)) throw new InvalidDataException($"The package id '{value}' is not a plain name.");
                 Id = value;
                 break;
             case "version":

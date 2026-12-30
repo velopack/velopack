@@ -1,5 +1,7 @@
-﻿using System.IO.Packaging;
+﻿using System.IO.Compression;
+using System.IO.Packaging;
 using Velopack.Core;
+using Velopack.Logging;
 using Velopack.NuGet;
 using Velopack.Tests.TestHelpers;
 using Velopack.Util;
@@ -22,7 +24,6 @@ public class ZipPackageTests
 
         using var _1 = TempUtil.GetTempDirectory(out var tempDir);
         using var _2 = TempUtil.GetTempDirectory(out var zipDir);
-        using var _3 = TempUtil.GetTempDirectory(out var extractedDir);
 
         var actual = Path.Combine(tempDir, "actual");
         var actualFile = Path.Combine(actual, "file.txt");
@@ -39,19 +40,54 @@ public class ZipPackageTests
         SymbolicLink.Create(symfile, actualFile);
 
         EasyZip.CreateZipFromDirectoryAsync(logger.ToVelopackLogger(), zipFile, tempDir).GetAwaiterResult();
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), zipFile, extractedDir, expandSymlinks: true);
+        using var zip = ZipFile.OpenRead(zipFile);
+        string Read(string name) => new StreamReader(zip.GetEntry(name)!.Open()).ReadToEnd();
+        Assert.Equal(3, zip.Entries.Count);
+        Assert.Equal("hello", Read("actual/file.txt"));
+        Assert.Equal("../actual/", Read("other/syml.__symlink"));
+        Assert.Equal("../actual/file.txt", Read("other/sym.txt.__symlink"));
+    }
 
-        Assert.True(File.Exists(Path.Combine(extractedDir, "actual", "file.txt")));
-        Assert.Equal("hello", File.ReadAllText(Path.Combine(extractedDir, "actual", "file.txt")));
-        Assert.False(SymbolicLink.Exists(Path.Combine(extractedDir, "actual", "file.txt")));
+    [Fact]
+    public async Task LinkThatLeadsOutOfTheDirectoryIsNotZipped()
+    {
+        Assert.SkipWhen(VelopackRuntimeInfo.IsWindows, "Creating symbolic links needs a privilege on Windows");
+        using var _1 = TempUtil.GetTempDirectory(out var dir);
+        var root = Directory.CreateDirectory(Path.Combine(dir, "root")).FullName;
+        Directory.CreateDirectory(Path.Combine(root, "sub"));
+        File.WriteAllText(Path.Combine(root, "file"), "hello");
+        File.WriteAllText(Path.Combine(dir, "outside"), "hello");
+        var link = Path.Combine(root, "sub", "link");
+        var logger = NullVelopackLogger.Instance;
 
-        Assert.True(Directory.Exists(Path.Combine(extractedDir, "other", "syml")));
-        Assert.True(File.Exists(Path.Combine(extractedDir, "other", "sym.txt")));
-        Assert.Equal("hello", File.ReadAllText(Path.Combine(extractedDir, "other", "sym.txt")));
-        Assert.True(SymbolicLink.Exists(Path.Combine(extractedDir, "other", "syml")));
-        Assert.True(SymbolicLink.Exists(Path.Combine(extractedDir, "other", "sym.txt")));
+        // "../sub/../file" is inside, but the text does not say so when "sub" is a link
+        foreach (var target in new[] { "../../outside", Path.Combine(dir, "outside"), "../../root/file", "../sub/../file" }) {
+            File.CreateSymbolicLink(link, target);
+            var ex = await Assert.ThrowsAsync<IOException>(() => EasyZip.CreateZipFromDirectoryAsync(logger, Path.Combine(dir, "zip"), root));
+            Assert.Contains("'sub/link'", ex.Message);
+            File.Delete(link);
+        }
 
-        Assert.Equal($"..{Path.DirectorySeparatorChar}actual{Path.DirectorySeparatorChar}file.txt", SymbolicLink.GetTarget(Path.Combine(extractedDir, "other", "sym.txt"), relative: true));
+        File.CreateSymbolicLink(link, "../file");
+        await EasyZip.CreateZipFromDirectoryAsync(logger, Path.Combine(dir, "zip"), root);
+    }
+
+    [Fact]
+    public void UpdaterIsTheOneAtItsPlaceInThePackage()
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var dir);
+        var file = Path.Combine(dir, "test.nupkg");
+        using (var zip = ZipFile.Open(file, ZipArchiveMode.Create)) {
+            foreach (var name in new[] { "tools/Squirrel.exe", "lib/app/NotSquirrel.exe", "lib/app/Squirrel.exe" }) {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(name);
+            }
+
+            using var manifest = new StreamWriter(zip.CreateEntry("App.nuspec").Open());
+            manifest.Write("<package><metadata><id>App</id><version>1.0.0</version></metadata></package>");
+        }
+
+        Assert.Equal("lib/app/Squirrel.exe"u8.ToArray(), new ZipPackage(file, loadUpdateExe: true).UpdateExeBytes);
     }
 
     [Fact]

@@ -66,6 +66,7 @@ src/
 │   ├── Sources/         # Update sources (Velopack Flow, GitHub, GitLab, Gitea, HTTP, file)
 │   ├── Locators/        # Platform-specific app locators (Windows, Linux, OSX)
 │   ├── NuGet/           # Package handling (ZipPackage, PackageManifest)
+│   ├── Staging/         # Downloads and applies updates with the update binary
 │   └── UpdateManager.cs, VelopackApp.cs  # Primary public API
 ├── lib-rust/            # Core Rust library
 ├── bins/                # Rust update binaries (update.exe, UpdateNix, UpdateMac)
@@ -85,11 +86,13 @@ src/
 test/
 ├── Velopack.Tests/              # Core library unit tests
 ├── Velopack.Packaging.Tests/    # Packaging/CLI tests
+├── Velopack.Pack.Tests/         # End-to-end tests: pack, install and update the test apps
+├── Velopack.CrossCompile.Tests/ # Packages that are made on one OS and run on another, Windows 7 included
 ├── Velopack.CommandLine.Tests/  # CLI command parsing tests
 ├── Velopack.Deployment.Tests/   # vpk destination + cross-language update-source tests (docker stack)
+├── Velopack.TestCommon/         # Shared test utilities (PathHelper, TestHelper, TestApp, StaticFileServer)
 ├── TestApp/                     # Test application used by integration tests
 ├── fixtures/                    # Test fixture files
-├── PathHelper.cs                # Shared test utilities (linked into all test projects)
 └── GlobalUsings.cs              # Shared usings (linked into all test projects)
 samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
 ```
@@ -98,21 +101,161 @@ samples/                         # Example apps (C#, C++, Node.js, Python, Rust)
 
 **Core libraries**: `lib-csharp` and `lib-rust` are the two core libraries and must be kept in sync. Other language bindings (Node.js, Python, C++) are built on top of `lib-rust`. The libraries invoke the update binaries (`src/bins/` — e.g. `update.exe`) to perform actual install/update operations.
 
-**Backwards compatibility**: Changes to the CLI/binaries must be backwards compatible, because older library versions shipped with apps in the field may call newer executables.
+**Backwards compatibility**: Changes to the CLI/binaries must be backwards compatible, because older library versions shipped with apps in the field may call newer executables, and a newer library may find an older updater.
 
-### Update Flow
+### Updates
 
-1. **`VelopackApp.Run()`** executes at app startup. It handles fast-exit lifecycle hooks invoked by the update binary (`--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete`, `--veloapp-uninstall` — each with a version arg). These hooks have strict time limits (15-30s) and the process is killed if exceeded. It also auto-applies pending updates if a newer local package exists, fires `OnFirstRun`/`OnRestarted` callbacks based on environment variables (`VELOPACK_FIRSTRUN`, `VELOPACK_RESTART`), and cleans up old packages.
+An update goes from any version to any version in one step, also to a lower one or to another channel. The library checks the feed and
+downloads; the update binary that is installed builds the new version on the disk of the app, replaces the app with it, and deletes what is
+no longer needed. It is the same on every OS and for every library (C, C++, Node and Python are built on `lib-rust`):
 
-2. **`UpdateManager.CheckForUpdatesAsync()`** queries an `IUpdateSource` for the remote release feed, compares against the installed version, and builds a delta strategy. It selects deltas if: they exist, there are ≤10 in the chain, and their total size < the full package size. Returns `UpdateInfo` with `TargetFullRelease` and `DeltasToTarget[]`.
+1. **Start** (`VelopackApp.Run`): runs the hooks that the updater starts the app for (`--veloapp-install`, `-updated`, `-obsolete`,
+   `-uninstall`, each with a version; Windows only, stopped after 15 to 60 s). Then it applies an update that is downloaded and newer, unless
+   auto-apply is off or `VELOPACK_RESTART` says that the updater started the app. It starts `sweep` in the background at the first run
+   (`VELOPACK_FIRSTRUN`) and once a day, and runs `OnFirstRun` / `OnRestarted`.
+2. **Check** (`CheckForUpdates`): the highest `Full` asset of the feed. A lower version, and the same version of another channel, count only
+   with `AllowVersionDowngrade`.
+3. **Download** (`DownloadUpdates`): runs `stage` in rounds and downloads what each run asks for, mostly ranges of the package.
+4. **Apply** (`ApplyUpdatesAndRestart`): starts `apply-prepared` and exits the app. The updater swaps the app with the prepared version and
+   starts it again. An update that was not downloaded is an error. An update that is not to a higher version is never pending: the app has
+   to name it.
 
-3. **`UpdateManager.DownloadUpdatesAsync()`** acquires a lock (`PackagesDir/.velopack_lock`), downloads deltas (or falls back to full package), verifies checksums (SHA256 preferred, SHA1 fallback), then invokes the update binary's `patch` command to reconstruct the full package from deltas. On Windows, it also extracts the new `Update.exe` from the downloaded package. Local paths for feed assets always go through `PathUtil.GetSafeFilename` (C#, via `IVelopackLocator.GetLocalPackagePath`) / `misc::get_safe_filename` (Rust, via `local_package_path`): only the last path segment of `FileName` is kept, so a feed may reference packages in sub-folders or at absolute URLs (#596) and can never write outside `PackagesDir`. The raw `FileName` is still what gets resolved against the source's base URL/directory for the download.
+**Apps with Velopack 1.x** have to update to packages of this vpk, with their own library and mostly with the new updater. For them the
+commands `apply`, `patch`, `start`, `uninstall` and their options are frozen, the package is a normal nupkg, and a feed keeps the `Delta`
+assets of an old vpk (the libraries ignore them).
 
-   HTTP in lib-rust uses ureq + rustls (aws-lc-rs provider). `download.rs` trusts Mozilla's roots (`webpki-root-certs`) plus the
-   OS trust store (`rustls-native-certs`): the bundled roots keep out-of-date systems (Windows 7) working, and the OS store keeps
-   TLS-inspecting enterprise proxies working.
+#### Store, records and prepared directories
 
-4. **`UpdateManager.ApplyUpdatesAndRestart()`** invokes the update binary's `apply` command with `--waitPid`, `--rootDir`, `--packageDir`, and optional `--package` and restart args, then exits the app. The update binary waits for the app to exit, extracts the package, calls the app's fast-exit hooks, and relaunches.
+- **Store** (`lib-rust/src/store.rs`, `lib-csharp/Staging/StorePaths.cs`): the per-user directory for small state. Windows
+  `%LocalAppData%\velopack`, macOS `~/Library/Application Support/velopack`, Linux `${XDG_STATE_HOME:-~/.local/state}/velopack`.
+  `PackagesDir` of a locator replaces it. It holds `updates/<id>.json` (records), `areas/`, `apps/<AppId>/` (`lock`, `.betaId`, `legacy/`),
+  `tmp/` and `sweep.stamp`. On Linux and macOS nothing is written to a store that another user owns (`check_owner`: `sudo` that keeps `$HOME`).
+- **Prepared directory** `.velopack-<32 hex id>` (`bins/src/prepared/`): everything big of one update. It is at **home**, on the disk of the
+  app: in the root on Windows, beside the bundle or the AppImage elsewhere. Only when creating it there is denied it is in `{store}/areas`,
+  and never for an elevated process. The new version in it is `current`; Windows also has `updater/` and `stubs/`. `files.txt` lists all
+  of it with hashes.
+- **Record** (`store::Record`): `AppId`, `Root`, `State`, `BaseStamp`, `FilesSHA256` (of `files.txt`), `Asset`. `Downloading` is continued by
+  the next download of the same asset, `Ready` can be applied, `Garbage` is being deleted. Only the update binary writes records. A record is
+  written before its directory is created and deleted after the directory is gone, so no kill leaves a directory that nobody knows.
+- **`BaseStamp`** is size and time of the manifest file of the installed app (Linux: of the AppImage) when the update became ready. The update
+  is only for that installed version: with another stamp it is garbage. An app is **complete** when that file exists.
+- **One lock per app**, `apps/<AppId>/lock`: whoever downloads or applies an update, or marks one as garbage, holds it. The directory of garbage
+  can be deleted without it. Whoever replaces `current` on Windows also holds `Root\.velopack_swap_lock`.
+- **Contracts**: apps with different Velopack versions share one store, and the versions of library and updater differ. The record, the name
+  of the directory, `old/` in it and `ranges.bin` are pinned by `test/fixtures/store-v1/`; a record of another `Format` is left alone. The
+  `VPK:` lines and exit codes of `stage` are such a contract too.
+- **Deleting** goes through `prepared::dir::remove_dir` alone. It takes only a real directory (on Linux also a file) with exactly such a name
+  and never follows a link. If the directory holds the previous version in `old/` and the app is not complete, it puts that back
+  (`recover::restore`) and deletes nothing.
+
+#### Commands of the update binary (`src/bins/src/commands/`)
+
+`update.exe` uses clap `ignore_errors(true)`: unknown arguments are silently dropped, so every command checks its own.
+
+- **`stage --rootDir R --storeDir S --parentPid P [--whole]`** (`delta/stage.rs`) gets the feed asset as JSON on stdin and builds the update as
+  far as it can with what is on disk, so a run after a kill is like any other. It takes no lock (its parent has it) and ends with its
+  parent. It prints `VPK:STAGE 1` first, `VPK:AREA <dir>`, `VPK:PROGRESS <percent>`, `VPK:NEED <offset> <length>`, `VPK:NEED-PACKAGE`,
+  `VPK:ERROR <text>`. Exit code 0: ready; 3: download what it named and run it again; 2: the package or its index cannot be used; 4: the disk
+  failed; 1: anything else.
+  - The library appends each needed range to `ranges.bin` in the directory. First comes the index of the package. Then the installed files
+    that the index also lists are chunked in the same way (FastCDC), and each new file is written from installed and downloaded chunks.
+    Every chunk and every file is verified before the file is renamed into the tree, so what is in the tree is complete. Ranges closer
+    than 32 KiB are joined into requests of up to 1 MiB; one chunk or the index can be larger.
+  - `--whole` builds from `package.nupkg` in the directory, and does not read the index.
+  - A new download ends an unfinished one of the root, but an update that is `Ready` stays until another one is (#1167).
+- **`apply-prepared --id I --rootDir R --storeDir S [--waitPid N] [--norestart] [-- args]`** takes the lock of the app and checks the
+  directory against `files.txt` while the app exits; an update with any difference is deleted. After the swap it starts the app again,
+  and only then deletes the previous version (#1129). Whatever fails, the app is started again (`apply::restart_after`), with
+  `VELOPACK_RESTART`, so a failing update cannot loop.
+- **`sweep --storeDir S [--rootDir R]`** repairs the app at `R`, deletes what Velopack 1.x left of it (packages directories, never one that is or
+  holds the store in use, and in `/var/tmp` only the user's own: `store::old_packages_place`), and then deletes updates of every app of the
+  user: garbage, downloads that nobody continued for 30 days, updates whose app is gone or was replaced, and directories without a record
+  after 30 days. It never waits for a lock and leaves the update of an app on a disk that is not connected. An elevated process or
+  root handles only records of its own root.
+- **`apply [--package F]`** is what libraries of 1.x start. It builds the tree of `F` like `stage --whole` and swaps it in like
+  `apply-prepared`. Without `--package` it takes the update that is ready, else the newest package in `--packageDir` or, except on
+  Linux, the old packages folder.
+- **Setup** (`install.rs`) does the same with the package that it contains, and keeps no package. A failure before the swap leaves an existing
+  install as it was.
+- **`uninstall`** and the `UserCleanupDeferred` action of the MSI delete the updates and the folder of the app in the store (`remove_updates`).
+- `recover` (`prepared/recover.rs`) runs before `start`, `apply`, `apply-prepared`, `uninstall` and Setup look for the app: after a kill
+  between the two renames of a swap there is none. In a root that the user may not write it runs `sweep --elevatedChild` with `runas`, the
+  only case in which starting an app prompts.
+
+#### The swap
+
+The contract of `apply_prepared_impl` is the module comment of `apply_prepared.rs`.
+
+- **Windows** (`swap_windows.rs`): `current` → `<dir>\old`, `<dir>\current` → `current`, then stubs and updater. A running `Update.exe` is
+  renamed to `Update.exe.old`. Hooks, registry and shortcuts are in `apply_prepared_windows.rs`.
+- **Windows, root not writable**: the updater starts itself with `runas` as `apply-prepared --elevatedChild`, which opens no store and gets
+  everything by argument. Before the app is stopped it takes the update into `Root\.velopack-<id>`: `current` is moved, or copied when it is on
+  another volume or in use, and checked there against the list that the parent verified. `prepared/adopt.rs` gives a moved tree the owner
+  and access rights of the root. It works on handles and refuses links, junctions and files with a second name: never set
+  security by path, that follows links. A handle that the user opened before keeps its rights; that is accepted. The elevated child
+  deletes the previous version before it exits, so there the app starts only after that: nobody else may delete it.
+- **macOS**: bundle and `current` are exchanged in one step (`RENAME_SWAP`), or with two renames on a volume that cannot do that.
+- **Linux**: `current` is renamed over the resolved path of the AppImage.
+- **macOS and Linux, more rights needed** (`elevate_unix.rs`): one constant script runs as root through `osascript` or `pkexec`. Names are
+  only ever its arguments, never part of its text. Linux passes the image as standard input, as a file and not a pipe.
+
+#### The download in the libraries (`lib-rust/src/staging/`, `lib-csharp/Staging/`)
+
+Both libraries do the same with the same numbers; change them together. Only the entry points use the module (C# locators its
+`StorePaths`), and it knows no kind of source (`boundary.rs`, `ModuleBoundaryTests.cs`).
+
+- **The loop** (`staging::download`, `UpdateDownloader`): ranges, unless the feed says nothing of an index or the C# app overrides
+  `VerifyPackageChecksumAsync`, whose check has to see the package. The one fallback is the whole package from the same source: when the
+  source has no ranges, no range arrived in the whole call, `stage` exits with 2, or five runs were not enough. When ranges have arrived and
+  the connection then fails for good, the call fails and the next one continues (#1102). A whole package gets 3 attempts.
+- **Ranges** (`fetch.rs`, `RangeFetcher`): 4 requests at once, 8 retries for each with growing random waits (up to 30 s), and every range that
+  arrives gives all of them their retries back. "Not supported" and a result of another length end the ranges at once.
+- **Sources do all downloading.** The range method makes one plain request; its contract is its doc comment
+  (`IUpdateSource.DownloadReleaseEntryRange`, `UpdateSource::download_release_entry_range`, and the C callback and the C++ virtual method with
+  the same text). The built-in HTTP requests (`HttpRangeReader.cs`, `download::RangeClient`) want `206` with the exact range, follow redirects
+  by hand with `Authorization` only for the first origin, keep the final URL until it is refused, and honour `Retry-After` up to a minute.
+- **Requests** fail after 30 s without headers or without a received byte. A release feed gets 3 attempts. In the Rust git sources a release
+  without a feed file is skipped, and any other failure fails the check: a partial feed could hide an update or offer a downgrade.
+- **Legacy mode** (`legacy.rs`, `LegacyUpdater`): an app with a new library can still have an updater of vpk 1.x, which has no `stage`. It gets
+  the whole package in `Root\.velopack-legacy` (Windows) or `{store}/apps/<AppId>/legacy`, and `apply` installs it: of the installed updater,
+  on Windows of the one in the package, which is extracted only then, after the package was verified once more. An elevated process never
+  looks in the store. `--rootDir` and `--packageDir` come last, because an updater that does not know them reads no argument after them, and
+  Linux gets no `--rootDir`. The first update with a new updater ends the mode.
+- **File names** of a feed can have folders or be URLs (#596). Only the last segment becomes a local name (`GetSafeFilename`,
+  `misc::get_safe_filename`).
+- **TLS in lib-rust**: ureq + rustls with aws-lc-rs. `download.rs` trusts Mozilla's roots, for out-of-date systems like Windows 7, and those of
+  the OS, for proxies that inspect TLS.
+
+#### Chunk index
+
+The last, stored entry of a package, `package/velopack/chunks.idx`: every file with its chunks and hashes, and where each chunk is in the
+package. `ChunkIndexOffset`, `ChunkIndexLength` and `ChunkIndexSHA256` of the feed asset point at it. vpk writes it
+(`Velopack.Packaging/Chunking/ChunkIndex.cs`), and the update binary is its one reader (`bins/src/delta/index.rs`, which takes the path rules of
+the OS). An index that cannot be used never blocks an update. The fixtures are described in `test/fixtures/chunk-index/README.md`.
+
+The rules for names and link targets are in `lib-rust/src/names.rs`, for the index, a whole package and `files.txt` alike;
+`names::create_link` is the one place that makes a link of a package.
+
+An upload by an older vpk rewrites the feed without the pointers, and clients then download whole packages. Do not mix vpk versions on a channel.
+
+#### Tests of updates
+
+- **End to end**: `Velopack.Pack.Tests/UpdateE2ETests.cs` and `UpdateOverHttpE2ETests.cs` with the C# and the Rust test app on every OS
+  (`InstalledTestApp`), `Legacy*AppCanMigrate` from apps of 1.x and older, `OldUpdaterTests` for legacy mode, `CrossCompile.cs`.
+- `ReleaseFeedHelper.CorruptFullAssetChecksums` makes the checksums of the packages in a feed wrong: then only an update from ranges can pass.
+- Nothing may be started in an install folder on Windows while an update is applied, not even to ask for the version. The updater deletes the
+  prepared directory last, so wait for that (`TestHelper.WaitUntilApplied`).
+- The libraries in a test app use the real store of the user: give each app an id of its own and call `TestHelper.DeleteAppState`.
+- **Update binary** (`src/bins/tests/`): `stage`, `delta_index`, `sweep`, `apply_prepared`, `apply_windows`, `apply_unix`, `commands` (Setup,
+  `apply`, `patch`; Setup needs `--features windows`), and `library`, which runs lib-rust against the built binary. `elevated` and the current
+  time are arguments, so no test needs rights or old files. The real prompts (`runas`, `pkexec`, `osascript` with administrator privileges)
+  have no test.
+- **Debug builds only**: `VELOPACK_FAILPOINT=<name>` ends the process at `failpoint::hit(name)`, and `VELOPACK_TEST_STORE` replaces the
+  default store. A test that runs the binary passes `--rootDir` and `--storeDir`.
+- **C#** (`Velopack.Tests/Staging`, `UpdateManagerTests.Staging.cs`) runs the real updater: `cargo build` first (Windows:
+  `--features windows`). `VelopackApp.Run` sets the process-wide `VelopackLocator.Current`, so keep tests of it in `UpdateManagerTests` and call
+  `RunVelopackApp`.
+- **lib-rust**: `cargo test -p velopack --features public-utils`. Retries wait through an argument, so no test waits for one.
 
 ### Packaging Flow
 
@@ -123,13 +266,32 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 2. **Code signing** (signtool `--signParams` on Windows only; `--signTemplate` and Azure Trusted Signing of Windows packages on all OSes; `codesign` on macOS): Signs all PE/Mach-O binaries. Supports `signtool.exe` (`--signParams`), custom sign templates, Azure Trusted Signing, and `codesign` with optional notarization (macOS).
    - **Azure Trusted Signing** (`--azureTrustedSignFile`, all OSes) does not use signtool: `Velopack.Packaging.Windows/Signing/` is a managed Authenticode signer (PE digest/embed + `SignedCms`, RFC3161 timestamp from `timestamp.acs.microsoft.com`) whose RSA key calls `Azure.CodeSigning.Sdk`. MSI files (Windows only) are signed via the `AzureSign.Core` package. Already-signed files are skipped: on Windows only if the signature is trusted (`CodeSign.ShouldSign`), on Linux/macOS if the PE has any certificate table. One `AzureTrustedSigner` is reused for the whole pack so the credential and certificate chain are fetched once; if the profile certificate rotates mid-pack (service reports another cert, or the signature does not verify with the cached one) the chain is refetched once and the file retried, for PE and MSI alike. Unlisted `ExcludeCredentials` are force-enabled only on Windows (Dlib parity); elsewhere SDK defaults apply, keeping SharedTokenCache/InteractiveBrowser off. After signing an MSI only signature integrity + signer certificate are checked, not trust (Private Trust profiles chain to roots Windows does not trust).
 
-3. **Package creation** (parallel): Builds multiple outputs simultaneously:
+3. **Content indexing** (`PackageBuilder.BuildChunkIndex`, after signing): `Velopack.Packaging/Chunking/ChunkIndexBuilder` reads
+   every file that goes into the release package once (FastCDC-gear-v1 boundaries via `FastCdc`/`GearTable`, per-chunk + per-file
+   SHA-256, CRC-32) and checks its path against the rules of the target OS. The index may not exceed 64 MiB.
+   - Windows. Rejected (`UserInfoException`): symlinks/junctions, any nested `*Squirrel.exe`, non-top-level
+     `*_ExecutionStub.exe`, paths that differ only by case, and the NTFS path rules.
+   - macOS: the signed bundle, with a symlink record per symlink. Linux: the AppImage, one file, indexed inside
+     `CreateReleasePackage`. An app that breaks a rule is packed with a warning and without an index. A link that leads out of the
+     package, or has a `..` after a name in its target, fails the pack instead (`EasyZip.GetSymlinkEntryTarget`): no client installs it.
+
+4. **Package creation** (parallel): Builds multiple outputs simultaneously:
    - **Release package** (`.nupkg`): ZIP with `lib/app/` containing all app files + update binary + `sq.version` manifest, plus a `.nuspec` with metadata. This is the canonical package format.
+     A symlink is an entry `<name>.__symlink` that holds the target. A package with a content index is written by `Chunking/ChunkedZipWriter`
+     instead of `EasyZip`, so that every chunk is a known byte range and the index is the stored, **last** entry. The order is root metadata,
+     then `lib/app/Squirrel.exe`, then the rest of `lib/**`, because old readers take the first entry with a suffix (`.nuspec`,
+     `Squirrel.exe`). The `Legacy*AppCanMigrate*` tests are the acceptance criterion for old-reader compatibility of this writer.
    - **Portable package**: On Windows: ZIP with `Update.exe`, `current/` dir, execution stub, and `.portable` marker. On Linux: AppImage (squashfs appended to runtime binary). On macOS: ditto ZIP of `.app` bundle.
    - **Setup installer**: On Windows: `setup.exe` template with the `.nupkg` appended as a bundle (offset+length header + signature). Optional MSI via WiX 5 compilation from Handlebars templates. On macOS: `.pkg` via `pkgbuild`.
-   - **Delta package** (`.delta.nupkg`): Created if a previous release exists. Compares files between old and new releases — unchanged files get zero-length `.diff` markers, changed files get zstd patches (`.zsdiff`), new files included as-is. zstd is the only supported patch format (creation and apply); zstd being unavailable fails delta creation. Legacy `.bsdiff`/msdelta patches are rejected with an "Unsupported patch format" error on apply. vpk shells out to `zstd` once per changed file (`Zstd.cs`); on Windows `zstd.exe` mangles non-ASCII argument characters (facebook/zstd#3882), so when any path is non-ASCII the files are moved into a temp dir under ASCII names and zstd runs there with relative paths.
+   - **No delta packages**: vpk no longer creates `-delta.nupkg` files (no `--delta` option, no `vpk delta`
+     commands, no vendored `zstd.exe`). Delta assets already in a `releases.{channel}.json` feed or a
+     release dir (the `-delta` file name) are still parsed and kept when vpk rewrites a feed (upload/download merges), for apps
+     with Velopack 1.x. The `RELEASES` file, which Squirrel and Clowd apps read, never lists them.
 
-4. **Post-processing**: Writes `releases.<channel>.json` (asset feed for update clients) and legacy `RELEASES` file.
+5. **Post-processing**: Writes `releases.<channel>.json` (asset feed for update clients) and legacy `RELEASES` file.
+
+vpk only ships on net10.0+, so no test asserts byte-identical repacks. The packed fixtures and how to regenerate them are described in
+`test/fixtures/chunk-index/README.md`. `*.nupkg` is git-ignored: add new ones with `git add -f`.
 
 **`--signTemplate`** (`CodeSign.Sign`): the template is a shell command, run by `cmd.exe /C` on Windows and by
 `bash -c` on Linux/macOS (passed via `ArgumentList`, unescaped, so quotes/`$VAR`/backticks behave as in bash).
@@ -189,12 +351,11 @@ supported; C# maps only `Architecture.Arm` (not `Armv6`) to `RuntimeCpu.arm`.
 
 ## Locators
 
-Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-specific paths and app metadata. Both implementations follow the same logic and must stay in sync. All locators read app identity (ID, version, channel) from a `sq.version` manifest file.
+Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-specific paths and app metadata. Both implementations follow the same logic and must stay in sync. In both `PackagesDir` is the store (see "Store, records and prepared directories"), and empty (C#: or null) means the default one. The only thing that locators write is the id for staged rollouts, `.betaId` there. All locators read app identity (ID, version, channel) from a `sq.version` manifest file.
 
 **Windows** (`WindowsVelopackLocator` / `locator.rs`):
 - Discovers install by finding `Update.exe` in the parent directory of the running executable
 - Layout: `{RootAppDir}/Update.exe`, `{RootAppDir}/current/sq.version`, `{RootAppDir}/current/<app files>`
-- Packages: `{RootAppDir}/packages/` if writable, otherwise falls back to `{LocalAppData}/{AppId}/packages/` (copies Update.exe there too). This fallback handles MSI installs to read-only locations like Program Files.
 - Portable mode: detected by presence of `.portable` file in RootAppDir
 - Legacy fallback: if no manifest, tries parsing version from `app-{version}` directory name
 
@@ -202,13 +363,11 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - Apps are distributed as AppImage files. When an AppImage runs, it mounts a filesystem containing the app. The locator detects this by finding `/usr/bin/` in the current exe path and extracting the mount root before it.
 - Requires `$APPIMAGE` environment variable (set automatically by AppImage runtime) pointing to the .AppImage file on disk
 - Layout inside the mounted AppImage: `{root}/usr/bin/UpdateNix`, `{root}/usr/bin/sq.version`, `{root}/usr/bin/<app files>`
-- Packages: `/var/tmp/velopack/{AppId}/packages/` (persists across reboots)
 - Never portable
 
 **macOS** (`OsxVelopackLocator` / `locator.rs`):
 - Discovers install by finding `.app/` in the current exe path, extracting the bundle root
 - Layout: `{App}.app/Contents/MacOS/UpdateMac`, `{App}.app/Contents/MacOS/sq.version`
-- Packages: `~/Library/Caches/velopack/{AppId}/packages/`
 - Never portable
 
 **TestVelopackLocator** (C# only): Mock locator for unit tests — all properties throw unless explicitly set in the constructor.
@@ -216,7 +375,8 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 ## Key Conventions
 
 - **Do not `cd` to the repo root** — you are already there. Never prefix commands with `cd /c/Source/velopack &&`. You may `cd` into a subdirectory only if genuinely needed.
-- **Test framework**: xunit v3. Test helpers in `test/PathHelper.cs` — use `PathHelper.GetFixturesDir()` for test fixture paths and `PathHelper.IsCI` to detect CI.
+- **Test framework**: xunit v3. Test helpers are in `test/Velopack.TestCommon` — use `PathHelper.GetFixturesDir()` for test fixture paths and `PathHelper.IsCI` to detect CI.
+  Copy a program that a test starts with `PathHelper.CopyExecutable`: after `File.Copy` Linux can refuse to start it ("Text file busy").
 - **Versioning**: Nerdbank.GitVersioning (NBGV) — version derived from git height, not manually set.
 - **Assembly signing**: All assemblies signed with `src/Velopack.snk`.
 - **Build output**: Goes to `build/{Configuration}/{TargetFramework}/` (not default `bin/`).
@@ -230,8 +390,13 @@ Locators (`IVelopackLocator` in C#, `VelopackLocator` in Rust) resolve platform-
 - **Max line length**: 150 characters (C# and Rust).
 - **Indent**: 4 spaces for C#, 2 spaces for XML/csproj/props, spaces everywhere (no tabs).
 - **Rust formatting**: Always run `rustfmt` on Rust files after finishing edits.
-- **Deleting directories in Rust bins**: use `shared::remove_dir_all` / `remove_dir_contents` /
-  `remove_dir_contents_except_self` (`src/bins/src/shared/remove_dir.rs`): std first, then on Windows a best-effort
+- **Lock files** (`LockFile.cs`, `lockfile.rs`): share mode 0 on Windows, `flock` on Linux/macOS, so a second holder in the same
+  process is refused too. The file itself stays.
+- **Temporary files**: `TempUtil` (C#) and `scratch::ScratchDir` (Rust) name an entry `<32 hex>` and hold `<name>.lock` beside it while it
+  is in use; an entry whose lock is free is a leftover and is swept. The C# root is `VELOPACK_TEMP`, else `<temp>\velopack` on Windows and
+  `<temp>/velopack-<user>` on Linux/macOS, where a default folder of another user is refused.
+- **Deleting directories in Rust bins**: use `shared::remove_dir_all` / `remove_dir_contents_except_self`
+  (`src/bins/src/shared/remove_dir.rs`): std first, then on Windows a best-effort
   walkdir pass that removes everything except what is locked (on Linux/macOS std's result stands). Do not bring back the `remove_dir_all` crate (it opens every file with
   read access, which makes antivirus scan it: #1129). The fallback walks by path, so code running as SYSTEM over a
   user-writable dir (wix-dll `CleanupDeferred`) uses plain `std::fs::remove_dir_all` instead.
@@ -256,6 +421,11 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
   variable works — tests also read `EnvironmentVariableTarget.User`).
 - Language harnesses are built once per test session (cargo / npm / maturin venv / cmake); a
   missing toolchain skips just that language's rows.
+- A source row installs version 1.0.0 for real (`InstalledAppFixture.CreateInstalledLayout`, with the update binary of the build)
+  and passes when the 2.0.0 update waits to be applied (`pendingVersion` of the harness result). The file, HTTP and
+  GitLab rows read `RangedFeedDir`, whose checksums no package has, so only a download in ranges passes; the Gitea and GitHub rows
+  upload with vpk, which writes the true feed. `CppSourceTests` runs a C++ subclass of `IUpdateSource` with and without a range method (the
+  harness source kind `custom`).
 - **Avoid running test projects in parallel processes** — the C# TestApp is published once per
   test process (cached in `Velopack.TestCommon.TestApp`; the test string is injected via a
   `test_string.txt` file at pack time, not compiled in), but that publish still writes referenced
@@ -268,6 +438,12 @@ stack (Gitea, GitLab, Azurite, S3Mock), except GitHub which is live and uses a 5
 - `build-samples.yml` is the exception: its macOS jobs use GitHub-hosted runners (`macos-latest`, or `xcode-27` for MAUI, whose
   workload needs a newer Xcode). They only run on the `develop` branch itself, not on PRs or `master`.
 - Windows and Linux jobs use GitHub-hosted runners. Blacksmith is no longer used.
+- In `build-tests.yml` a failed test step must not hide the ones after it: gate later test steps on
+  `!cancelled() && steps.<setup id>.outcome == 'success'`. nextest's `ci` profile has `fail-fast = false` for the same reason.
+- The `Check lib-rust` step compiles `tests/source_custom.rs` with the default features, so a custom source of another crate keeps
+  compiling without `public-utils`.
+- MSI tests belong in `Velopack.Packaging.Tests`: the `vpk-pack` job runs `Velopack.Pack.Tests` with only `velopack_bins` built, so
+  there is no `velopack_wix.dll`.
 
 ## Supply-chain audit
 

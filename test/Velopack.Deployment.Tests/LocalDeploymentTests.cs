@@ -106,6 +106,41 @@ public class LocalDeploymentTests(ITestOutputHelper output) : ObjectStoreDeploym
     }
 
     [Fact]
+    public async Task ObjectsAreInsideTheTargetDirectory()
+    {
+        using var log = CreateLogger();
+        await using var scope = await CreateScopeAsync(log);
+        using var _1 = TempUtil.GetTempDirectory(out var dir);
+        var client = new LocalObjectStoreClient(new DirectoryInfo(Directory.CreateDirectory(Path.Combine(dir, "target")).FullName), log);
+        var outside = Path.Combine(dir, "outside.nupkg");
+        File.WriteAllText(outside, "outside");
+        var inside = Path.Combine(dir, "target", "inside.nupkg");
+        File.WriteAllText(inside, "inside");
+        var copy = Path.Combine(dir, "copy");
+
+        // the last ones are the directory itself
+        string[] keys = ["../outside.nupkg", outside, "sub/../../outside.nupkg", "", "."];
+        await Task.WhenAll(keys.SelectMany(key => new Task[] {
+            Assert.ThrowsAsync<UserInfoException>(() => client.DeleteObject(key)),
+            Assert.ThrowsAsync<UserInfoException>(() => client.GetObjectBytes(key)),
+            Assert.ThrowsAsync<UserInfoException>(() => client.DownloadToFile(key, copy)),
+            Assert.ThrowsAsync<UserInfoException>(() => client.UploadObject(key, new FileInfo(inside), true, noCache: false)),
+        }));
+
+        Assert.False(File.Exists(copy));
+        Assert.Equal("outside", File.ReadAllText(outside));
+        Assert.Equal("inside", File.ReadAllText(inside));
+        await client.DeleteObject("inside.nupkg");
+        Assert.False(File.Exists(inside));
+
+        // only files are objects
+        var inFolder = Path.Combine(Directory.CreateDirectory(Path.Combine(dir, "target", "folder")).FullName, "keep.txt");
+        File.WriteAllText(inFolder, "keep");
+        await client.DeleteObject("folder");
+        Assert.True(File.Exists(inFolder));
+    }
+
+    [Fact]
     public async Task UploadRefusesWhenTargetPathIsAFile()
     {
         using var log = CreateLogger();

@@ -5,23 +5,20 @@
 # The result JSON is written to stdout as the LAST line; all log noise goes to stderr.
 # Exit 0 on success, exit 1 on failure (still emitting {"ok": false, "error": ...} as the last stdout line).
 #
-# Requirements: stdlib only (json, hashlib, os, sys) plus the `velopack` extension module, which the
+# Requirements: stdlib only (json, sys) plus the `velopack` extension module, which the
 # HarnessRunner installs into a venv via `maturin develop --manifest-path src/lib-python/Cargo.toml`.
 #
 # Config schema:
 #   { "source":  { "kind": "file|http|gitea|gitlab|github", "url": "...", "token": null, "prerelease": false },
 #     "locator": { PascalCase VelopackLocatorConfig fields },
 #     "channel": "stable",
-#     "action":  "check" | "download",
-#     "downloadDir": "..." }
-# Downloads always land in locator.PackagesDir (the binding ignores downloadDir); we report the real path.
+#     "action":  "check" | "download" }
+# After a download the result has the version of the update that waits to be applied.
 #
 # Note: the Python binding does not expose an explicit FileSource; a local directory path string is
 # passed directly to UpdateManager, which auto-detects it as a file source.
 
-import hashlib
 import json
-import os
 import sys
 
 import velopack
@@ -45,11 +42,6 @@ def build_source(s):
     raise ValueError("unknown source kind: " + str(kind))
 
 
-def sha256_upper(path):
-    with open(path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest().upper()
-
-
 def run(config):
     loc = config["locator"]
     locator = velopack.VelopackLocatorConfig(
@@ -60,7 +52,7 @@ def run(config):
         loc["CurrentBinaryDir"],
         bool(loc["IsPortable"]),
     )
-    options = velopack.UpdateOptions(False, 10, config["channel"])
+    options = velopack.UpdateOptions(False, config["channel"])
     source = build_source(config["source"])
 
     um = velopack.UpdateManager(source, options, locator)
@@ -76,12 +68,8 @@ def run(config):
         if info is None:
             raise RuntimeError("no update available to download")
         um.download_updates(info)
-        file_name = info.TargetFullRelease.FileName
-        downloaded = os.path.join(loc["PackagesDir"], file_name)
-        if not os.path.exists(downloaded):
-            raise RuntimeError("expected downloaded file not found: " + downloaded)
-        result["downloadedFile"] = downloaded
-        result["sha256"] = sha256_upper(downloaded)
+        pending = um.get_update_pending_restart()
+        result["pendingVersion"] = pending.Version if pending is not None else None
 
     return result
 

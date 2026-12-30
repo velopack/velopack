@@ -109,25 +109,6 @@ pub fn get_long_path<P: AsRef<OsStr>>(str: P) -> Result<OsString> {
     Ok(wide_to_os_string(vec))
 }
 
-pub fn is_directory_writable<P1: AsRef<Path>>(path: P1) -> bool {
-    use std::os::windows::fs::OpenOptionsExt;
-    let path = path.as_ref();
-    let path = path.join(".velopack_dir_test");
-    let result = std::fs::File::options()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .custom_flags(0x04000000) // FILE_FLAG_DELETE_ON_CLOSE
-        .open(&path);
-
-    if let Err(e) = result {
-        warn!("Failed to open directory for writing {:?}: {}", path, e);
-        return false;
-    }
-
-    result.is_ok()
-}
-
 pub fn is_sub_path<P1: AsRef<Path>, P2: AsRef<Path>>(path: P1, parent: P2) -> Result<bool> {
     // `\\?\C:\dir` and `C:\dir` are the same directory, but never compare equal by path component (#1196)
     let path = without_verbatim_prefix(&path.as_ref().to_string_lossy().to_lowercase());

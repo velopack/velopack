@@ -54,20 +54,29 @@ namespace Velopack.Sources
         public virtual Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress,
             CancellationToken cancelToken)
         {
-            if (releaseEntry is GitBaseAsset githubEntry) {
-                // this might be a browser url or an api url (depending on whether we have a AccessToken or not)
-                // https://docs.github.com/en/rest/reference/releases#get-a-release-asset
-                var assetUrl = GetAssetUrlFromName(githubEntry.Release, releaseEntry.FileName);
-                return Downloader.DownloadFile(
-                    assetUrl,
-                    localFile,
-                    progress,
-                    GetRequestHeaders("application/octet-stream"),
-                    cancelToken: cancelToken);
+            if (releaseEntry is GitBaseAsset gitEntry) {
+                return Downloader.DownloadFile(GetAssetUrl(gitEntry), localFile, progress, GetAssetHeaders(), cancelToken: cancelToken);
             }
 
             throw new ArgumentException($"Expected releaseEntry to be {nameof(GitBaseAsset)} but got {releaseEntry.GetType().Name}.");
         }
+
+        /// <inheritdoc />
+        public virtual Task<byte[]> DownloadReleaseEntryRange(IVelopackLogger logger, VelopackAsset releaseEntry, long offset, int length,
+            CancellationToken cancelToken = default)
+        {
+            if (releaseEntry is GitBaseAsset gitEntry) {
+                return Downloader.DownloadRange(GetAssetUrl(gitEntry), offset, length, GetAssetHeaders(), cancelToken: cancelToken);
+            }
+
+            throw new NotSupportedException($"Expected releaseEntry to be {nameof(GitBaseAsset)} but got {releaseEntry.GetType().Name}.");
+        }
+
+        // this might be a browser url or an api url (depending on whether we have a AccessToken or not)
+        // https://docs.github.com/en/rest/reference/releases#get-a-release-asset
+        private string GetAssetUrl(GitBaseAsset gitEntry) => GetAssetUrlFromName(gitEntry.Release, gitEntry.FileName);
+
+        private Dictionary<string, string> GetAssetHeaders() => GetRequestHeaders("application/octet-stream");
 
         /// <inheritdoc />
         public virtual async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel, Guid? stagingId = null,
@@ -161,6 +170,9 @@ namespace Velopack.Sources
                 Size = entry.Size;
                 NotesMarkdown = entry.NotesMarkdown;
                 NotesHTML = entry.NotesHTML;
+                ChunkIndexOffset = entry.ChunkIndexOffset;
+                ChunkIndexLength = entry.ChunkIndexLength;
+                ChunkIndexSHA256 = entry.ChunkIndexSHA256;
             }
         }
     }

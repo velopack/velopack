@@ -9,19 +9,16 @@ use std::{
     rc::Rc,
 };
 
-use regex::Regex;
 use semver::Version;
 use xml::reader::XmlEvent;
 use xml::EventReader;
 use zip::ZipArchive;
 
+use crate::names::{self, PathRules};
 use crate::{misc, Error};
 
 #[cfg(target_os = "macos")]
 use std::os::unix::fs::PermissionsExt;
-
-#[cfg(target_os = "windows")]
-use normpath::PathExt;
 
 pub trait ReadSeek: Read + Seek {}
 
@@ -30,9 +27,6 @@ impl<T: Read + Seek> ReadSeek for T {}
 #[derive(Clone)]
 pub struct BundleZip<'a> {
     zip: Rc<RefCell<ZipArchive<Box<dyn ReadSeek + 'a>>>>,
-    zip_from_file: bool,
-    zip_range: Option<&'a [u8]>,
-    file_path: Option<PathBuf>,
     manifest: Option<Manifest>,
 }
 
@@ -44,9 +38,6 @@ pub fn load_bundle_from_file<'a, P: AsRef<Path>>(file_name: P) -> Result<BundleZ
     let zip = ZipArchive::new(cursor)?;
     Ok(BundleZip {
         zip: Rc::new(RefCell::new(zip)),
-        zip_from_file: true,
-        file_path: Some(file_name.to_owned()),
-        zip_range: None,
         manifest: None,
     })
 }
@@ -57,25 +48,12 @@ pub fn load_bundle_from_memory<'a>(zip_range: &'a [u8]) -> Result<BundleZip<'a>,
     let zip = ZipArchive::new(cursor)?;
     Ok(BundleZip {
         zip: Rc::new(RefCell::new(zip)),
-        zip_from_file: false,
-        zip_range: Some(zip_range),
-        file_path: None,
         manifest: None,
     })
 }
 
 #[allow(dead_code)]
 impl BundleZip<'_> {
-    pub fn copy_bundle_to_file<T: AsRef<Path>>(&self, output_file_path: T) -> Result<(), Error> {
-        let nupkg_path = output_file_path.as_ref();
-        if self.zip_from_file {
-            misc::retry_io(|| fs::copy(self.file_path.clone().unwrap(), nupkg_path))?;
-        } else {
-            misc::retry_io(|| fs::write(nupkg_path, self.zip_range.unwrap()))?;
-        }
-        Ok(())
-    }
-
     pub fn calculate_size(&self) -> (u64, u64) {
         let mut total_uncompressed_size = 0u64;
         let mut total_compressed_size = 0u64;
@@ -236,38 +214,6 @@ impl BundleZip<'_> {
         Ok(files)
     }
 
-    #[cfg(not(target_os = "linux"))]
-    fn create_symlink(link_path: &PathBuf, target_path: &PathBuf) -> Result<(), Error> {
-        #[cfg(target_os = "windows")]
-        {
-            let absolute_path = link_path.parent().unwrap().join(target_path);
-            trace!(
-                "Creating symlink '{:?}' -> '{:?}', target isfile={}, isdir={}, relative={:?}",
-                link_path,
-                absolute_path,
-                absolute_path.is_file(),
-                absolute_path.is_dir(),
-                target_path
-            );
-            if absolute_path.is_file() {
-                std::os::windows::fs::symlink_file(target_path, link_path)?;
-            } else if absolute_path.is_dir() {
-                std::os::windows::fs::symlink_dir(target_path, link_path)?;
-            } else {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::NotFound,
-                    format!("Target path '{:?}' does not exist or is of an invalid type", absolute_path),
-                )
-                .into());
-            }
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            std::os::unix::fs::symlink(target_path, link_path)?;
-        }
-        Ok(())
-    }
-
     /// Extracts all `_ExecutionStub.exe` files from the archive to the given directory,
     /// renaming them by stripping the `_ExecutionStub` suffix (e.g. `Blah_ExecutionStub.exe` -> `Blah.exe`).
     pub fn extract_stubs_to_dir<P: AsRef<Path>>(&self, dir: P) -> Result<(), Error> {
@@ -284,18 +230,18 @@ impl BundleZip<'_> {
                 _ => continue,
             };
             let dest_name = file_name.replace(stub_suffix, ".exe");
+            names::check_path(&dest_name, PathRules::NATIVE).map_err(Error::InvalidPackage)?;
             let dest_path = dir.join(&dest_name);
             drop(archive);
             info!("Extracting stub '{}' to '{:?}'", file_name, dest_path);
-            match self.extract_zip_idx_to_path(i, &dest_path) {
-                Ok(_) => info!("Successfully extracted stub executable: {:?}", dest_path),
-                Err(e) => warn!("Failed to extract stub executable {:?}: {} (non-fatal)", dest_path, e),
-            }
+            self.extract_zip_idx_to_path(i, &dest_path)?;
             archive = self.zip.borrow_mut();
         }
         Ok(())
     }
 
+    /// Extracts the files and links of the app, which a package has in a folder below `lib`, to `current_path`. A
+    /// package has one such folder; of several, the first counts.
     #[cfg(not(target_os = "linux"))]
     pub fn extract_lib_contents_to_path<P: AsRef<Path>, F: Fn(i16)>(&self, current_path: P, progress: F) -> Result<(), Error> {
         let current_path = current_path.as_ref();
@@ -303,9 +249,6 @@ impl BundleZip<'_> {
         let num_files = files.len();
 
         info!("Extracting {} app files to '{:?}'...", num_files, current_path);
-        let re = Regex::new(r"lib[\\\/][^\\\/]*[\\\/]").unwrap();
-        let stub_regex = Regex::new("_ExecutionStub.exe$").unwrap();
-        let symlink_regex = Regex::new(".__symlink$").unwrap();
         let updater_idx = self.find_zip_file(|name| name.ends_with("Squirrel.exe"));
 
         // for legacy support, we still extract the nuspec file to the current dir.
@@ -325,34 +268,34 @@ impl BundleZip<'_> {
         }
 
         // we extract the symlinks after, because the target must exist.
-        let mut symlinks: Vec<(usize, PathBuf)> = Vec::new();
+        let mut symlinks: Vec<(usize, String)> = Vec::new();
+        let mut lib_folder = None;
 
         for (i, key) in files.iter().enumerate() {
-            if Some(i) == updater_idx || !re.is_match(key) || key.ends_with("/") || key.ends_with("\\") {
+            let path = match split_lib_name(key) {
+                Some((folder, path)) if *lib_folder.get_or_insert(folder) == folder => path,
+                _ => "",
+            };
+            if Some(i) == updater_idx || path.is_empty() || path.ends_with(['/', '\\']) {
                 debug!("    {} Skipped '{}'", i, key);
                 continue;
             }
+            // on windows, both separators are one
+            #[cfg(target_os = "windows")]
+            let path = &path.replace('\\', "/");
 
-            let file_path_in_zip = re.replace(key, "").to_string();
-            let file_path_on_disk = Path::new(&current_path).join(&file_path_in_zip);
-
-            if symlink_regex.is_match(&file_path_in_zip) {
-                let sym_key = symlink_regex.replace(&file_path_in_zip, "").to_string();
-                let file_path_on_disk = Path::new(&current_path).join(&sym_key);
-                symlinks.push((i, file_path_on_disk));
+            if let Some(link) = path.strip_suffix(".__symlink") {
+                symlinks.push((i, link.to_owned()));
                 continue;
             }
 
-            if stub_regex.is_match(&file_path_in_zip) {
-                // let stub_key = stub_regex.replace(&file_path_in_zip, ".exe").to_string();
-                // file_path_on_disk = root_path.join(&stub_key);
+            if path.ends_with("_ExecutionStub.exe") {
                 debug!("    {} Skipped Stub (obsolete) '{}'", i, key);
                 continue;
             }
 
-            // on windows, the zip paths are / and should be \ instead
-            #[cfg(target_os = "windows")]
-            let file_path_on_disk = file_path_on_disk.normalize_virtually()?.into_path_buf();
+            names::check_path(path, PathRules::NATIVE).map_err(Error::InvalidPackage)?;
+            let file_path_on_disk = current_path.join(path.replace('/', std::path::MAIN_SEPARATOR_STR));
 
             debug!("    {} Extracting '{}' to '{:?}'", i, key, file_path_on_disk);
             self.extract_zip_idx_to_path(i, &file_path_on_disk)?;
@@ -370,29 +313,24 @@ impl BundleZip<'_> {
             progress(((i as f32 / num_files as f32) * 100.0) as i16);
         }
 
-        // we extract the symlinks after, because the target must exist.
-        for (i, link_path) in symlinks {
-            let mut archive = self.zip.borrow_mut();
-            let mut file = archive.by_index(i)?;
-            let mut contents = String::new();
-            file.read_to_string(&mut contents)?;
-            info!("    {} Creating symlink '{:?}' -> '{}'", i, link_path, contents);
-
-            let contents = contents.trim_end_matches('/');
-            #[cfg(target_os = "windows")]
-            let contents = contents.replace("/", "\\");
-            let contents = PathBuf::from(contents);
-
-            let parent = link_path.parent().unwrap();
-            if !parent.exists() {
-                debug!("Creating parent directory: {:?}", parent);
-                misc::retry_io(|| fs::create_dir_all(parent))?;
-            }
-            misc::retry_io(|| Self::create_symlink(&link_path, &contents))?;
+        for (i, link) in symlinks {
+            let mut target = String::new();
+            self.zip.borrow_mut().by_index(i)?.read_to_string(&mut target)?;
+            info!("    {} Creating symlink '{}' -> '{}'", i, link, target);
+            // the target of a link to a folder ends with a separator
+            names::create_link(current_path, &link, target.trim_end_matches('/'))?;
         }
 
         Ok(())
     }
+}
+
+/// The folder below `lib` that the zip entry `name` is in, and its path in that folder. Older packages have
+/// backslashes.
+#[cfg(not(target_os = "linux"))]
+fn split_lib_name(name: &str) -> Option<(&str, &str)> {
+    let below_lib = name.strip_prefix("lib/").or_else(|| name.strip_prefix("lib\\"))?;
+    below_lib.split_once(['/', '\\']).filter(|(folder, _)| !folder.is_empty())
 }
 
 #[derive(Debug, Clone)]
@@ -508,6 +446,18 @@ pub fn read_manifest_from_string(xml: &str) -> Result<Manifest, Error> {
         return Err(Error::InvalidPackage("Missing required manifest property: id".into()));
     }
 
+    // directories are named after the id, and the main executable is a file of the app
+    if !names::is_plain_name(&obj.id) {
+        return Err(Error::InvalidPackage(format!("The id '{}' is not a plain name", obj.id)));
+    }
+
+    if !obj.main_exe.is_empty() && !obj.main_exe.split(['/', '\\']).all(names::is_plain_name) {
+        return Err(Error::InvalidPackage(format!(
+            "The main executable '{}' is not a file of the app",
+            obj.main_exe
+        )));
+    }
+
     if obj.version == Version::new(0, 0, 0) {
         return Err(Error::InvalidPackage("Missing required manifest property: version".into()));
     }
@@ -522,109 +472,6 @@ pub fn read_manifest_from_string(xml: &str) -> Result<Manifest, Error> {
     }
 
     Ok(obj)
-}
-
-#[derive(Debug, Clone)]
-pub struct EntryNameInfo {
-    pub name: String,
-    pub version: Version,
-    pub is_delta: bool,
-    pub file_path: String,
-}
-
-impl Default for EntryNameInfo {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            version: Version::new(0, 0, 0),
-            is_delta: false,
-            file_path: String::new(),
-        }
-    }
-}
-
-impl EntryNameInfo {
-    pub fn load_manifest(&self) -> Result<Manifest, Error> {
-        let path = Path::new(&self.file_path).to_path_buf();
-        let mut bundle = load_bundle_from_file(&path)?;
-        bundle.read_manifest()
-    }
-}
-
-lazy_static::lazy_static! {
-    static ref ENTRY_SUFFIX_FULL: Regex = Regex::new(r"(?i)-full.nupkg$").unwrap();
-    static ref ENTRY_SUFFIX_DELTA: Regex = Regex::new(r"(?i)-delta.nupkg$").unwrap();
-    static ref ENTRY_VERSION_START: Regex = Regex::new(r"[\.-](0|[1-9]\d*)\.(0|[1-9]\d*)($|[^\d])").unwrap();
-}
-
-/// Parse a package file path into an EntryNameInfo object. Returns None if couldn't be parsed.
-pub fn parse_package_file_path<P: AsRef<Path>>(path: P) -> Option<EntryNameInfo> {
-    let path = path.as_ref();
-    let name = path.file_name()?.to_string_lossy().to_string();
-    if let Some(mut m) = parse_package_file_name(name) {
-        m.file_path = path.to_string_lossy().to_string();
-        return Some(m);
-    }
-    None
-}
-
-fn parse_package_file_name<T: AsRef<str>>(name: T) -> Option<EntryNameInfo> {
-    let name = name.as_ref();
-    let full = ENTRY_SUFFIX_FULL.is_match(name);
-    let delta = ENTRY_SUFFIX_DELTA.is_match(name);
-    if !full && !delta {
-        return None;
-    }
-
-    let mut entry = EntryNameInfo {
-        is_delta: delta,
-        ..Default::default()
-    };
-
-    let name_and_ver = if full {
-        ENTRY_SUFFIX_FULL.replace(name, "")
-    } else {
-        ENTRY_SUFFIX_DELTA.replace(name, "")
-    };
-    let ver_idx = ENTRY_VERSION_START.find(&name_and_ver)?;
-
-    let ver_start = ver_idx.start();
-    entry.name = name_and_ver[0..ver_start].to_string();
-    let ver_start = ver_start + 1;
-    let version = name_and_ver[ver_start..].to_string();
-
-    let sv = Version::parse(&version);
-    if sv.is_err() {
-        return None;
-    }
-
-    entry.version = sv.unwrap();
-    Some(entry)
-}
-
-#[test]
-fn test_parse_package_file_name() {
-    // test no rid
-    let entry = parse_package_file_name("Velopack-1.0.0-full.nupkg").unwrap();
-    assert_eq!(entry.name, "Velopack");
-    assert_eq!(entry.version, Version::parse("1.0.0").unwrap());
-    assert_eq!(entry.is_delta, false);
-
-    let entry = parse_package_file_name("Velopack-1.0.0-delta.nupkg").unwrap();
-    assert_eq!(entry.name, "Velopack");
-    assert_eq!(entry.version, Version::parse("1.0.0").unwrap());
-    assert_eq!(entry.is_delta, true);
-
-    let entry = parse_package_file_name("My.Cool-App-1.1.0-full.nupkg").unwrap();
-    assert_eq!(entry.name, "My.Cool-App");
-    assert_eq!(entry.version, Version::parse("1.1.0").unwrap());
-    assert_eq!(entry.is_delta, false);
-
-    // test invalid names
-    assert!(parse_package_file_name("MyCoolApp-1.2.3-beta1-win7-x64-full.nupkg.zip").is_none());
-    assert!(parse_package_file_name("MyCoolApp-1.2.3-beta1-win7-x64-full.zip").is_none());
-    assert!(parse_package_file_name("MyCoolApp-1.2.3.nupkg").is_none());
-    assert!(parse_package_file_name("MyCoolApp-1.2-full.nupkg").is_none());
 }
 
 #[test]
@@ -689,4 +536,48 @@ Notes with special chars: & < > " '
     assert_eq!(manifest.machine_architecture, "x64");
     assert_eq!(manifest.channel, "stable");
     assert!(manifest.release_notes.contains("& < > \" '"));
+}
+
+#[test]
+fn test_read_manifest_refuses_an_id_or_main_exe_that_is_a_path_elsewhere() {
+    let read = |id: &str, main_exe: &str| {
+        let xml = format!("<package><metadata><id>{id}</id><version>1.0.0</version><mainExe>{main_exe}</mainExe></metadata></package>");
+        read_manifest_from_string(&xml)
+    };
+    for (id, main_exe) in [("My.App-1", "app.exe"), ("com.example.app", "bin/app.exe"), ("App_2", "bin\\app.exe")] {
+        let manifest = read(id, main_exe).unwrap();
+        assert_eq!((manifest.id.as_str(), manifest.main_exe.as_str()), (id, main_exe));
+    }
+    for id in [".", "..", "a/b", "/a", "../../a", "a\\b", "..\\a", "C:a", "C:\\a"] {
+        assert!(matches!(read(id, "app.exe"), Err(Error::InvalidPackage(_))), "{id}");
+    }
+    for main_exe in [
+        "../app.exe",
+        "/bin/app.exe",
+        "a/../../app.exe",
+        "..\\app.exe",
+        "C:\\app.exe",
+        "a//app.exe",
+        ".",
+    ] {
+        assert!(matches!(read("App", main_exe), Err(Error::InvalidPackage(_))), "{main_exe}");
+    }
+}
+
+#[test]
+fn test_a_stub_that_cannot_be_extracted_is_an_error() {
+    let content = b"the stub of the app";
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("lib/app/App_ExecutionStub.exe", stored).unwrap();
+    zip.write_all(content).unwrap();
+    let mut package = zip.finish().unwrap().into_inner();
+    let dir = tempfile::tempdir().unwrap();
+
+    load_bundle_from_memory(&package).unwrap().extract_stubs_to_dir(dir.path()).unwrap();
+    assert_eq!(fs::read(dir.path().join("App.exe")).unwrap(), content);
+
+    let at = package.windows(content.len()).position(|window| window == content).unwrap();
+    package[at] ^= 1;
+    assert!(load_bundle_from_memory(&package).unwrap().extract_stubs_to_dir(dir.path()).is_err());
 }

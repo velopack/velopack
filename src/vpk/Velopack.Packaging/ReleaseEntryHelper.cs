@@ -8,14 +8,12 @@ namespace Velopack.Packaging;
 
 public class ReleaseEntryHelper
 {
-    private readonly string _outputDir;
     private readonly ILogger _logger;
     private readonly string _channel;
     private Dictionary<string, List<VelopackAsset>> _releases;
 
-    private ReleaseEntryHelper(string outputDir, string channel, ILogger logger, Dictionary<string, List<VelopackAsset>> releases)
+    private ReleaseEntryHelper(string channel, ILogger logger, Dictionary<string, List<VelopackAsset>> releases)
     {
-        _outputDir = outputDir;
         _logger = logger;
         _channel = channel;
         _releases = releases;
@@ -24,16 +22,22 @@ public class ReleaseEntryHelper
     public static async Task<ReleaseEntryHelper> CreateAsync(string outputDir, string channel, ILogger logger, RuntimeOs os)
     {
         channel ??= DefaultName.GetDefaultChannel(os);
-        var releases = await GetReleasesFromDirAsync(outputDir).ConfigureAwait(false);
-        return new ReleaseEntryHelper(outputDir, channel, logger, releases);
+        var releases = await GetReleasesFromDirAsync(outputDir, logger).ConfigureAwait(false);
+        return new ReleaseEntryHelper(channel, logger, releases);
     }
 
-    private static async Task<Dictionary<string, List<VelopackAsset>>> GetReleasesFromDirAsync(string dir)
+    private static async Task<Dictionary<string, List<VelopackAsset>>> GetReleasesFromDirAsync(string dir, ILogger logger)
     {
         var rel = new Dictionary<string, List<VelopackAsset>>(StringComparer.OrdinalIgnoreCase);
         foreach (var releaseFile in Directory.EnumerateFiles(dir, "*.nupkg")) {
             var zip = new ZipPackage(releaseFile);
             var ch = zip.Channel ?? DefaultName.GetDefaultChannel(VelopackRuntimeInfo.SystemOs);
+            if (!NugetUtil.IsValidNuGetId(ch)) {
+                // the files of a channel are named after it
+                logger.Warn($"Skipping '{releaseFile}', because its channel '{ch}' is not a valid name.");
+                continue;
+            }
+
             if (!rel.ContainsKey(ch))
                 rel[ch] = new List<VelopackAsset>();
             rel[ch].Add(await VelopackAsset.FromZipPackageGenerateChecksumAsync(zip).ConfigureAwait(false));
@@ -53,20 +57,6 @@ public class ReleaseEntryHelper
         }
 
         return false;
-    }
-
-    public ReleasePackage GetPreviousFullRelease(SemanticVersion version)
-    {
-        var releases = _releases.ContainsKey(_channel) ? _releases[_channel] : null;
-        if (releases == null || !releases.Any()) return null;
-        var entry = releases
-            .Where(x => x.Type == VelopackAssetType.Full)
-            .Where(x => x.Version < version)
-            .OrderByDescending(x => x.Version)
-            .FirstOrDefault();
-        if (entry == null) return null;
-        var file = Path.Combine(_outputDir, entry.FileName);
-        return new ReleasePackage(file);
     }
 
     public VelopackAsset GetLatestFullRelease()
@@ -99,7 +89,7 @@ public class ReleaseEntryHelper
 
     public static async Task UpdateReleaseFilesAsync(string outputDir, ILogger log)
     {
-        var releases = await GetReleasesFromDirAsync(outputDir).ConfigureAwait(false);
+        var releases = await GetReleasesFromDirAsync(outputDir, log).ConfigureAwait(false);
         foreach (var releaseFile in Directory.EnumerateFiles(outputDir, "RELEASES*")) {
             File.Delete(releaseFile);
         }
@@ -112,7 +102,8 @@ public class ReleaseEntryHelper
                     $"contain an invalid character in the version: {string.Join(", ", exclude.Select(x => x.FileName))}");
             }
 
-            // We write a legacy RELEASES file to allow older applications to update to velopack
+            // We write a legacy RELEASES file to allow older applications to update to velopack.
+            // It never lists the delta packages of vpk 1.x, which Squirrel and Clowd apps cannot apply.
 #pragma warning disable CS0618 // Type or member is obsolete
             var name = CoreUtil.GetReleasesFileName(kvp.Key);
             var path = Path.Combine(outputDir, name);
@@ -133,6 +124,9 @@ public class ReleaseEntryHelper
         }
     }
 
+    /// <summary>
+    /// Merges two feeds. Every entry is kept, also the delta packages of vpk 1.x that apps with Velopack 1.x still download.
+    /// </summary>
     public static IEnumerable<VelopackAsset> MergeAssets(IEnumerable<VelopackAsset> priority, IEnumerable<VelopackAsset> secondary)
     {
 #if NET6_0_OR_GREATER

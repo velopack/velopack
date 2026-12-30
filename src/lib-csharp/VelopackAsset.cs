@@ -1,6 +1,7 @@
 ﻿#nullable disable
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Velopack.Util;
 using Velopack.NuGet;
@@ -14,7 +15,7 @@ namespace Velopack
     {
         /// <summary> A full update package. </summary>
         Full = 1,
-        /// <summary> A delta update package. </summary>
+        /// <summary> A delta package of Velopack 1.x. A feed can still list them for the apps of that version; this one uses none. </summary>
         Delta = 2,
         /// <summary> A portable application zip archive. </summary>
         Portable = 3,
@@ -54,7 +55,9 @@ namespace Velopack
         /// <summary> The version of this release. </summary>
         public SemanticVersion Version { get; set; }
 
-        /// <summary> The type of asset (eg. full or delta). </summary>
+        /// <summary>
+        /// The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2.
+        /// </summary>
         public VelopackAssetType Type { get; set; }
 
         /// <summary> The filename of the update package containing this release. </summary>
@@ -76,20 +79,79 @@ namespace Velopack
         public string NotesHTML { get; set; }
 
         /// <summary>
+        /// For packages carrying a chunk index (used for chunk-based updates): the byte offset of the index trailer
+        /// inside the package file. Null for packages without one.
+        /// </summary>
+        public long? ChunkIndexOffset { get; set; }
+
+        /// <summary> The byte length of the chunk index trailer, or null for packages without one. </summary>
+        public long? ChunkIndexLength { get; set; }
+
+        /// <summary> The SHA256 checksum (upper-case hex) of the chunk index trailer bytes, or null for packages without one. </summary>
+        public string ChunkIndexSHA256 { get; set; }
+
+        /// <summary> True when this asset carries a chunk index pointer. </summary>
+        internal bool HasChunkIndex =>
+            ChunkIndexOffset >= 0 && ChunkIndexLength > 0 && Regex.IsMatch(ChunkIndexSHA256 ?? "", "^[0-9a-fA-F]{64}$");
+
+        /// <summary>
+        /// Returns a plain <see cref="VelopackAsset"/> carrying exactly the feed fields of this asset, so that derived
+        /// assets (eg. git release wrappers) never send their extra payload to the updater.
+        /// </summary>
+        internal VelopackAsset ToPlainAsset()
+        {
+            return new VelopackAsset {
+                PackageId = PackageId,
+                Version = Version,
+                Type = Type,
+                FileName = FileName,
+                SHA1 = SHA1,
+                SHA256 = SHA256,
+                Size = Size,
+                NotesMarkdown = NotesMarkdown,
+                NotesHTML = NotesHTML,
+                ChunkIndexOffset = ChunkIndexOffset,
+                ChunkIndexLength = ChunkIndexLength,
+                ChunkIndexSHA256 = ChunkIndexSHA256,
+            };
+        }
+
+        /// <summary>
         /// Convert a <see cref="ZipPackage"/> to a <see cref="VelopackAsset"/> without computing checksums.
         /// </summary>
         public static VelopackAsset FromZipPackageNoChecksum(ZipPackage zip)
         {
             var filePath = zip.LoadedFromPath;
-            return new VelopackAsset {
+            var asset = new VelopackAsset {
                 PackageId = zip.Id,
                 Version = zip.Version,
                 NotesMarkdown = zip.ReleaseNotes,
                 NotesHTML = zip.ReleaseNotesHtml,
                 Size = new FileInfo(filePath).Length,
                 FileName = Path.GetFileName(filePath),
+                // a release directory can still hold the delta packages that vpk 1.x made for the apps of that version
                 Type = IsDeltaFile(filePath) ? VelopackAssetType.Delta : VelopackAssetType.Full,
             };
+            FillChunkIndexPointer(asset, filePath);
+            return asset;
+        }
+
+        /// <summary>
+        /// Locates the chunk index entry (<see cref="ZipCentralDirectory.ChunkIndexEntryName"/>) in the package and records
+        /// its offset, length and SHA256. Packages without the entry are left untouched.
+        /// </summary>
+        private static void FillChunkIndexPointer(VelopackAsset asset, string filePath)
+        {
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024);
+            var entry = ZipCentralDirectory.FindEntryData(stream, ZipCentralDirectory.ChunkIndexEntryName);
+            if (entry == null) return;
+            if (entry.Length <= 0 || entry.Length > ZipCentralDirectory.MaxChunkIndexLength) {
+                throw new InvalidDataException($"Chunk index in '{filePath}' has an invalid length ({entry.Length}).");
+            }
+            using var sha256 = System.Security.Cryptography.SHA256.Create();
+            asset.ChunkIndexOffset = entry.Offset;
+            asset.ChunkIndexLength = entry.Length;
+            asset.ChunkIndexSHA256 = BitConverter.ToString(sha256.ComputeHash(ZipCentralDirectory.ReadEntryData(stream, entry))).Replace("-", "");
         }
 
         /// <summary>

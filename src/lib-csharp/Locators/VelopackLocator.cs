@@ -1,10 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using Velopack.Logging;
+using Velopack.Staging;
 using Velopack.Util;
 
 namespace Velopack.Locators
@@ -73,10 +71,7 @@ namespace Velopack.Locators
         public abstract string? RootAppDir { get; }
 
         /// <inheritdoc/>
-        public abstract string? PackagesDir { get; }
-
-        /// <inheritdoc/>
-        public virtual string? AppTempDir => CreateSubDirIfDoesNotExist(PackagesDir, "VelopackTemp");
+        public virtual string? PackagesDir => StorePaths.GetDefaultStoreDir();
 
         /// <inheritdoc/>
         public abstract string? UpdateExePath { get; }
@@ -136,85 +131,41 @@ namespace Velopack.Locators
         }
 
         /// <inheritdoc/>
-        public virtual List<VelopackAsset> GetLocalPackages()
-        {
-            try {
-                if (CurrentlyInstalledVersion == null)
-                    return new List<VelopackAsset>(0);
-
-                var list = new List<VelopackAsset>();
-                if (PackagesDir is { } packagesDir) {
-                    foreach (var pkg in Directory.EnumerateFiles(packagesDir, "*.nupkg")) {
-                        try {
-                            var asset = VelopackAsset.FromNupkgNoChecksum(pkg);
-                            if (asset?.Version != null) {
-                                list.Add(asset);
-                            }
-                        } catch (Exception ex) {
-                            Log.Warn(ex, $"Error while reading local package '{pkg}'.");
-                        }
-                    }
-                }
-
-                return list;
-            } catch (Exception ex) {
-                Log.Error(ex, "Error while reading local packages.");
-                return new List<VelopackAsset>(0);
-            }
-        }
-
-        /// <inheritdoc/>
-        public virtual VelopackAsset? GetLatestLocalFullPackage()
-        {
-            return GetLocalPackages()
-                .OrderByDescending(x => x.Version)
-                .FirstOrDefault(a => a.Type == VelopackAssetType.Full);
-        }
-
-        /// <summary>
-        /// Given a base dir and a directory name, will create a new sub directory of that name.
-        /// Will return null if baseDir is null, or if baseDir does not exist. 
-        /// </summary>
-        protected static string? CreateSubDirIfDoesNotExist(string? baseDir, string? newDir)
-        {
-            if (String.IsNullOrEmpty(baseDir) || string.IsNullOrEmpty(newDir)) return null;
-            var infoBase = new DirectoryInfo(baseDir);
-            if (!infoBase.Exists) return null;
-            var info = new DirectoryInfo(Path.Combine(baseDir, newDir));
-            if (!info.Exists) info.Create();
-            return info.FullName;
-        }
-
-        /// <inheritdoc/>
         public Guid? GetOrCreateStagedUserId()
         {
-            if (PackagesDir == null) return null;
-            var stagedUserIdFile = Path.Combine(PackagesDir, ".betaId");
-            Guid ret;
-
-            if (File.Exists(stagedUserIdFile)) {
-                try {
-                    if (!Guid.TryParse(File.ReadAllText(stagedUserIdFile, Encoding.UTF8), out ret)) {
-                        throw new Exception("File was read but contents were invalid");
-                    }
-
-                    Log.Info($"Loaded existing staging userId: {ret} from {stagedUserIdFile}");
-                    return ret;
-                } catch (Exception ex) {
-                    Log.Debug(ex, "Couldn't read staging userId, creating a new one");
-                }
-            } else {
-                Log.Warn($"No staging userId in file '{stagedUserIdFile}', creating a new one.");
+            if (AppId == null) return null;
+            var store = StorePaths.GetStoreDir(this);
+            var stagedUserIdFile = Path.Combine(StorePaths.GetAppDir(store, AppId), ".betaId");
+            if (TryReadStagedUserId(stagedUserIdFile, out var ret)) {
+                Log.Info($"Loaded existing staging userId: {ret} from {stagedUserIdFile}");
+                return ret;
             }
 
-            ret = Guid.NewGuid();
+            var root = StorePaths.OrNull(() => RootAppDir);
+            var oldFiles = StorePaths.GetOldPackagesDirs(store, AppId, root).Select(dir => Path.Combine(dir, ".betaId"));
+            if (!oldFiles.Any(file => TryReadStagedUserId(file, out ret))) {
+                ret = Guid.NewGuid();
+            }
+
             try {
-                File.WriteAllText(stagedUserIdFile, ret.ToString("N"), Encoding.UTF8);
-                Log.Info($"Generated new staging userId: {ret}");
+                Directory.CreateDirectory(Path.GetDirectoryName(stagedUserIdFile)!);
+                File.WriteAllText(stagedUserIdFile, ret.ToString("N")); // without a byte order mark
+                Log.Info($"Wrote staging userId {ret} to {stagedUserIdFile}");
                 return ret;
             } catch (Exception ex) {
                 Log.Warn(ex, "Couldn't write out staging userId.");
                 return null;
+            }
+        }
+
+        private bool TryReadStagedUserId(string file, out Guid id)
+        {
+            id = Guid.Empty;
+            try {
+                return File.Exists(file) && Guid.TryParse(File.ReadAllText(file).Trim(), out id);
+            } catch (Exception ex) {
+                Log.Debug(ex, $"Couldn't read the staging userId in '{file}'.");
+                return false;
             }
         }
     }

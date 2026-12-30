@@ -19,7 +19,7 @@ pub fn c_to_{{struct_rust_name}}(obj: *mut {{struct_c_name}}) -> Result<{{struct
     let obj = unsafe { &*obj };
     let result = {{struct_rust_name}} {
         {{#each fields}}
-        {{#if field_normal}}{{field_name}}: c_to_{{field_rust_type}}(obj.{{field_name}}){{#if field_optional}}.ok(){{else}}?{{/if}},{{/if~}}
+        {{#if field_normal}}{{field_name}}: c_to_{{field_rust_type}}(obj.{{field_name}}){{#if field_optional}}.ok(){{else}}{{#if field_defaulted}}.unwrap_or_default(){{else}}?{{/if}}{{/if}},{{/if~}}
         {{#if field_vector}}{{field_name}}: c_to_{{field_rust_type}}_vec(obj.{{field_name}}, obj.{{field_name}}Count)?,{{/if~}}
         {{#if field_primitive}}{{field_name}}: obj.{{field_name}},{{/if}}
         {{/each}}

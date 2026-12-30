@@ -26,6 +26,10 @@ fn default_file_linux<L: TryInto<VelopackLocator>>(locator: L) -> PathBuf {
         Ok(locator) => format!("velopack_{}.log", locator.get_manifest_id()),
         Err(_) => LOGGING_FILE_NAME.to_string(),
     };
+    // the per-user directory of Velopack, as on Windows
+    if let Ok(dir) = crate::store::default_store_dir() {
+        return dir.join(file_name);
+    }
     std::env::temp_dir().join(file_name)
 }
 

@@ -22,7 +22,7 @@ internal class TestPackageBuilder : PackageBuilder<IPackOptions, PackOptionsVali
     public string GenerateNuspecContentPublic() => GenerateNuspecContent();
 
     protected override string[] GetMainExeSearchPaths(string packDirectory, string mainExeName)
-        => Array.Empty<string>();
+        => [Path.Combine(packDirectory, mainExeName)];
 
     protected override Task<string> PreprocessPackDir(Action<int> progress, string packDir)
         => Task.FromResult(packDir);

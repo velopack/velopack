@@ -8,7 +8,7 @@ public class PackOptionsValidator<T> : OptionsValidator<T> where T : class, IPac
 {
     public PackOptionsValidator()
     {
-        RuleFor(x => x.PackId).NotEmpty().MustBeValidNuGetId();
+        RuleFor(x => x.PackId).NotEmpty().MustBeValidPackId();
         RuleFor(x => x.PackVersion).NotEmpty().MustBeSemverCompliant();
         RuleFor(x => x.PackDirectory).NotEmpty();
         RuleFor(x => x.ReleaseNotes).MustBeExistingFile();

@@ -23,17 +23,6 @@ public abstract class ReleaseCommandTests<T> : BaseCommandTests<T>
         => new WindowsPackOptionsValidator().Validate(options);
 
     [Fact]
-    public void NoDelta_BareOption_SetsFlag()
-    {
-        var command = new T();
-
-        string cli = GetRequiredDefaultOptions() + "--delta none";
-        ParseResult parseResult = command.ParseAndApply(cli);
-
-        Assert.True(command.DeltaMode == Packaging.Compression.DeltaMode.None);
-    }
-
-    [Fact]
     public void Runtime_WithValue_ParsesValue()
     {
         var command = new T();
@@ -153,18 +142,36 @@ public class PackWindowsCommandTests : ReleaseCommandTests<WindowsPackCommand>
         Assert.False(Find("--packId").Required);
     }
 
-    [Fact]
-    public void PackId_WithInvalidNuGetId_FailsValidation()
+    [Theory]
+    [InlineData("$42@")]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("...")]
+    public void PackId_WithInvalidNuGetId_FailsValidation(string packId)
     {
         DirectoryInfo packDir = CreateTempDirectory();
         CreateTempFile(packDir);
 
-        var options = ParseAndMap($"--packId $42@ -v 1.0.0 -p \"{packDir.FullName}\" -e main.exe");
+        var options = ParseAndMap($"--packId {packId} -v 1.0.0 -p \"{packDir.FullName}\" -e main.exe");
         var result = Validate(options);
 
         var error = Assert.Single(result.Errors, e => e.PropertyName == "PackId");
         Assert.StartsWith("packId is an invalid NuGet package id", error.ErrorMessage);
-        Assert.Contains("$42@", error.ErrorMessage);
+        Assert.Contains($"'{packId}'", error.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("velopack")]
+    [InlineData("Velopack")]
+    public void PackId_ReservedByVelopack_FailsValidation(string packId)
+    {
+        DirectoryInfo packDir = CreateTempDirectory();
+        CreateTempFile(packDir);
+
+        var result = Validate(ParseAndMap($"--packId {packId} -v 1.0.0 -p \"{packDir.FullName}\" --mainExe foo.exe"));
+
+        var error = Assert.Single(result.Errors, e => e.PropertyName == "PackId");
+        Assert.Contains("reserved by Velopack", error.ErrorMessage);
     }
 
     [Fact]

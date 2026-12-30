@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using Velopack.Logging;
 
 namespace Velopack.Locators
@@ -18,14 +17,14 @@ namespace Velopack.Locators
         /// </summary>
         string? RootAppDir { get; }
 
-        /// <summary> The directory in which nupkg files are stored for this application. </summary>
+        /// <summary>
+        /// The directory in which Velopack keeps its state for this user, such as what is known about downloaded updates. Null or
+        /// empty is the default directory, which all applications of a user share.
+        /// </summary>
         string? PackagesDir { get; }
 
         /// <summary> The directory in which versioned application files are stored. </summary>
         string? AppContentDir { get; }
-
-        /// <summary> The temporary directory for this application. </summary>
-        string? AppTempDir { get; }
 
         /// <summary> The path to the current Update.exe or similar on other operating systems. </summary>
         string? UpdateExePath { get; }
@@ -65,16 +64,6 @@ namespace Velopack.Locators
         /// <param name="logger"></param>
         void AddLogger(IVelopackLogger logger);
         
-        /// <summary>
-        /// Finds .nupkg files in the PackagesDir and returns a list of ReleaseEntryName objects.
-        /// </summary>
-        List<VelopackAsset> GetLocalPackages();
-
-        /// <summary>
-        /// Finds latest .nupkg file in the PackagesDir or null if not found.
-        /// </summary>
-        VelopackAsset? GetLatestLocalFullPackage();
-
         /// <summary>
         /// Unique identifier for this user which is used to calculate whether this user is eligible for 
         /// staged roll outs.

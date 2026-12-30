@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using Velopack;
+using Velopack.Core;
 
 public static class PathHelper
 {
@@ -60,33 +61,34 @@ public static class PathHelper
         return newPath;
     }
 
-    public static string CopyUpdateTo(string dir)
+    /// <summary> Copies the update binary of this OS to <paramref name="path"/>. CI has it under the name it is released with. </summary>
+    public static void CopyUpdateTo(string path)
     {
-        static string GetUpdatePath()
-        {
-            if (VelopackRuntimeInfo.IsWindows && File.Exists(GetRustAsset("update.exe"))) {
-                return GetRustAsset("update.exe");
-            }
+        string[] names = VelopackRuntimeInfo.SystemOs switch {
+            RuntimeOs.Windows => ["update.exe"],
+            RuntimeOs.OSX => ["update", "UpdateMac"],
+            _ => ["update", $"UpdateNix_{VelopackRuntimeInfo.SystemArch}"],
+        };
+        var built = names.Select(name => GetRustAsset(name)).FirstOrDefault(File.Exists)
+            ?? throw new FileNotFoundException("The updater was not built. Run 'cargo build' (on Windows with '--features windows') first.");
+        CopyExecutable(built, path);
+    }
 
-            if (VelopackRuntimeInfo.IsLinux && File.Exists(GetRustAsset("UpdateNix"))) {
-                return GetRustAsset("UpdateNix");
-            }
-
-            if (VelopackRuntimeInfo.IsOSX && File.Exists(GetRustAsset("UpdateMac"))) {
-                return GetRustAsset("UpdateMac");
-            }
-
-            if (!VelopackRuntimeInfo.IsWindows && File.Exists(GetRustAsset("update"))) {
-                return GetRustAsset("update");
-            }
-
-            throw new FileNotFoundException("update.exe not found");
+    /// <summary>
+    /// Copies a program that the test starts afterwards. Linux does not start a file that any process has open for writing, and a process
+    /// that another test starts during the copy inherits what this process has open. So this process never opens the copy.
+    /// </summary>
+    public static void CopyExecutable(string source, string path)
+    {
+        if (VelopackRuntimeInfo.IsWindows) {
+            File.Copy(source, path);
+            return;
         }
 
-        var path = GetUpdatePath();
-        var newPath = Path.Combine(dir, Path.GetFileName(path));
-        File.Copy(path, newPath);
-        return newPath;
+        using var cp = Process.Start("cp", [source, path]);
+        cp.WaitForExit();
+        if (cp.ExitCode != 0) throw new IOException($"Could not copy {source} to {path}.");
+        Chmod.ChmodFileAsExecutable(path);
     }
 
     public static string GetTestRoot()

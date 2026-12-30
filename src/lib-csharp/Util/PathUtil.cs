@@ -47,9 +47,7 @@ namespace Velopack.Util
 
         public static string NormalizePath(string path)
         {
-            var fullPath = Path.GetFullPath(path);
-            var normalized = new Uri(fullPath, UriKind.Absolute).LocalPath;
-            return normalized.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 
         public static bool IsFileInDirectory(string file, string directory)
@@ -60,7 +58,17 @@ namespace Velopack.Util
         }
 
         /// <summary>
-        /// Escapes file name such that the file name is safe for writing to disk in the packages folder
+        /// Whether <paramref name="name"/> is the name of one file or directory, so that what it is joined to contains the result.
+        /// Both separators count on every OS.
+        /// </summary>
+        public static bool IsPlainName(string name)
+        {
+            return name.Trim('.', ' ').Length != 0 && name.IndexOfAny(new[] { '/', '\\', ':' }) == -1;
+        }
+
+        /// <summary>
+        /// The last segment of <paramref name="fileName"/>, without characters that a file name cannot have. The result is always
+        /// the name of a file in the folder that it is joined to.
         /// </summary>
         public static string GetSafeFilename(string fileName)
         {
@@ -79,7 +87,7 @@ namespace Velopack.Util
                 safeFileName = safeName.ToString();
             }
 
-            return safeFileName;
+            return safeFileName is "" or "." or ".." ? "_" : safeFileName;
         }
 
         private static readonly string[] peExtensions = new[] { ".exe", ".dll", ".node" };

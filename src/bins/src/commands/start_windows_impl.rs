@@ -10,7 +10,7 @@ use std::{
 };
 use std::{fs, path::Path, path::PathBuf, process::Command as Process};
 use velopack::locator::{self, LocationContext, VelopackLocator};
-use velopack::{bundle::Manifest, constants};
+use velopack::{bundle::Manifest, constants, lockfile::LockFile};
 use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 
 enum LocatorResult {
@@ -139,8 +139,8 @@ fn try_legacy_migration(root_dir: &PathBuf, manifest: &Manifest) -> Result<Velop
     // if started by legacy Squirrel, the working dir of Update.exe may be inside the app-* folder,
     // meaning we can not clean up properly.
     std::env::set_current_dir(root_dir)?;
-    let path_config = locator::create_config_from_root_dir(root_dir);
-    let package = locator::find_latest_full_package(&path_config.PackagesDir).ok_or_else(|| anyhow!("Unable to find latest full package."))?;
+    let packages_dir = root_dir.join("packages");
+    let package = locator::find_latest_full_package(&packages_dir).ok_or_else(|| anyhow!("Unable to find latest full package."))?;
 
     warn!("This application is installed in a folder prefixed with 'app-'. Attempting to migrate...");
     let _ = shared::force_stop_package(root_dir);
@@ -149,12 +149,11 @@ fn try_legacy_migration(root_dir: &PathBuf, manifest: &Manifest) -> Result<Velop
     // new shortcuts will be force-created
     let mut modified_manifest = manifest.clone();
     modified_manifest.shortcut_locations = String::new();
-    let locator = VelopackLocator::new_with_manifest(path_config, modified_manifest);
+    let locator = VelopackLocator::new_with_manifest(locator::create_config_from_root_dir(root_dir), modified_manifest);
 
-    // Acquire lock for the rename and shortcut operations, but drop it before calling apply(),
-    // because apply() will acquire the same exclusive lock internally.
+    // the packages lock is held for the rename and the shortcuts; apply() takes its own locks
     {
-        let _mutex = locator.try_get_exclusive_lock()?;
+        let _mutex = LockFile::try_acquire_lock(packages_dir.join(".velopack_lock"))?;
 
         if !locator.get_current_bin_dir().exists() {
             info!("Renaming latest app-* folder to current.");

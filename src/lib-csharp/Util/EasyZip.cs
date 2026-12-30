@@ -13,77 +13,7 @@ namespace Velopack.Util
 {
     internal static class EasyZip
     {
-        private const string SYMLINK_EXT = ".__symlink";
-
-        public static void ExtractZipToDirectory(IVelopackLogger logger, string inputFile, string outputDirectory, bool expandSymlinks = false)
-        {
-            logger.Debug($"Extracting '{inputFile}' to '{outputDirectory}' using System.IO.Compression...");
-            IoUtil.DeleteFileOrDirectoryHard(outputDirectory);
-
-            List<ZipArchiveEntry> symlinks = new();
-            using (ZipArchive archive = ZipFile.Open(inputFile, ZipArchiveMode.Read)) {
-                foreach (ZipArchiveEntry entry in archive.Entries) {
-                    if (entry.FullName.EndsWith(SYMLINK_EXT)) {
-                        symlinks.Add(entry);
-                    } else {
-                        entry.ExtractRelativeToDirectory(outputDirectory, true, expandSymlinks);
-                    }
-                }
-
-                // process symlinks after, because creating them requires the target to exist
-                foreach (var sym in symlinks) {
-                    sym.ExtractRelativeToDirectory(outputDirectory, true, expandSymlinks);
-                }
-            }
-        }
-
-        private static void ExtractRelativeToDirectory(this ZipArchiveEntry source, string destinationDirectoryName, bool overwrite, bool expandSymlinks)
-        {
-            // Note that this will give us a good DirectoryInfo even if destinationDirectoryName exists:
-            DirectoryInfo di = Directory.CreateDirectory(destinationDirectoryName);
-            string destinationDirectoryFullPath = di.FullName;
-            var sep = Path.DirectorySeparatorChar.ToString();
-            if (!destinationDirectoryFullPath.EndsWith(sep)) {
-                destinationDirectoryFullPath = string.Concat(destinationDirectoryFullPath, sep);
-            }
-
-            string fileDestinationPath = Path.GetFullPath(Path.Combine(destinationDirectoryFullPath, SanitizeEntryFilePath(source.FullName)));
-
-            if (!fileDestinationPath.StartsWith(destinationDirectoryFullPath, VelopackRuntimeInfo.PathStringComparison))
-                throw new IOException("IO_ExtractingResultsInOutside");
-
-            if (expandSymlinks && source.FullName.EndsWith(SYMLINK_EXT)) {
-                // Handle symlink extraction
-                fileDestinationPath = fileDestinationPath.Replace(SYMLINK_EXT, string.Empty);
-                Directory.CreateDirectory(Path.GetDirectoryName(fileDestinationPath)!);
-                using (var reader = new StreamReader(source.Open())) {
-                    var targetPath = reader.ReadToEnd();
-                    var absolute = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(fileDestinationPath)!, targetPath));
-                    if (!PathUtil.IsFileInDirectory(absolute, destinationDirectoryName)) {
-                        throw new IOException("IO_SymlinkTargetNotInDirectory");
-                    }
-
-                    SymbolicLink.Create(fileDestinationPath, absolute, true, true);
-                }
-
-                return;
-            }
-
-            if (Path.GetFileName(fileDestinationPath).Length == 0) {
-                // If it is a directory:
-                if (source.Length != 0)
-                    throw new IOException("IO_DirectoryNameWithData");
-
-                Directory.CreateDirectory(fileDestinationPath);
-            } else {
-                // If it is a file:
-                // Create containing directory:
-                Directory.CreateDirectory(Path.GetDirectoryName(fileDestinationPath)!);
-                source.ExtractToFile(fileDestinationPath, overwrite: overwrite);
-            }
-        }
-
-        internal static string SanitizeEntryFilePath(string entryPath) => entryPath.Replace('\0', '_');
+        internal const string SYMLINK_EXT = ".__symlink";
 
         public static async Task CreateZipFromDirectoryAsync(IVelopackLogger logger, string outputFile, string directoryToCompress, Action<int>? progress = null,
             CompressionLevel compressionLevel = CompressionLevel.Optimal, CancellationToken cancelToken = default)
@@ -128,13 +58,8 @@ namespace Velopack.Util
 
                 // if dir is a symlink, write it as a file containing path to target
                 if (SymbolicLink.Exists(dir.FullName)) {
-                    if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(dir.FullName, relative: false), sourceDirectoryName)) {
-                        throw new IOException("IO_SymlinkTargetNotInDirectory");
-                    }
-
                     string entryName = EntryFromPath(dir.FullName, fullName.Length, dir.FullName.Length - fullName.Length);
-                    string symlinkTarget = SymbolicLink.GetTarget(dir.FullName, relative: true)
-                        .Replace(Path.DirectorySeparatorChar, s_pathSeperator) + s_pathSeperator;
+                    string symlinkTarget = GetSymlinkEntryTarget(dir, sourceDirectoryName);
                     var entry = zipArchive.CreateEntry(entryName + SYMLINK_EXT);
                     using (var writer = new StreamWriter(entry.Open())) {
                         await writer.WriteAsync(symlinkTarget).ConfigureAwait(false);
@@ -170,12 +95,7 @@ namespace Velopack.Util
 
                     if (SymbolicLink.Exists(fileInfo.FullName)) {
                         // Handle symlink: Store the symlink target instead of its content
-                        if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(fileInfo.FullName, relative: false), sourceDirectoryName)) {
-                            throw new IOException("IO_SymlinkTargetNotInDirectory");
-                        }
-
-                        string symlinkTarget = SymbolicLink.GetTarget(fileInfo.FullName, relative: true)
-                            .Replace(Path.DirectorySeparatorChar, s_pathSeperator);
+                        string symlinkTarget = GetSymlinkEntryTarget(fileInfo, sourceDirectoryName);
                         var entry = zipArchive.CreateEntry(entryName + SYMLINK_EXT);
                         using (var writer = new StreamWriter(entry.Open())) {
                             await writer.WriteAsync(symlinkTarget).ConfigureAwait(false);
@@ -202,6 +122,40 @@ namespace Velopack.Util
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// The content of a symlink's zip entry: its target relative to the link, with '/' separators and one trailing '/' for a
+        /// directory. Throws if the target leads out of <paramref name="rootDirectory"/>.
+        /// </summary>
+        internal static string GetSymlinkEntryTarget(FileSystemInfo link, string rootDirectory)
+        {
+            string target = SymbolicLink.GetTarget(link.FullName, relative: true).Replace(Path.DirectorySeparatorChar, s_pathSeperator);
+            if (link is DirectoryInfo) target = target.TrimEnd(s_pathSeperator) + s_pathSeperator;
+
+            string linkPath = PathUtil.MakePathRelativeTo(rootDirectory, link.FullName).Replace(Path.DirectorySeparatorChar, s_pathSeperator);
+            if (!PathUtil.IsFileInDirectory(SymbolicLink.GetTarget(link.FullName, relative: false), rootDirectory)
+                || !IsSymlinkTargetInPackage(linkPath, target)) {
+                throw new IOException(
+                    $"The symbolic link '{linkPath}' -> '{target}' cannot be packaged. Its target must be in the package, "
+                    + "without a tab or line break, and '..' can only be at the start of the target.");
+            }
+
+            return target;
+        }
+
+        /// <summary>
+        /// The rule of the update binary for the target of a link, which refuses the whole package otherwise. A '..' after a name is
+        /// not allowed, because that name can be a link itself, and then the text does not say where the target is.
+        /// </summary>
+        internal static bool IsSymlinkTargetInPackage(string linkPath, string target)
+        {
+            if (target.EndsWith("/")) target = target.Substring(0, target.Length - 1); // a directory link
+            var segments = target.Split('/');
+            var start = segments.TakeWhile(segment => segment is "." or "..").ToArray();
+            return target.IndexOfAny(new[] { '\t', '\n' }) == -1
+                && start.Count(segment => segment == "..") <= linkPath.Count(c => c == '/')
+                && segments.Skip(start.Length).All(segment => segment is not ("" or ".."));
         }
 
         private static string EntryFromPath(string entry, int offset, int length)

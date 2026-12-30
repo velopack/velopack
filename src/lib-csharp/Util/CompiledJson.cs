@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Velopack.Sources;
+using Velopack.Staging;
 
 #if NET8_0_OR_GREATER
 using System.Text.Json;
@@ -17,6 +18,8 @@ namespace Velopack.Util
     [JsonSerializable(typeof(List<GitlabRelease>))]
     [JsonSerializable(typeof(List<GiteaRelease>))]
     [JsonSerializable(typeof(VelopackAssetFeed))]
+    [JsonSerializable(typeof(VelopackAsset))]
+    [JsonSerializable(typeof(UpdateRecord))]
     [JsonSerializable(typeof(VelopackFlowReleaseAsset[]))]
     [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
     internal partial class CompiledJsonSourceGenerationContext : JsonSerializerContext
@@ -61,6 +64,16 @@ namespace Velopack.Util
         public static VelopackAssetFeed? DeserializeVelopackAssetFeed(string json)
         {
             return JsonSerializer.Deserialize(json, Context.VelopackAssetFeed);
+        }
+
+        public static string SerializeVelopackAsset(VelopackAsset asset)
+        {
+            return JsonSerializer.Serialize(asset, Context.VelopackAsset);
+        }
+
+        public static UpdateRecord? DeserializeUpdateRecord(string json)
+        {
+            return JsonSerializer.Deserialize(json, Context.UpdateRecord);
         }
     }
 
@@ -109,6 +122,16 @@ namespace Velopack.Util
         public static VelopackAssetFeed? DeserializeVelopackAssetFeed(string json)
         {
             return JsonConvert.DeserializeObject<VelopackAssetFeed>(json, Options);
+        }
+
+        public static string SerializeVelopackAsset(VelopackAsset asset)
+        {
+            return JsonConvert.SerializeObject(asset, Formatting.Indented, Options);
+        }
+
+        public static UpdateRecord? DeserializeUpdateRecord(string json)
+        {
+            return JsonConvert.DeserializeObject<UpdateRecord>(json, Options);
         }
     }
 

@@ -1,9 +1,11 @@
 ﻿using System.Diagnostics;
 using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32;
 using Velopack.Core;
-using Velopack.Packaging.Commands;
 using Velopack.Packaging.Windows.Commands;
+using Velopack.Staging;
 using Velopack.Util;
 using Velopack.Vpk;
 using Velopack.Vpk.Logging;
@@ -168,6 +170,53 @@ public class MsiTests
             var runner = WindowsTestHelper.GetPackRunner(logger);
             await runner.Run(options);
         }
+    }
+
+    /// <summary> The directory of the one update that a download prepared in <paramref name="folder"/>. </summary>
+    private static string FindPreparedUpdate(string folder)
+    {
+        var dir = Assert.Single(Directory.GetDirectories(folder, ".velopack-*"));
+        Assert.True(File.Exists(Path.Combine(dir, "files.txt")), $"The update in {dir} is not complete.");
+        return dir;
+    }
+
+    private static string Icacls(string path, ILogger logger)
+    {
+        var psi = new ProcessStartInfo("icacls", $"\"{path}\"") {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using var p = Process.Start(psi)!;
+        var output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        logger.Info($"TEST: icacls {path}{Environment.NewLine}{output.Trim()}");
+        return output;
+    }
+
+    /// <summary>
+    /// ACL problems of a tree in a protected location: any ACE which is not inherited from the parent, and any ACE (inherited
+    /// or not) granted to the interactive user. A tree created under the user's profile and then moved (not copied) into
+    /// Program Files would keep the profile's explicit user ACEs.
+    /// </summary>
+    private static List<string> FindAclProblems(string root)
+    {
+        var user = WindowsIdentity.GetCurrent().User;
+        var problems = new List<string>();
+        var rootDir = new DirectoryInfo(root);
+        var entries = new FileSystemInfo[] { rootDir }.Concat(rootDir.EnumerateFileSystemInfos("*", SearchOption.AllDirectories));
+        foreach (var entry in entries) {
+            FileSystemSecurity security = entry is DirectoryInfo dir ? dir.GetAccessControl() : ((FileInfo) entry).GetAccessControl();
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier))) {
+                if (!rule.IsInherited) {
+                    problems.Add($"{entry.FullName}: explicit {rule.AccessControlType} {rule.FileSystemRights} for {rule.IdentityReference}");
+                } else if (user != null && rule.IdentityReference.Equals(user)) {
+                    problems.Add($"{entry.FullName}: {rule.AccessControlType} {rule.FileSystemRights} for the interactive user {user}");
+                }
+            }
+        }
+        return problems;
     }
 
     private static (bool found, string displayVersion) FindUninstallEntry(RegistryKey root, string appId)
@@ -500,23 +549,27 @@ public class MsiTests
         var rustAppId = db.ExecuteScalar("SELECT `Value` FROM `Property` WHERE `Property` = 'RustAppId'") as string;
         Assert.Equal(id, rustAppId);
 
-        // the app uninstall hook and the per-user cleanup must only run on a real uninstall, not
-        // when the old product is removed as part of a major upgrade (#1004)
+        // the app uninstall hook must only run on a real uninstall, not when the old product is
+        // removed as part of a major upgrade (#1004)
         const string uninstallOnly = "(REMOVE=\"ALL\") AND NOT UPGRADINGPRODUCTCODE";
-        foreach (var action in new[] { "SetUninstallHookData", "UninstallHookDeferred", "SetUserRustCleanupData", "UserRustCleanup" }) {
+        foreach (var action in new[] { "SetUninstallHookData", "UninstallHookDeferred" }) {
             var condition = db.ExecuteScalar($"SELECT `Condition` FROM `InstallExecuteSequence` WHERE `Action` = '{action}'") as string;
             Assert.Equal(uninstallOnly, condition);
         }
 
-        // RustCleanup runs on uninstall AND upgrade; the marshaled UPGRADINGPRODUCTCODE tells it
-        // whether to remove everything or only purge the `current` payload dir
-        var cleanupCondition = db.ExecuteScalar("SELECT `Condition` FROM `InstallExecuteSequence` WHERE `Action` = 'RustCleanup'") as string;
-        Assert.Equal("(REMOVE=\"ALL\")", cleanupCondition);
-        var cleanupData = db.ExecuteScalar("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'SetRustCleanupData'") as string;
+        // both cleanups run on uninstall AND upgrade; the marshaled UPGRADINGPRODUCTCODE tells them
+        // whether to remove everything or only purge the `current` payload dir and the packages
+        foreach (var action in new[] { "SetRustCleanupData", "RustCleanup", "SetUserRustCleanupData", "UserRustCleanup" }) {
+            var condition = db.ExecuteScalar($"SELECT `Condition` FROM `InstallExecuteSequence` WHERE `Action` = '{action}'") as string;
+            Assert.Equal("(REMOVE=\"ALL\")", condition);
+        }
+
+        // RustCleanup is not impersonated, so it gets no folder of the user;
         // [ALLUSERS] scopes the ARP key sweep to the hive of the install being removed
-        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]\"[LocalAppDataFolder]\"[UPGRADINGPRODUCTCODE]\"[ALLUSERS]", cleanupData);
+        var cleanupData = db.ExecuteScalar("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'SetRustCleanupData'") as string;
+        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"\"\"[UPGRADINGPRODUCTCODE]\"[ALLUSERS]", cleanupData);
         var userCleanupData = db.ExecuteScalar("SELECT `Target` FROM `CustomAction` WHERE `Action` = 'SetUserRustCleanupData'") as string;
-        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]\"[LocalAppDataFolder]\"\"[ALLUSERS]", userCleanupData);
+        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]\"[LocalAppDataFolder]\"[UPGRADINGPRODUCTCODE]\"[ALLUSERS]", userCleanupData);
 
         // RustCleanup must run non-impersonated (elevated for per-machine installs) so it can
         // remove a Program Files install dir; UserRustCleanup must run impersonated so it resolves
@@ -754,12 +807,6 @@ public class MsiTests
             Assert.Equal("1.0.0", hkcuVersion);
             logger.Info("TEST: registry entry verified in HKCU with version 1.0.0");
 
-            // per-user installs to writable dir, so packages dir should be in install dir
-            string packagesPath = Path.Combine(installDir, "packages");
-            var chk1pkgdir = WindowsTestHelper.RunCoveredDotnet(appPath, ["packagesdir"], installDir, logger);
-            Assert.EndsWith(Environment.NewLine + packagesPath, chk1pkgdir);
-            logger.Info("TEST: packages dir verified at " + packagesPath);
-
             // no updates available yet
             var chk1check = WindowsTestHelper.RunCoveredDotnet(appPath, ["check", releaseDir], installDir, logger);
             Assert.EndsWith(Environment.NewLine + "no updates", chk1check);
@@ -772,21 +819,17 @@ public class MsiTests
             Assert.EndsWith(Environment.NewLine + "update: 2.0.0", chk2check);
             logger.Info("TEST: found v2 update");
 
-            // download update (this puts the nupkg in the locator's packages dir)
+            // download update
             WindowsTestHelper.RunCoveredDotnet(appPath, ["download", releaseDir], installDir, logger);
 
-            // verify nupkg ended up in the correct packages dir
-            var nupkgFileName = $"{id}-2.0.0-full.nupkg";
-            Assert.True(File.Exists(Path.Combine(packagesPath, nupkgFileName)),
-                $"Downloaded nupkg not found in expected packages dir: {packagesPath}");
-            logger.Info("TEST: nupkg downloaded to correct packages dir");
+            // the user can write the install dir, so the update is prepared there
+            logger.Info("TEST: update prepared in " + FindPreparedUpdate(installDir));
 
-            // apply update; update.exe swaps the app in a separate process, so poll for the new version
+            // apply update; update.exe swaps the app in a separate process
             WindowsTestHelper.RunCoveredDotnet(appPath, ["apply", releaseDir], installDir, logger, exitCode: null);
-            TestHelper.WaitUntil(() => {
-                var chk2version = WindowsTestHelper.RunCoveredDotnet(appPath, ["version"], installDir, logger);
-                Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
-            }, pollDelayMs: 1000);
+            TestHelper.WaitUntilApplied(installDir);
+            var chk2version = WindowsTestHelper.RunCoveredDotnet(appPath, ["version"], installDir, logger);
+            Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
             logger.Info("TEST: v2 update verified");
 
             // verify registry was updated to v2
@@ -899,6 +942,10 @@ public class MsiTests
             logger.Info("TEST: Upgrading via v2 MSI...");
             RunMsiExec($"/i \"{msiPath}\" /qn", logger);
 
+            // the start of the app deletes the whole folder
+            Assert.False(File.Exists(newerPackage), "Downloaded packages should be purged by an MSI upgrade");
+            Assert.True(File.Exists(betaIdFile), "Non-package files in packages/ should survive an MSI upgrade");
+
             var chk2version = WindowsTestHelper.RunCoveredDotnet(appPath, ["version"], installDir, logger);
             Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
             Assert.True(File.Exists(userDataFile), "User data outside `current` should survive an MSI upgrade");
@@ -906,9 +953,6 @@ public class MsiTests
             var (found, displayVersion) = FindUninstallEntry(Registry.CurrentUser, id);
             Assert.True(found, "Uninstall entry should exist in HKCU after upgrade");
             Assert.Equal("2.0.0", displayVersion);
-
-            Assert.False(File.Exists(newerPackage), "Downloaded packages should be purged by an MSI upgrade");
-            Assert.True(File.Exists(betaIdFile), "Non-package files in packages/ should survive an MSI upgrade");
 
             // an MSI upgrade is an update from the app's point of view: --veloapp-updated, and neither the
             // install hook nor the uninstall hook (the old product is removed as part of the upgrade)
@@ -1081,19 +1125,17 @@ public class MsiTests
             Assert.EndsWith(Environment.NewLine + "1.0.0", chk1version);
             logger.Info("TEST: v1 installed and verified");
 
+            // ACL baseline: what msiexec laid down (everything inherited from the Program Files parent)
+            var currentDir = Path.Combine(installDir, "current");
+            Icacls(installDir, logger);
+            Icacls(currentDir, logger);
+            logger.Info("TEST: msi install ACL problems: " + string.Join(Environment.NewLine, FindAclProblems(currentDir)));
+
             // verify uninstall registry is in HKLM for per-machine install
             var (hklmFound, hklmVersion) = FindUninstallEntry(Registry.LocalMachine, id);
             Assert.True(hklmFound, "Uninstall entry should exist in HKLM for per-machine MSI install");
             Assert.Equal("1.0.0", hklmVersion);
             logger.Info("TEST: registry entry verified in HKLM with version 1.0.0");
-
-            // Run packagesdir check as a de-elevated (standard) user.
-            // Program Files is not writable for standard users, so the locator should
-            // fallback to %LOCALAPPDATA%/{id}/packages.
-            string fallbackPackagesPath = Path.Combine(fallbackDir, "packages");
-            var chk1pkgdir = RunCoveredDotnetDeelevated(appPath, ["packagesdir"], installDir, logger);
-            Assert.EndsWith(Environment.NewLine + fallbackPackagesPath, chk1pkgdir);
-            logger.Info("TEST: packages dir correctly fell back to " + fallbackPackagesPath);
 
             // pack v2
             await PackTestAppWithMsi(id, "2.0.0", "version 2 test", releaseDir, logger, InstallLocation.Either);
@@ -1103,32 +1145,20 @@ public class MsiTests
             Assert.EndsWith(Environment.NewLine + "update: 2.0.0", chk2check);
             logger.Info("TEST: found v2 update (de-elevated)");
 
-            // download update as de-elevated user (nupkg should go to fallback packages dir,
-            // and Update.exe should be extracted to the fallback dir)
+            // download update as de-elevated user, who cannot write to Program Files, so it is prepared in the store of the user
+            var areas = Path.Combine(StorePaths.GetDefaultStoreDir()!, "areas");
             RunCoveredDotnetDeelevated(appPath, ["download", releaseDir], installDir, logger);
-
-            // verify nupkg ended up in the fallback packages dir (NOT Program Files)
-            var nupkgFileName = $"{id}-2.0.0-full.nupkg";
-            Assert.True(File.Exists(Path.Combine(fallbackPackagesPath, nupkgFileName)),
-                $"Downloaded nupkg not found in fallback packages dir: {fallbackPackagesPath}");
-            Assert.False(File.Exists(Path.Combine(installDir, "packages", nupkgFileName)),
-                "Nupkg should NOT be in Program Files packages dir when running as standard user");
-            logger.Info("TEST: nupkg downloaded to correct fallback packages dir");
-
-            // verify Update.exe was extracted to the fallback dir (not Program Files)
-            var fallbackUpdateExe = Path.Combine(fallbackDir, "Update.exe");
-            Assert.True(File.Exists(fallbackUpdateExe),
-                $"Update.exe not found in fallback dir: {fallbackUpdateExe}");
-            logger.Info("TEST: Update.exe extracted to fallback dir");
+            var prepared = FindPreparedUpdate(areas);
+            logger.Info("TEST: update prepared in " + prepared);
+            Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
 
             // apply update as de-elevated user (Update.exe should self-elevate via UAC); the UAC
-            // prompt + elevated apply + app restart happen in separate processes, so poll until the
-            // new version is observable (de-elevated to confirm the update was applied)
+            // prompt + elevated apply + app restart happen in separate processes, the last of which
+            // deletes the prepared directory (de-elevated to confirm the update was applied)
             RunCoveredDotnetDeelevated(appPath, ["apply", releaseDir], installDir, logger, exitCode: null);
-            TestHelper.WaitUntil(() => {
-                var chk2version = RunCoveredDotnetDeelevated(appPath, ["version"], installDir, logger);
-                Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
-            }, timeoutMs: 90_000, pollDelayMs: 2000);
+            TestHelper.WaitUntil(() => Assert.False(Directory.Exists(prepared)), timeoutMs: 90_000);
+            var chk2version = RunCoveredDotnetDeelevated(appPath, ["version"], installDir, logger);
+            Assert.EndsWith(Environment.NewLine + "2.0.0", chk2version);
             logger.Info("TEST: v2 update verified");
 
             // verify registry was updated to v2
@@ -1137,15 +1167,23 @@ public class MsiTests
             Assert.Equal("2.0.0", hklmVersion2);
             logger.Info("TEST: registry entry verified in HKLM with version 2.0.0");
 
-            // uninstall: must remove the Program Files install dir, the HKLM ARP entry, AND the
-            // per-user fallback dir in %LocalAppData% which holds packages + Update.exe (#989)
+            // the update came out of the profile of the user, but current\ must carry only ACEs inherited from Program Files and
+            // nothing granted to the interactive user
+            Icacls(currentDir, logger);
+            var aclProblems = FindAclProblems(currentDir);
+            Assert.True(
+                aclProblems.Count == 0,
+                @"current\ after the update has ACEs not inherited from Program Files:" + Environment.NewLine +
+                string.Join(Environment.NewLine, aclProblems));
+            logger.Info("TEST: update ACLs verified (inherited only)");
+
+            // uninstall: must remove the Program Files install dir and the HKLM ARP entry (#989)
             WaitUntilInstallDirUnlocked(installDir);
             logger.Info("TEST: Uninstalling MSI...");
             RunMsiExec($"/x \"{v1MsiPath}\" /qn", logger);
 
             Assert.False(Directory.Exists(installDir), $"Install directory should have been removed: {installDir}");
-            Assert.False(Directory.Exists(fallbackDir),
-                $"LocalAppData fallback directory should have been removed: {fallbackDir}");
+            Assert.False(Directory.Exists(fallbackDir), $"Nothing should be in the folder of older versions: {fallbackDir}");
             var (hklmFound3, _) = FindUninstallEntry(Registry.LocalMachine, id);
             Assert.False(hklmFound3, "Uninstall entry should be removed from HKLM after uninstall");
             logger.Info("TEST: uninstall cleanup verified");

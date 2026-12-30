@@ -49,13 +49,9 @@ fn remove_what_we_can(path: &Path, std_error: io::Error) -> io::Result<()> {
     }
 }
 
-/// Removes everything inside `path` but keeps `path` itself, continuing past entries it cannot delete.
-pub fn remove_dir_contents<P: AsRef<Path>>(path: P) -> io::Result<()> {
-    remove_dir_contents_impl(path.as_ref(), None)
-}
-
-/// Like [`remove_dir_contents`], but leaves the running executable alone if it lives directly in `path` (e.g. the
-/// uninstalling Update.exe, which cannot be deleted while it runs and is removed later by a scheduled self-delete).
+/// Removes everything inside `path` but keeps `path` itself, continuing past entries it cannot delete. The running
+/// executable is left alone if it lives directly in `path` (e.g. the uninstalling Update.exe, which cannot be deleted
+/// while it runs and is removed later by a scheduled self-delete).
 pub fn remove_dir_contents_except_self<P: AsRef<Path>>(path: P) -> io::Result<()> {
     let path = path.as_ref();
     let skip = current_exe_name_in(path);
@@ -321,7 +317,7 @@ mod tests {
     fn missing_path_is_ok() {
         let tmp = tempfile::tempdir().unwrap();
         remove_dir_all(tmp.path().join("missing")).unwrap();
-        remove_dir_contents(tmp.path().join("missing")).unwrap();
+        remove_dir_contents_except_self(tmp.path().join("missing")).unwrap();
     }
 
     #[test]
@@ -330,7 +326,7 @@ mod tests {
         let file = tmp.path().join("file.txt");
         write(&file);
         assert!(remove_dir_all(&file).is_err());
-        assert!(remove_dir_contents(&file).is_err());
+        assert!(remove_dir_contents_except_self(&file).is_err());
         assert!(file.is_file());
     }
 
@@ -384,7 +380,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("root");
         make_tree(&root);
-        remove_dir_contents(&root).unwrap();
+        remove_dir_contents_except_self(&root).unwrap();
         assert!(root.is_dir());
         assert!(remaining(&root).is_empty());
     }
@@ -590,7 +586,7 @@ mod tests {
             .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(300));
 
-        let without_skip = remove_dir_contents(&root);
+        let without_skip = remove_dir_contents_impl(&root, None);
         let left = remaining(&root);
         let with_skip = remove_dir_contents_impl(&root, Some(OsStr::new("Update.exe")));
         let _ = child.kill();

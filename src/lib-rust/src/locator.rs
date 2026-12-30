@@ -1,14 +1,10 @@
 use crate::{
     bundle::{self, Manifest},
-    lockfile::LockFile,
-    misc, Error,
+    misc, store, Error,
 };
 use semver::Version;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
-
-#[cfg(windows)]
-use crate::known_path::get_local_app_data;
 
 bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -56,7 +52,7 @@ pub struct VelopackLocatorConfig {
     pub RootAppDir: PathBuf,
     /// The path to the Update.exe binary.
     pub UpdateExePath: PathBuf,
-    /// The path to the packages' directory.
+    /// The directory where Velopack keeps the state of the updates of this user. Empty means the default one.
     pub PackagesDir: PathBuf,
     /// The current app manifest.
     pub ManifestPath: PathBuf,
@@ -129,87 +125,17 @@ impl VelopackLocator {
     }
 
     /// Creates a new VelopackLocator from the given paths and manifest.
-    #[cfg(windows)]
-    pub fn new_with_manifest(mut paths: VelopackLocatorConfig, manifest: Manifest) -> Self {
-        let root = paths.RootAppDir.clone();
-        let default_packages_dir = root.join("packages");
-        let has_custom_packages_dir = paths.PackagesDir != default_packages_dir;
-
-        if has_custom_packages_dir {
-            // A custom PackagesDir was provided (e.g. via --packageDir)
-            if misc::is_directory_writable(&paths.PackagesDir) {
-                info!("Using custom packages directory (writable): {}", paths.PackagesDir.display());
-            } else {
-                warn!(
-                    "Custom packages directory is not writable, falling through to standard logic: {}",
-                    paths.PackagesDir.display()
-                );
-                // Fall through to standard logic below
-                paths.PackagesDir = default_packages_dir.clone();
-            }
-        }
-
-        // Standard logic: only run if we don't have a valid custom dir
-        if paths.PackagesDir == default_packages_dir {
-            let is_writable = misc::is_directory_writable(&root);
-            info!("Root directory '{}' writable: {}", root.display(), is_writable);
-
-            if is_writable {
-                paths.PackagesDir = root.join("packages");
-                info!("Using root packages directory: {}", paths.PackagesDir.display());
-            } else if let Ok(app_data) = get_local_app_data() {
-                let fallback_base = app_data.join(&manifest.id);
-                paths.PackagesDir = fallback_base.join("packages");
-                paths.UpdateExePath = fallback_base.join("Update.exe");
-                info!("Using fallback directory: {}", fallback_base.display());
-
-                if let Err(e) = std::fs::create_dir_all(&paths.PackagesDir) {
-                    error!("Unable to create fallback packages directory: {}", e);
-                }
-
-                // If the fallback Update.exe doesn't exist yet (e.g. first launch after MSI install),
-                // copy it from the root directory so UpdateExePath always points to an existing file.
-                let root_update_exe = root.join("Update.exe");
-                if !paths.UpdateExePath.exists() && root_update_exe.exists() {
-                    match std::fs::copy(&root_update_exe, &paths.UpdateExePath) {
-                        Ok(_) => info!("Copied Update.exe from root to fallback: {}", paths.UpdateExePath.display()),
-                        Err(e) => error!("Failed to copy Update.exe to fallback path: {}", e),
-                    }
-                }
-            } else {
-                error!("Root directory is not writable and LocalAppData is unavailable. Updates may not work correctly.");
-            }
-        }
-
-        Self { paths, manifest }
-    }
-
-    /// Creates a new VelopackLocator from the given paths and manifest.
-    #[cfg(not(windows))]
     pub fn new_with_manifest(paths: VelopackLocatorConfig, manifest: Manifest) -> Self {
         Self { paths, manifest }
     }
 
-    /// Returns the path to the current app's packages directory.
+    /// Returns the directory where Velopack keeps the state of the updates of this user: the configured one, else the
+    /// default one.
     pub fn get_packages_dir(&self) -> PathBuf {
+        if self.paths.PackagesDir.as_os_str().is_empty() {
+            return store::default_store_dir().unwrap_or_default();
+        }
         self.paths.PackagesDir.clone()
-    }
-
-    /// Returns the path to the ideal local nupkg path.
-    pub fn get_ideal_local_nupkg_path(&self, id: Option<&str>, version: Option<Version>) -> PathBuf {
-        let id = id.unwrap_or(&self.manifest.id);
-        let version = version.unwrap_or(self.manifest.version.clone());
-        self.paths.PackagesDir.join(format!("{}-{}-full.nupkg", id, version))
-    }
-
-    /// Returns the path to the current app temporary directory.
-    pub fn get_temp_dir_root(&self) -> PathBuf {
-        self.paths.PackagesDir.join("VelopackTemp")
-    }
-
-    /// Get the name of a new temporary directory inside get_temp_dir_root() with a random 16-character suffix.
-    pub fn get_temp_dir_rand16(&self) -> PathBuf {
-        self.get_temp_dir_root().join("tmp_".to_string() + &misc::random_string(16))
     }
 
     /// Returns the root directory of the current app.
@@ -344,33 +270,54 @@ impl VelopackLocator {
         self.paths.RootAppDir.join(".msi-installed").exists()
     }
 
-    /// Attemps to open / lock a file in the app's package directory for exclusive write access.
-    /// Fails immediately if the lock cannot be acquired.
-    pub fn try_get_exclusive_lock(&self) -> Result<LockFile, Error> {
-        info!("Attempting to acquire exclusive lock on packages directory (non-blocking)...");
-        let packages_dir = self.get_packages_dir();
-        std::fs::create_dir_all(&packages_dir)?;
-        let lock_file_path = packages_dir.join(".velopack_lock");
-        let lock_file = LockFile::try_acquire_lock(&lock_file_path)?;
-        Ok(lock_file)
+    fn get_or_create_staged_user_id(&self) -> String {
+        let folder = self.get_packages_dir().join("apps").join(&self.manifest.id);
+        let beta_id_path = folder.join(".betaId");
+        if let Ok(beta_id) = std::fs::read_to_string(&beta_id_path) {
+            return beta_id.trim().to_owned();
+        }
+        // versions before this one kept the id with their packages
+        let mut old_dirs = self.old_packages_dirs();
+        old_dirs.push(self.get_packages_dir());
+        let old_id = old_dirs.iter().find_map(|dir| std::fs::read_to_string(dir.join(".betaId")).ok());
+        let beta_id = match old_id {
+            Some(id) => id.trim().to_owned(),
+            None => Uuid::new_v4().to_string(),
+        };
+        let write = || -> Result<(), Error> {
+            store::check_owner(&self.get_packages_dir())?;
+            std::fs::create_dir_all(&folder)?;
+            Ok(std::fs::write(&beta_id_path, &beta_id)?)
+        };
+        if let Err(e) = write() {
+            warn!("Couldn't write out staging userId: {}", e);
+        }
+        beta_id
     }
 
-    fn get_or_create_staged_user_id(&self) -> String {
-        let packages_dir = self.get_packages_dir();
-        let beta_id_path = packages_dir.join(".betaId");
-        if beta_id_path.exists() {
-            info!("Found existing staged user id...");
-            if let Ok(beta_id) = std::fs::read_to_string(&beta_id_path) {
-                return beta_id;
+    /// Where versions before this one kept the packages of this app, unless they were told another place.
+    fn old_packages_dirs(&self) -> Vec<PathBuf> {
+        #[cfg(windows)]
+        {
+            let mut dirs = vec![self.paths.RootAppDir.join("packages")];
+            if let Ok(local_app_data) = crate::known_path::get_local_app_data() {
+                dirs.push(local_app_data.join(&self.manifest.id).join("packages"));
             }
+            dirs
         }
-        let new_id = Uuid::new_v4();
-        if let Err(_e) = std::fs::write(&beta_id_path, new_id.to_string()) {
-            warn!("Couldn't write out staging userId.");
-        } else {
-            info!("Generated new staging userId: {}", new_id);
+        #[cfg(target_os = "linux")]
+        {
+            let place = store::old_packages_place(&self.manifest.id);
+            place.map(|place| place.join("packages")).into_iter().collect()
         }
-        new_id.to_string()
+        #[cfg(target_os = "macos")]
+        {
+            #[allow(deprecated)]
+            let home = std::env::home_dir();
+            home.map(|home| home.join("Library/Caches/velopack").join(&self.manifest.id).join("packages"))
+                .into_iter()
+                .collect()
+        }
     }
 }
 
@@ -385,7 +332,7 @@ pub fn create_config_from_root_dir<P: AsRef<std::path::Path>>(root_dir: P) -> Ve
     VelopackLocatorConfig {
         RootAppDir: root_dir.to_path_buf(),
         UpdateExePath: root_dir.join("Update.exe"),
-        PackagesDir: root_dir.join("packages"),
+        PackagesDir: PathBuf::new(),
         ManifestPath: root_dir.join("current").join("sq.version"),
         CurrentBinaryDir: root_dir.join("current"),
         IsPortable: root_dir.join(".portable").exists(),
@@ -401,9 +348,8 @@ pub enum LocationContext {
     IAmUpdateExe,
     /// Locates the app manifest by assuming the current process is inside the application current/binary directory.
     FromCurrentExe,
-    /// Locates the app manifest by assuming the app is installed in the specified root directory,
-    /// with an optional packages directory override.
-    FromSpecifiedRootDir(PathBuf, Option<PathBuf>),
+    /// Locates the app manifest by assuming the app is installed in the specified root directory.
+    FromSpecifiedRootDir(PathBuf),
     /// Locates the app manifest by assuming the specified path is inside the application current/binary directory.
     FromSpecifiedAppExecutable(PathBuf),
 }
@@ -426,11 +372,8 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
             let current_exe = std::env::current_exe()?;
             return auto_locate_app_manifest(LocationContext::FromSpecifiedAppExecutable(current_exe));
         }
-        LocationContext::FromSpecifiedRootDir(root_dir, package_dir) => {
-            let mut config = create_config_from_root_dir(&root_dir);
-            if let Some(pkg_dir) = package_dir {
-                config.PackagesDir = pkg_dir;
-            }
+        LocationContext::FromSpecifiedRootDir(root_dir) => {
+            let config = create_config_from_root_dir(&root_dir);
             let locator = VelopackLocator::new(&config)?;
             return Ok(locator);
         }
@@ -439,9 +382,7 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
             if let Some(parent_dir) = exe_path.parent() {
                 if parent_dir.join("Update.exe").exists() {
                     info!("Found Update.exe in parent directory: {}", parent_dir.to_string_lossy());
-                    let config = create_config_from_root_dir(parent_dir);
-                    let locator = VelopackLocator::new(&config)?;
-                    return Ok(locator);
+                    return VelopackLocator::new(&create_config_from_root_dir(parent_dir));
                 }
             }
 
@@ -456,9 +397,7 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
                         "Found Update.exe by current path pattern search in directory: {}",
                         maybe_root.to_string_lossy()
                     );
-                    let config = create_config_from_root_dir(&maybe_root);
-                    let locator = VelopackLocator::new(&config)?;
-                    return Ok(locator);
+                    return VelopackLocator::new(&create_config_from_root_dir(&maybe_root));
                 }
             }
         }
@@ -479,17 +418,15 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
 /// Automatically locates the current app's important paths. If the app is not installed, it will return an error.
 pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLocator, Error> {
     let mut search_path = std::env::current_exe()?;
-    let mut package_dir_override: Option<PathBuf> = None;
     let mut appimage_path_override: Option<PathBuf> = None;
     match context {
-        LocationContext::FromSpecifiedRootDir(dir, pkg_dir) => {
+        LocationContext::FromSpecifiedRootDir(dir) => {
             if dir.is_file() {
                 // Newer libraries pass the AppImage file path directly.
                 appimage_path_override = Some(dir);
             }
             // If dir is a directory (older libraries pass the mounted root),
             // ignore it — we derive paths from current_exe() and $APPIMAGE instead.
-            package_dir_override = pkg_dir;
         }
         LocationContext::FromSpecifiedAppExecutable(exe) => search_path = exe,
         _ => {}
@@ -550,16 +487,10 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
     info!("Resolved AppImage path: {}", appimage_path.to_string_lossy());
 
     let app = read_current_manifest(&metadata_path)?;
-    let packages_dir = if let Some(pkg_dir) = package_dir_override {
-        pkg_dir
-    } else {
-        PathBuf::from("/var/tmp/velopack").join(&app.id).join("packages")
-    };
-
     let config = VelopackLocatorConfig {
         RootAppDir: appimage_path,
         UpdateExePath: update_exe_path,
-        PackagesDir: packages_dir,
+        PackagesDir: PathBuf::new(),
         ManifestPath: metadata_path,
         CurrentBinaryDir: contents_dir,
         IsPortable: true,
@@ -572,12 +503,8 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
 /// Automatically locates the current app's important paths. If the app is not installed, it will return an error.
 pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLocator, Error> {
     let mut search_path = std::env::current_exe()?;
-    let mut package_dir_override: Option<PathBuf> = None;
     match context {
-        LocationContext::FromSpecifiedRootDir(dir, pkg_dir) => {
-            search_path = dir.join("dummy");
-            package_dir_override = pkg_dir;
-        }
+        LocationContext::FromSpecifiedRootDir(dir) => search_path = dir.join("dummy"),
         LocationContext::FromSpecifiedAppExecutable(exe) => search_path = exe,
         _ => {}
     }
@@ -607,23 +534,10 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
         .map(|m| (m, metadata_path))
         .or_else(|_| read_current_manifest(&resources_metadata_path).map(|m| (m, resources_metadata_path)))?;
 
-    let packages_dir = if let Some(pkg_dir) = package_dir_override {
-        pkg_dir
-    } else {
-        #[allow(deprecated)]
-        let mut dir = std::env::home_dir().expect("Could not locate user home directory via $HOME or /etc/passwd");
-        dir.push("Library");
-        dir.push("Caches");
-        dir.push("velopack");
-        dir.push(&app.id);
-        dir.push("packages");
-        dir
-    };
-
     let config = VelopackLocatorConfig {
         RootAppDir: root_app_dir,
         UpdateExePath: update_exe_path,
-        PackagesDir: packages_dir,
+        PackagesDir: PathBuf::new(),
         ManifestPath: resolved_metadata_path,
         CurrentBinaryDir: contents_dir,
         IsPortable: true,
@@ -692,56 +606,64 @@ fn test_create_config_from_verbatim_root_dir() {
     assert_eq!(config.CurrentBinaryDir, PathBuf::from(r"C:\Users\me\AppData\Local\MyApp\current"));
 }
 
+#[cfg(test)]
+fn locator_with_store(store: &Path) -> VelopackLocator {
+    let paths = VelopackLocatorConfig {
+        PackagesDir: store.to_path_buf(),
+        ..Default::default()
+    };
+    let manifest = Manifest {
+        id: "StagedIdTestApp".to_string(),
+        ..Default::default()
+    };
+    VelopackLocator::new_with_manifest(paths, manifest)
+}
+
 #[test]
 fn test_locator_staged_id_for_new_user() {
-    //Create new locator with paths to a test directory
     let tmp_dir = tempfile::TempDir::new().unwrap();
-    let tmp_buf = tmp_dir.path().to_path_buf();
-    let test_dir = tmp_buf.join(format!("velopack_{}", misc::random_string(8)));
-
-    let mut paths = VelopackLocatorConfig::default();
-    paths.PackagesDir = test_dir;
-    //Esure the packages directory exists
-    assert!(std::fs::create_dir_all(&paths.PackagesDir).is_ok());
-
-    let locator = VelopackLocator::new_with_manifest(paths, Manifest::default());
+    let locator = locator_with_store(&tmp_dir.path().join("store"));
 
     let staged_user_id = locator.get_staged_user_id();
 
     assert_ne!(staged_user_id, "");
-    let packages_dir = locator.get_packages_dir();
-    let beta_id_path = packages_dir.join(".betaId");
-    assert!(beta_id_path.exists());
-
-    if let Ok(beta_id) = std::fs::read_to_string(&beta_id_path) {
-        assert_eq!(staged_user_id, beta_id);
-    } else {
-        assert!(false, "Couldn't read staging userId.");
-    }
+    let beta_id_path = tmp_dir.path().join("store").join("apps").join("StagedIdTestApp").join(".betaId");
+    assert_eq!(std::fs::read_to_string(beta_id_path).unwrap(), staged_user_id);
+    assert_eq!(locator.get_staged_user_id(), staged_user_id);
 }
 
 #[test]
 fn test_locator_staged_id_for_existing_user() {
     let tmp_dir = tempfile::TempDir::new().unwrap();
-    let tmp_buf = tmp_dir.path().to_path_buf();
-    let test_dir = tmp_buf.join(format!("velopack_{}", misc::random_string(8)));
+    let locator = locator_with_store(tmp_dir.path());
+    let folder = tmp_dir.path().join("apps").join("StagedIdTestApp");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(".betaId"), "test user id\r\n").unwrap();
 
-    let mut paths = VelopackLocatorConfig::default();
-    paths.PackagesDir = test_dir;
-    //Esure the packages directory exists
-    assert!(std::fs::create_dir_all(&paths.PackagesDir).is_ok());
+    assert_eq!(locator.get_staged_user_id(), "test user id");
+}
 
-    let locator = VelopackLocator::new_with_manifest(paths, Manifest::default());
+/// The update binary deletes the packages directory of earlier versions, which held the id.
+#[cfg(windows)]
+#[test]
+fn test_locator_staged_id_is_taken_over_from_the_packages_dir() {
+    let tmp_dir = tempfile::TempDir::new().unwrap();
+    let mut locator = locator_with_store(&tmp_dir.path().join("store"));
+    locator.paths.RootAppDir = tmp_dir.path().join("root");
+    let packages_dir = tmp_dir.path().join("root").join("packages");
+    std::fs::create_dir_all(&packages_dir).unwrap();
+    std::fs::write(packages_dir.join(".betaId"), "old user id").unwrap();
 
-    let packages_dir = locator.get_packages_dir();
-    let beta_id_path = packages_dir.join(".betaId");
+    assert_eq!(locator.get_staged_user_id(), "old user id");
+    std::fs::remove_dir_all(packages_dir).unwrap();
+    assert_eq!(locator.get_staged_user_id(), "old user id");
+}
 
-    let expected_user_id = "test user id";
-    std::fs::write(&beta_id_path, expected_user_id).unwrap();
-
-    let staged_user_id = locator.get_staged_user_id();
-
-    assert_eq!(expected_user_id, staged_user_id);
+#[test]
+fn test_locator_uses_the_default_store_unless_another_is_configured() {
+    let locator = VelopackLocator::new_with_manifest(VelopackLocatorConfig::default(), Manifest::default());
+    assert!(locator.get_packages_dir().ends_with("velopack"));
+    assert_eq!(locator_with_store(Path::new("custom")).get_packages_dir(), Path::new("custom"));
 }
 
 #[test]

@@ -21,13 +21,17 @@ public enum HarnessLang
     Cpp,
 }
 
-/// <summary> The result JSON emitted by a harness process as its last stdout line. </summary>
+/// <summary>
+/// The result JSON emitted by a harness process as its last stdout line. <c>PendingVersion</c> is the version of
+/// the update that waits to be applied after a download. A custom source also counts its calls.
+/// </summary>
 public sealed record HarnessResult(
     bool Ok,
     bool UpdateAvailable,
     string? TargetVersion,
-    string? DownloadedFile,
-    string? Sha256,
+    string? PendingVersion,
+    int RangeCalls,
+    int WholeDownloads,
     string? Error);
 
 /// <summary>

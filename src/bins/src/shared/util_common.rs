@@ -1,5 +1,5 @@
+use crate::prepared::recover::SWAP_LOCK_NAME;
 use anyhow::{anyhow, Result};
-use rand::distr::{Alphanumeric, SampleString};
 use regex::Regex;
 use std::{path::Path, thread, time::Duration};
 use velopack::process;
@@ -23,6 +23,14 @@ pub fn operation_wait(wait: OperationWait) {
     } else {
         debug!("NoWait was specified, will not wait for any process before continuing.");
     }
+}
+
+/// Whether this process has an elevated token (Windows) or runs as root.
+pub fn is_elevated() -> bool {
+    #[cfg(windows)]
+    return process::is_current_process_elevated();
+    #[cfg(unix)]
+    return unsafe { libc::geteuid() } == 0;
 }
 
 pub fn retry_io<F, T, E>(op: F) -> Result<T, E>
@@ -51,10 +59,6 @@ where
     res
 }
 
-pub fn random_string(len: usize) -> String {
-    Alphanumeric.sample_string(&mut rand::rng(), len)
-}
-
 pub fn is_error_permission_denied(e: &anyhow::Error) -> bool {
     if let Some(io_err) = e.downcast_ref::<std::io::Error>() {
         return io_err.kind() == std::io::ErrorKind::PermissionDenied;
@@ -63,7 +67,8 @@ pub fn is_error_permission_denied(e: &anyhow::Error) -> bool {
 }
 
 /// Returns true if the directory does not exist, is marked dead, or is effectively empty: it holds nothing but a
-/// leftover `Update.exe` and/or `.dead` marker (e.g. the uninstaller exited before its self-delete was scheduled).
+/// leftover `Update.exe` and/or `.dead` marker (e.g. the uninstaller exited before its self-delete was scheduled), or the
+/// lock file of a Setup that was stopped.
 pub fn is_dir_empty<P: AsRef<Path>>(path: P) -> bool {
     let path = path.as_ref();
     if !path.exists() || path.join(".dead").exists() {
@@ -75,7 +80,7 @@ pub fn is_dir_empty<P: AsRef<Path>>(path: P) -> bool {
     entries.all(|entry| {
         entry.is_ok_and(|e| {
             let name = e.file_name().to_string_lossy().to_lowercase();
-            (name == "update.exe" || name == ".dead") && e.file_type().is_ok_and(|t| t.is_file())
+            ["update.exe", ".dead", SWAP_LOCK_NAME].contains(&name.as_str()) && e.file_type().is_ok_and(|t| t.is_file())
         })
     })
 }
@@ -164,6 +169,7 @@ fn test_is_dir_empty_ignores_leftover_update_exe_and_dead_marker() {
     assert!(is_dir_empty(&dir));
 
     std::fs::write(dir.join("Update.exe"), b"").unwrap();
+    std::fs::write(dir.join(SWAP_LOCK_NAME), b"").unwrap();
     assert!(is_dir_empty(&dir));
 
     std::fs::write(dir.join("app.exe"), b"").unwrap();

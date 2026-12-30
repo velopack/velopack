@@ -1,19 +1,29 @@
 mod apply;
 pub use apply::*;
 
+mod apply_package;
+
+mod apply_prepared;
+pub use apply_prepared::*;
+
 mod start;
 pub use start::*;
 
 mod patch;
 pub use patch::*;
 
-#[cfg(target_os = "linux")]
-mod apply_linux_impl;
-#[cfg(target_os = "macos")]
-mod apply_osx_impl;
-#[cfg(target_os = "windows")]
-mod apply_windows_impl;
+mod stage;
+pub use stage::*;
 
+mod sweep;
+pub use sweep::*;
+
+#[cfg(target_os = "linux")]
+pub mod apply_prepared_linux;
+#[cfg(target_os = "macos")]
+pub mod apply_prepared_macos;
+#[cfg(target_os = "windows")]
+pub mod apply_prepared_windows;
 #[cfg(target_os = "windows")]
 mod start_windows_impl;
 

@@ -3,6 +3,7 @@ mod common;
 use common::*;
 use std::sync::mpsc;
 use velopack::sources::{FileSource, UpdateSource};
+use velopack::Error;
 
 #[test]
 fn feed_success() {
@@ -101,4 +102,36 @@ fn download_missing_file() {
     let dest = dir.path().join("downloaded.nupkg");
     let result = source.download_release_entry(&asset, &dest, None);
     assert!(result.is_err());
+    // nothing is gained by trying a range again
+    let result = source.download_release_entry_range(&asset, 0, 10);
+    assert!(matches!(result, Err(Error::NotSupported(_))), "{result:?}");
+}
+
+#[test]
+fn a_file_outside_of_the_directory_is_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("releases");
+    std::fs::create_dir(&folder).unwrap();
+    let outside = dir.path().join("outside.nupkg");
+    std::fs::write(&outside, b"a package elsewhere").unwrap();
+
+    let source = FileSource::new(&folder);
+    let mut names = vec![
+        "../outside.nupkg".to_string(),
+        "sub/../../outside.nupkg".to_string(),
+        outside.to_str().unwrap().to_string(),
+    ];
+    if cfg!(windows) {
+        names.extend(["..\\outside.nupkg".to_string(), "\\\\localhost\\share\\outside.nupkg".to_string()]);
+    }
+    for name in names {
+        let mut asset = sample_asset();
+        asset.FileName = name.clone();
+        let dest = dir.path().join("downloaded.nupkg");
+        let result = source.download_release_entry(&asset, &dest, None);
+        assert!(matches!(result, Err(Error::NotSupported(_))), "{name}: {result:?}");
+        assert!(!dest.exists(), "{name}");
+        let result = source.download_release_entry_range(&asset, 0, 5);
+        assert!(matches!(result, Err(Error::NotSupported(_))), "{name}: {result:?}");
+    }
 }

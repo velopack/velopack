@@ -67,14 +67,16 @@ public class InfraCoreSmokeTests
         Assert.Contains(fullAssets, a => a.Version?.ToString() == InstalledAppFixture.InstalledVersion);
         Assert.Contains(fullAssets, a => a.Version?.ToString() == InstalledAppFixture.LatestVersion);
 
-        Assert.False(String.IsNullOrWhiteSpace(fixture.Sha256OfLatestFullPackage));
+        var rangedFeed = VelopackAssetFeed.FromJson(File.ReadAllText(Path.Combine(fixture.RangedFeedDir, "releases.stable.json")));
+        Assert.Equal(feed.Assets.Select(a => a.Version), rangedFeed.Assets.Select(a => a.Version));
+        Assert.Empty(feed.Assets.Select(a => a.SHA256).Intersect(rangedFeed.Assets.Select(a => a.SHA256)));
 
         var spec = fixture.CreateInstalledLayout(out var rootDir);
         try {
-            Assert.True(File.Exists(spec.ManifestPath), "sq.version was not extracted");
-            Assert.True(File.Exists(spec.UpdateExePath), "dummy update exe was not created");
-            Assert.True(Directory.Exists(spec.PackagesDir), "packages dir was not created");
-            Assert.True(Directory.Exists(spec.CurrentBinaryDir), "current dir was not created");
+            Assert.True(File.Exists(spec.ManifestPath), "the manifest was not installed");
+            Assert.True(new FileInfo(spec.UpdateExePath).Length > 100_000, "the update binary was not installed");
+            Assert.True(Directory.Exists(spec.PackagesDir), "the directory for the state of the updates was not created");
+            Assert.True(Directory.Exists(spec.CurrentBinaryDir), "the app was not installed");
             Assert.True(spec.IsPortable);
 
             var manifest = File.ReadAllText(spec.ManifestPath);

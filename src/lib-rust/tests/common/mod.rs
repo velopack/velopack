@@ -47,5 +47,6 @@ pub fn sample_asset() -> VelopackAsset {
         Size: 1048576,
         NotesMarkdown: "# v2".to_string(),
         NotesHtml: "<h1>v2</h1>".to_string(),
+        ..Default::default()
     }
 }

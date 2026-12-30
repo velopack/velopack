@@ -89,19 +89,20 @@ try {
         return 0;
     }
 
-    if (args.Length == 1 && args[0] == "packagesdir") {
-        Console.WriteLine(locator.PackagesDir ?? "no_packages_dir");
-        return 0;
-    }
-
-    if (args.Length == 2) {
-        if (args[0] == "check") {
+    if (args.Length is 2 or 3) {
+        UpdateManager CreateManager()
+        {
 #if LEGACY_VELOPACK_API
-            var um = new UpdateManager(args[1], null, null, locator);
+            return new UpdateManager(args[1], null, null, locator);
 #else
-            var um = new UpdateManager(args[1], null, locator);
+            // a third argument is the channel to update from, whose newest version can be lower than the installed one
+            var options = args.Length == 3 ? new UpdateOptions { ExplicitChannel = args[2], AllowVersionDowngrade = true } : null;
+            return new UpdateManager(args[1], options, locator);
 #endif
-            var info = um.CheckForUpdates();
+        }
+
+        if (args[0] == "check") {
+            var info = CreateManager().CheckForUpdates();
             if (info == null) {
                 Console.WriteLine("no updates");
                 return 0;
@@ -112,24 +113,25 @@ try {
         }
 
         if (args[0] == "download") {
-#if LEGACY_VELOPACK_API
-            var um = new UpdateManager(args[1], null, null, locator);
-#else
-            var um = new UpdateManager(args[1], null, locator);
-#endif
+            var um = CreateManager();
             var info = um.CheckForUpdates();
             if (info == null) {
                 Console.WriteLine("no updates");
                 return -1;
             }
 
+#if LEGACY_VELOPACK_API
             um.DownloadUpdates(info);
+#else
+            // printed so tests can assert the reported progress (it must never decrease)
+            um.DownloadUpdates(info, p => Console.WriteLine("progress: " + p));
+#endif
             return 0;
         }
 
         if (args[0] == "apply") {
+            var um = CreateManager();
 #if LEGACY_VELOPACK_API
-            var um = new UpdateManager(args[1], null, null, locator);
             if (!um.IsUpdatePendingRestart) {
                 Console.WriteLine("not pending restart");
                 return -1;
@@ -138,14 +140,16 @@ try {
             Console.WriteLine("applying...");
             Velopack.UpdateExe.Apply(locator, null, false, true, ["test", "args !!"]);
 #else
-            var um = new UpdateManager(args[1], null, locator);
-            if (um.UpdatePendingRestart == null) {
+            // only an update to a higher version is ever pending, another one has to be named
+            var update = args.Length == 3 ? um.CheckForUpdates()?.TargetFullRelease : um.UpdatePendingRestart;
+            if (update == null) {
                 Console.WriteLine("not pending restart");
                 return -1;
             }
 
             Console.WriteLine("applying...");
-            um.ApplyUpdatesAndRestart(null, ["test", "args !!"]);
+            // null is whatever is ready
+            um.ApplyUpdatesAndRestart(args.Length == 3 ? update : null, ["test", "args !!"]);
 #endif
             return 0;
         }

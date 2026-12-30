@@ -3,6 +3,7 @@ mod common;
 use common::*;
 use std::sync::mpsc;
 use velopack::sources::{UpdateSource, VelopackFlowSource};
+use velopack::Error;
 
 fn flow_feed_json() -> String {
     // Matches the VelopackAsset schema from the Velopack Flow API swagger spec.
@@ -95,6 +96,8 @@ fn download_without_prior_feed() {
         "Unexpected error: {}",
         err
     );
+    let result = source.download_release_entry_range(&asset, 0, 10);
+    assert!(matches!(result, Err(Error::NotSupported(_))), "{result:?}");
 }
 
 #[test]

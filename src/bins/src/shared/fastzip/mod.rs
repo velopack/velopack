@@ -1,3 +1,4 @@
+//! Zip helpers of the patch command, for apps with a library before v2.
 #![allow(dead_code)]
 
 mod cloneable_seekable_reader;

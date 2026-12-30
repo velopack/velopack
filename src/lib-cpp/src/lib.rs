@@ -164,6 +164,7 @@ pub extern "C" fn vpkc_new_source_velopack_flow(psz_base_uri: *const c_char) -> 
 /// for the lifetime of any UpdateManager's that use this source. You should call `vpkc_free_source` to free the source,
 /// but note that if the source is still in use by an UpdateManager, it will not be freed until the UpdateManager is freed.
 /// Therefore to avoid possible issues, it is recommended to create this type of source once for the lifetime of your application.
+/// A source created with this function always downloads whole packages; see `vpkc_new_source_custom_callback_with_range`.
 /// @param cb_release_feed A callback to fetch the release feed.
 /// @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
 /// @param cb_download_entry A callback to download an asset.
@@ -176,6 +177,27 @@ pub extern "C" fn vpkc_new_source_custom_callback(
     cb_release_feed: vpkc_release_feed_delegate_t,
     cb_free_release_feed: vpkc_free_release_feed_t,
     cb_download_entry: vpkc_download_asset_delegate_t,
+    p_user_data: *mut c_void,
+) -> *mut vpkc_update_source_t {
+    vpkc_new_source_custom_callback_with_range(cb_release_feed, cb_free_release_feed, cb_download_entry, None, p_user_data)
+}
+
+/// Create a new _CUSTOM_ update source like `vpkc_new_source_custom_callback`, with one more callback that downloads
+/// a part of an asset. With it, an update downloads only the parts of a package that the installed version does not have.
+/// @param cb_release_feed A callback to fetch the release feed.
+/// @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
+/// @param cb_download_entry A callback to download an asset.
+/// @param cb_download_range A callback to download a part of an asset, or null if the source always downloads whole packages.
+/// @param p_user_data Optional user data to be passed to the callbacks.
+/// @returns A new vpkc_update_source_t instance, or null on error. If null, the error will be available via `vpkc_get_last_error`.
+#[no_mangle]
+#[logfn(Trace)]
+#[logfn_inputs(Trace)]
+pub extern "C" fn vpkc_new_source_custom_callback_with_range(
+    cb_release_feed: vpkc_release_feed_delegate_t,
+    cb_free_release_feed: vpkc_free_release_feed_t,
+    cb_download_entry: vpkc_download_asset_delegate_t,
+    cb_download_range: vpkc_download_range_delegate_t,
     p_user_data: *mut c_void,
 ) -> *mut vpkc_update_source_t {
     if cb_release_feed.is_none() {
@@ -201,6 +223,7 @@ pub extern "C" fn vpkc_new_source_custom_callback(
         cb_get_release_feed: cb_release_feed,
         cb_download_release_entry: cb_download_entry,
         cb_free_release_feed,
+        cb_download_range,
     };
 
     UpdateSourceRawPtr::new(Box::new(source))
@@ -408,7 +431,7 @@ pub extern "C" fn vpkc_update_pending_restart(p_manager: *mut vpkc_update_manage
 }
 
 /// Checks for updates. If there are updates available, this method will return an
-/// UpdateInfo object containing the latest available release, and any delta updates that can be applied if they are available.
+/// UpdateInfo object containing the latest available release.
 /// @param p_manager The update manager instance.
 /// @param p_update A pointer to where the new vpkc_update_info_t* instance will be stored if an update is available.
 /// @returns A `vpkc_update_check_t` value indicating the result of the check. If an update is available, the value will be `HasUpdate` and `p_update` will be populated.
@@ -436,12 +459,9 @@ pub extern "C" fn vpkc_check_for_updates(p_manager: *mut vpkc_update_manager_t, 
     }
 }
 
-/// Downloads the specified updates to the local app packages directory. Progress is reported back to the caller via an optional callback.
+/// Downloads the specified update and prepares it, so that applying it only has to swap the app. Progress is reported back to the
+/// caller via an optional callback.
 /// This function will acquire a global update lock so may fail if there is already another update operation in progress.
-/// - If the update contains delta packages and the delta feature is enabled
-///   this method will attempt to unpack and prepare them.
-/// - If there is no delta update available, or there is an error preparing delta
-///   packages, this method will fall back to downloading the full version of the update.
 /// @param p_manager The update manager instance.
 /// @param p_update The update info object from `vpkc_check_for_updates`.
 /// @param cb_progress An optional callback to report download progress (0-100).
@@ -822,6 +842,9 @@ mod tests {
             Size: 1048576,
             NotesMarkdown: "# Release v2".to_string(),
             NotesHtml: "<h1>Release v2</h1>".to_string(),
+            ChunkIndexOffset: 1000,
+            ChunkIndexLength: 200,
+            ChunkIndexSHA256: "AB".repeat(32),
         };
 
         let c_asset = unsafe { allocate_VelopackAsset(&asset) };
@@ -834,6 +857,9 @@ mod tests {
         let roundtripped = c_to_VelopackAsset(c_asset).unwrap();
         assert_eq!(roundtripped.NotesMarkdown, "# Release v2");
         assert_eq!(roundtripped.NotesHtml, "<h1>Release v2</h1>");
+        assert_eq!(roundtripped.ChunkIndexOffset, 1000);
+        assert_eq!(roundtripped.ChunkIndexLength, 200);
+        assert_eq!(roundtripped.ChunkIndexSHA256, "AB".repeat(32));
 
         unsafe { free_VelopackAsset(c_asset) };
     }
@@ -849,6 +875,62 @@ mod tests {
     }
 
     #[test]
+    fn source_handle_downloads_ranges() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("app.nupkg"), b"0123456789").unwrap();
+        let p_source = UpdateSourceRawPtr::new(Box::new(sources::FileSource::new(dir.path())));
+        let source = UpdateSourceRawPtr::get_source_boxed(p_source).unwrap();
+        UpdateSourceRawPtr::free(p_source);
+
+        let asset = velopack::VelopackAsset {
+            FileName: "app.nupkg".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(source.download_release_entry_range(&asset, 4, 3).unwrap(), b"456");
+    }
+
+    /// The function that existed before sources could download ranges still makes a source, which has none.
+    #[test]
+    fn custom_source_without_range_callback_downloads_whole_packages() {
+        extern "C" fn feed(_: *mut c_void, _: *const c_char) -> *mut c_char {
+            ptr::null_mut()
+        }
+        extern "C" fn free_feed(_: *mut c_void, _: *mut c_char) {}
+        extern "C" fn download(_: *mut c_void, _: *const vpkc_asset_t, _: *const c_char, _: size_t) -> bool {
+            true
+        }
+        extern "C" fn download_range(_: *mut c_void, _: *const vpkc_asset_t, _: u64, p_buffer: *mut u8, cb_buffer: size_t) -> i32 {
+            unsafe { std::slice::from_raw_parts_mut(p_buffer, cb_buffer) }.fill(7);
+            VPKC_RANGE_OK
+        }
+
+        let asset = velopack::VelopackAsset::default();
+        let without = vpkc_new_source_custom_callback(Some(feed), Some(free_feed), Some(download), ptr::null_mut());
+        let result = UpdateSourceRawPtr::get_source_boxed(without)
+            .unwrap()
+            .download_release_entry_range(&asset, 0, 2);
+        assert!(matches!(result, Err(VelopackError::NotSupported(_))), "{result:?}");
+        UpdateSourceRawPtr::free(without);
+
+        let with_range =
+            vpkc_new_source_custom_callback_with_range(Some(feed), Some(free_feed), Some(download), Some(download_range), ptr::null_mut());
+        let source = UpdateSourceRawPtr::get_source_boxed(with_range).unwrap();
+        assert_eq!(source.download_release_entry_range(&asset, 0, 2).unwrap(), [7, 7]);
+        UpdateSourceRawPtr::free(with_range);
+    }
+
+    #[test]
+    fn asset_without_chunk_index_checksum_is_accepted() {
+        let c_asset = unsafe { allocate_VelopackAsset(&velopack::VelopackAsset::default()) };
+        unsafe {
+            free_String((*c_asset).ChunkIndexSHA256);
+            (*c_asset).ChunkIndexSHA256 = ptr::null_mut();
+        }
+        assert_eq!(c_to_VelopackAsset(c_asset).unwrap().ChunkIndexSHA256, "");
+        unsafe { free_VelopackAsset(c_asset) };
+    }
+
+    #[test]
     fn update_info_roundtrip_with_notes() {
         let update = velopack::UpdateInfo {
             TargetFullRelease: velopack::VelopackAsset {
@@ -861,9 +943,8 @@ mod tests {
                 Size: 5000,
                 NotesMarkdown: "## v3 notes".to_string(),
                 NotesHtml: "<h2>v3 notes</h2>".to_string(),
+                ..Default::default()
             },
-            BaseRelease: None,
-            DeltasToTarget: Vec::new(),
             IsDowngrade: false,
         };
 
@@ -873,8 +954,6 @@ mod tests {
         let roundtripped = c_to_UpdateInfo(c_update).unwrap();
         assert_eq!(roundtripped.TargetFullRelease.NotesMarkdown, "## v3 notes");
         assert_eq!(roundtripped.TargetFullRelease.NotesHtml, "<h2>v3 notes</h2>");
-        assert!(roundtripped.BaseRelease.is_none());
-        assert!(roundtripped.DeltasToTarget.is_empty());
 
         unsafe { free_UpdateInfo(c_update) };
     }

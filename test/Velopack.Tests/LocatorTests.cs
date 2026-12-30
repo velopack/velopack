@@ -1,5 +1,8 @@
+using System.Text;
 using Velopack.Core;
 using Velopack.Locators;
+using Velopack.NuGet;
+using Velopack.Staging;
 using Velopack.Util;
 
 namespace Velopack.Tests;
@@ -105,5 +108,67 @@ public class LocatorTests
         public uint GetCurrentProcessId() => 1234;
         public void StartProcess(string exePath, IEnumerable<string> args, string workDir, bool showWindow) => throw new NotSupportedException();
         public void Exit(int exitCode) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void WindowsLocatorOnlyReadsTheInstall()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
+        using var logger = _output.BuildLoggerFor<LocatorTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var rootDir);
+        var exePath = WriteInstall(rootDir, ManifestWithNotes);
+
+        var locator = new WindowsVelopackLocator(new FakeProcess(exePath), logger.ToVelopackLogger());
+
+        Assert.Equal(Path.Combine(rootDir, "Update.exe"), locator.UpdateExePath);
+        Assert.Equal(StorePaths.GetDefaultStoreDir(), locator.PackagesDir);
+        Assert.Equal([Path.Combine(rootDir, "current")], Directory.GetDirectories(rootDir));
+    }
+
+    [Theory]
+    [InlineData("My.App-1", true)]
+    [InlineData("My App", true)]
+    [InlineData("..App", true)]
+    [InlineData("", false)]
+    [InlineData(".", false)]
+    [InlineData("..", false)]
+    [InlineData("...", false)]
+    [InlineData("a/b", false)]
+    [InlineData("/a", false)]
+    [InlineData("a\\b", false)]
+    [InlineData("C:a", false)]
+    public void PackageIdIsAPlainName(string id, bool valid)
+    {
+        using var _1 = TempUtil.GetTempDirectory(out var dir);
+        var file = Path.Combine(dir, CoreUtil.SpecVersionFileName);
+        File.WriteAllText(file, $"<package><metadata><id>{id}</id><version>1.0.0</version></metadata></package>");
+        Assert.Equal(valid, PackageManifest.TryParseFromFile(file, out var manifest));
+        if (valid) Assert.Equal(id, manifest!.Id);
+    }
+
+    [Fact]
+    public void StagedUserIdIsTakenOverFromTheOldPackagesDirectory()
+    {
+        using var logger = _output.BuildLoggerFor<LocatorTests>();
+        using var _1 = TempUtil.GetTempDirectory(out var store);
+        var locator = new TestVelopackLocator("MyCoolApp", "1.0.0", store, logger.ToVelopackLogger());
+        var file = Path.Combine(store, "apps", "MyCoolApp", ".betaId");
+
+        // earlier versions wrote it with a byte order mark
+        var id = Guid.NewGuid();
+        File.WriteAllText(Path.Combine(store, ".betaId"), id.ToString("N"), Encoding.UTF8);
+        Assert.Equal(id, locator.GetOrCreateStagedUserId());
+        Assert.Equal(Encoding.ASCII.GetBytes(id.ToString("N")), File.ReadAllBytes(file));
+
+        // the old one does not count any more
+        File.WriteAllText(Path.Combine(store, ".betaId"), Guid.NewGuid().ToString("N"));
+        File.WriteAllText(file, id + "\n");
+        Assert.Equal(id, locator.GetOrCreateStagedUserId());
+
+        File.Delete(file);
+        File.Delete(Path.Combine(store, ".betaId"));
+        var created = locator.GetOrCreateStagedUserId();
+        Assert.NotNull(created);
+        Assert.Equal(created, locator.GetOrCreateStagedUserId());
     }
 }

@@ -83,12 +83,26 @@ namespace Velopack.Sources
 
             if (localFile is null) throw new ArgumentNullException(nameof(localFile));
 
-            Uri sourceBaseUri = HttpUtil.EnsureTrailingSlash(BaseUri);
-
-            Uri downloadUri = new(sourceBaseUri, $"v1.0/download/{velopackRelease.Id}");
-
+            Uri downloadUri = GetDownloadUri(velopackRelease);
             logger.LogInformation($"Downloading '{releaseEntry.FileName}' from '{downloadUri}'.");
             await Downloader.DownloadFile(downloadUri.AbsoluteUri, localFile, progress, cancelToken: cancelToken).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public Task<byte[]> DownloadReleaseEntryRange(IVelopackLogger logger, VelopackAsset releaseEntry, long offset, int length,
+            CancellationToken cancelToken = default)
+        {
+            if (releaseEntry is not VelopackFlowReleaseAsset velopackRelease) {
+                throw new NotSupportedException($"Only a {nameof(VelopackFlowReleaseAsset)} can be downloaded.");
+            }
+
+            return Downloader.DownloadRange(GetDownloadUri(velopackRelease).AbsoluteUri, offset, length, cancelToken: cancelToken);
+        }
+
+        private Uri GetDownloadUri(VelopackFlowReleaseAsset velopackRelease)
+        {
+            Uri sourceBaseUri = HttpUtil.EnsureTrailingSlash(BaseUri);
+            return new(sourceBaseUri, $"v1.0/download/{velopackRelease.Id}");
         }
     }
 

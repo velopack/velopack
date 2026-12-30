@@ -29,9 +29,6 @@ namespace Velopack.Locators
         public override SemanticVersion? CurrentlyInstalledVersion { get; }
 
         /// <inheritdoc />
-        public override string? PackagesDir { get; }
-
-        /// <inheritdoc />
         public override bool IsPortable => RootAppDir != null && File.Exists(Path.Combine(RootAppDir, ".portable"));
 
         /// <inheritdoc />
@@ -126,38 +123,6 @@ namespace Velopack.Locators
                     AppUserModelId = !string.IsNullOrEmpty(manifest.ShortcutAumid)
                         ? manifest.ShortcutAumid
                         : CoreUtil.GetAppUserModelId(manifest.Id!);
-                }
-            }
-
-            // Determine packages directory using simple writability test
-            if (RootAppDir != null) {
-                if (PathUtil.IsDirectoryWritable(RootAppDir)) {
-                    PackagesDir = CreateSubDirIfDoesNotExist(RootAppDir, "packages");
-                    initLog.Info($"Root directory is writable, using packages directory: {PackagesDir}");
-                } else {
-                    var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                    if (!string.IsNullOrEmpty(localAppData) && !string.IsNullOrEmpty(AppId)) {
-                        var fallbackBase = Path.Combine(localAppData, AppId);
-                        Directory.CreateDirectory(fallbackBase);
-                        PackagesDir = Path.Combine(fallbackBase, "packages");
-                        Directory.CreateDirectory(PackagesDir);
-                        UpdateExePath = Path.Combine(fallbackBase, "Update.exe");
-                        initLog.Info($"Root directory is not writable, using fallback directory: {fallbackBase}");
-
-                        // If the fallback Update.exe doesn't exist yet (e.g. first launch after MSI install),
-                        // copy it from the root directory so UpdateExePath always points to an existing file.
-                        var rootUpdateExe = Path.Combine(RootAppDir, "Update.exe");
-                        if (!File.Exists(UpdateExePath) && File.Exists(rootUpdateExe)) {
-                            try {
-                                File.Copy(rootUpdateExe, UpdateExePath);
-                                initLog.Info($"Copied Update.exe from root to fallback: {UpdateExePath}");
-                            } catch (Exception ex) {
-                                initLog.Error($"Failed to copy Update.exe to fallback path: {ex.Message}");
-                            }
-                        }
-                    } else {
-                        initLog.Error("Root directory is not writable and LocalAppData is unavailable. Updates may not work correctly.");
-                    }
                 }
             }
 

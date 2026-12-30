@@ -1,8 +1,7 @@
 use crate::Error;
-use rand::distr::{Alphanumeric, SampleString};
 use sha2::Digest;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Read, Write};
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -33,11 +32,8 @@ where
     op()
 }
 
-pub fn random_string(len: usize) -> String {
-    Alphanumeric.sample_string(&mut rand::rng(), len)
-}
-
-fn to_hex(bytes: &[u8]) -> String {
+/// The bytes as uppercase hex.
+pub fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
         use std::fmt::Write;
         write!(s, "{:02X}", b).unwrap();
@@ -69,24 +65,25 @@ pub fn calculate_sha1_sha256<P: AsRef<Path>>(file: P) -> Result<(String, String)
     Ok((sha1_hash, sha256_hash))
 }
 
-#[cfg(target_os = "windows")]
-pub fn is_directory_writable<P1: AsRef<Path>>(path: P1) -> bool {
-    use std::os::windows::fs::OpenOptionsExt;
-    let path = path.as_ref();
-    let path = path.join(".velopack_dir_test");
-    let result = std::fs::File::options()
-        .create(true)
-        .truncate(true)
+/// Replaces the file at `path` with `contents` so that a crash leaves either the old or the new file: the contents are
+/// written to a sibling with a unique name, flushed to disk and renamed over `path`.
+pub fn replace_file(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let mut sibling = path.as_os_str().to_owned();
+    sibling.push(format!(".{}", uuid::Uuid::new_v4().simple()));
+    let written = File::options()
         .write(true)
-        .custom_flags(0x04000000) // FILE_FLAG_DELETE_ON_CLOSE
-        .open(&path);
-
-    if let Err(e) = result {
-        warn!("Failed to open directory for writing {:?}: {}", path, e);
-        return false;
+        .create_new(true)
+        .open(&sibling)
+        .and_then(|mut file| {
+            file.write_all(contents)?;
+            file.sync_all()
+        })
+        // on Windows the rename fails while another process reads the file
+        .and_then(|()| retry_io(|| std::fs::rename(&sibling, path)));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&sibling);
     }
-
-    result.is_ok()
+    written
 }
 
 /// Check if a path is a subdirectory of a parent directory
@@ -189,14 +186,18 @@ fn is_plain_win32_name(name: &str) -> bool {
     !RESERVED.contains(&stem.as_str()) && !is_numbered_device
 }
 
-/// Reduces an asset's FileName from a release feed to a name that is safe to store directly in the packages
-/// directory. Only the last path segment is kept, so `1.2.0/App-1.2.0-full.nupkg`,
+/// Reduces an asset's FileName from a release feed to a name that is safe to store directly in a folder of
+/// Velopack. Only the last path segment is kept, so `1.2.0/App-1.2.0-full.nupkg`,
 /// `https://cdn.example.com/App-1.2.0-full.nupkg` and `../../App-1.2.0-full.nupkg` all become
-/// `App-1.2.0-full.nupkg`, and characters the OS does not allow in file names are replaced with `_`.
+/// `App-1.2.0-full.nupkg`, and characters the OS does not allow in file names are replaced with `_`. What is left is
+/// always the name of a file: `_` for nothing, `.` and `..`.
 /// This mirrors `PathUtil.GetSafeFilename` in the C# library (`Path.GetFileName` followed by
 /// `Path.GetInvalidFileNameChars` replacement) so that both libraries pick the same local file for an asset.
 pub fn get_safe_filename(file_name: &str) -> String {
     let name = file_name.rsplit(is_path_separator).next().unwrap_or("");
+    if matches!(name, "" | "." | "..") {
+        return "_".to_owned();
+    }
     name.chars()
         .map(|c| {
             if is_invalid_filename_char(c) {
@@ -262,9 +263,28 @@ mod tests {
     }
 
     #[test]
+    fn test_replace_file_leaves_only_the_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.json");
+        replace_file(&path, b"first").unwrap();
+        replace_file(&path, b"second").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"second");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        let missing_dir = dir.path().join("missing").join("file.json");
+        assert!(replace_file(&missing_dir, b"x").is_err());
+    }
+
+    #[test]
     fn test_get_safe_filename_keeps_plain_names() {
         assert_eq!(get_safe_filename("App-1.0.0-full.nupkg"), "App-1.0.0-full.nupkg");
-        assert_eq!(get_safe_filename(""), "");
+    }
+
+    #[test]
+    fn test_get_safe_filename_is_always_the_name_of_a_file() {
+        for name in ["", ".", "..", "releases/", "a/.", "a/..", "../.."] {
+            assert_eq!(get_safe_filename(name), "_", "{name}");
+        }
     }
 
     #[test]
@@ -275,7 +295,7 @@ mod tests {
             get_safe_filename("https://cdn.example.com/releases/App-1.20.0-full.nupkg"),
             "App-1.20.0-full.nupkg"
         );
-        // and must never be able to escape the packages directory
+        // and must never be able to escape the folder
         assert_eq!(get_safe_filename("../../App-1.20.0-full.nupkg"), "App-1.20.0-full.nupkg");
         assert_eq!(get_safe_filename("/etc/App-1.20.0-full.nupkg"), "App-1.20.0-full.nupkg");
     }

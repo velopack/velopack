@@ -1,16 +1,13 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Runtime.Versioning;
 using System.Xml.Linq;
 using Microsoft.Win32;
 using NuGet.Packaging;
 using Velopack.Core;
-using Velopack.Packaging.Commands;
-using Velopack.Packaging.Compression;
 using Velopack.Packaging.Windows.Commands;
 using Velopack.Util;
-using Velopack.Vpk;
-using Velopack.Vpk.Logging;
 using Velopack.Windows;
 
 using Velopack.TestCommon;
@@ -51,7 +48,7 @@ public class WindowsInstallTests
         // verify the nupkg has correct nuspec mainExe and file layout
         var nupkgPath = Path.Combine(releaseDir, $"{id}-1.0.0-full.nupkg");
         Assert.True(File.Exists(nupkgPath));
-        EasyZip.ExtractZipToDirectory(logger.ToVelopackLogger(), nupkgPath, unzipDir);
+        ZipFile.ExtractToDirectory(nupkgPath, unzipDir);
 
         var nuspecPath = Path.Combine(unzipDir, $"{id}.nuspec");
         var xml = XDocument.Load(nuspecPath);
@@ -91,6 +88,7 @@ public class WindowsInstallTests
         // download and apply update
         WindowsTestHelper.RunCoveredDotnet(appPath, ["download", releaseDir], installDir, logger);
         WindowsTestHelper.RunCoveredDotnet(appPath, ["apply", releaseDir], installDir, logger, exitCode: null);
+        TestHelper.WaitUntilApplied(installDir);
         logger.Info("TEST: v2 applied");
 
         // check v2 is running
@@ -238,172 +236,11 @@ public class WindowsInstallTests
             Assert.Equal("OnRestarted: 2.0.0,test,args !!", TestHelper.ReadAllTextShared(restartedPath).Trim());
         });
 
-        var logFile = WindowsTestHelper.GetLogFilePath(id);
+        var logFile = TestHelper.GetUpdaterLogPath(id);
         logger.Info("TEST: update log output - " + Environment.NewLine + WindowsTestHelper.ReadFileWithRetry(logFile, logger));
 
         var updatePath = Path.Combine(installDir, "Update.exe");
         WindowsTestHelper.RunNoCoverage(updatePath, ["--silent", "--uninstall"], Environment.CurrentDirectory, logger);
-    }
-}
-
-// Auto-update and delta-update end-to-end tests.
-[SupportedOSPlatform("windows")]
-public class WindowsUpdateTests
-{
-    private readonly ITestOutputHelper _output;
-
-    public WindowsUpdateTests(ITestOutputHelper output)
-    {
-        _output = output;
-    }
-
-    [Theory]
-    [InlineData("csharp")]
-    [InlineData("rust")]
-    public async Task TestAppAutoUpdatesWhenLocalIsAvailable(string variant)
-    {
-        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
-        using var logger = _output.BuildLoggerFor<WindowsPackTests>();
-        using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
-        using var _2 = TempUtil.GetTempDirectory(out var installDir);
-        string id = $"WinAutoUpdate-{variant}";
-        var exeName = variant == "rust" ? "testapp.exe" : "TestApp.exe";
-        var appPath = Path.Combine(installDir, "current", exeName);
-
-        // pack v1
-        await WindowsPackTests.PackTestAppVariant(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
-
-        // install app
-        var setupPath1 = Path.Combine(releaseDir, $"{id}-win-Setup.exe");
-        WindowsTestHelper.RunNoCoverage(
-            setupPath1,
-            ["--silent", "--installto", installDir],
-            Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-            logger);
-
-        // pack v2
-        await WindowsPackTests.PackTestAppVariant(variant, id, "2.0.0", "version 2 test", releaseDir, logger);
-
-        // move package into local packages dir (installDir is writable, so packages dir is installDir/packages)
-        var fileName = $"{id}-2.0.0-full.nupkg";
-        var mvFrom = Path.Combine(releaseDir, fileName);
-        string packagesPath = Path.Combine(installDir, "packages");
-        Directory.CreateDirectory(packagesPath);
-        var mvTo = Path.Combine(packagesPath, fileName);
-        File.Copy(mvFrom, mvTo, true);
-
-        WindowsTestHelper.RunNoCoverage(appPath, ["--autoupdate"], installDir, logger, exitCode: null);
-
-        // update.exe swaps the app in a separate process; poll until the new version is live
-        TestHelper.WaitUntil(() => {
-            var chk1version = WindowsTestHelper.RunNoCoverage(appPath, ["version"], installDir, logger);
-            Assert.EndsWith(Environment.NewLine + "2.0.0", chk1version);
-        }, pollDelayMs: 1000);
-    }
-
-    [Theory]
-    [InlineData("csharp")]
-    [InlineData("rust")]
-    public async Task TestPackedAppCanDeltaUpdateToLatest(string variant)
-    {
-        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
-        using var logger = _output.BuildLoggerFor<WindowsPackTests>();
-        using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
-        using var _2 = TempUtil.GetTempDirectory(out var installDir);
-        string id = $"WinDeltaTest-{variant}";
-        var exeName = variant == "rust" ? "testapp.exe" : "TestApp.exe";
-        var appPath = Path.Combine(installDir, "current", exeName);
-        string packagesPath = Path.Combine(installDir, "packages");
-        if (Directory.Exists(packagesPath)) {
-            Directory.Delete(packagesPath, true);
-        }
-
-        // the rust testapp is not coverage-instrumented
-        string run(string[] args, int? exitCode = 0) => variant == "csharp"
-            ? WindowsTestHelper.RunCoveredDotnet(appPath, args, installDir, logger, exitCode)
-            : WindowsTestHelper.RunNoCoverage(appPath, args, installDir, logger, exitCode);
-
-        // pack v1
-        await WindowsPackTests.PackTestAppVariant(variant, id, "1.0.0", "version 1 test", releaseDir, logger);
-
-        // install app
-        var setupPath1 = Path.Combine(releaseDir, $"{id}-win-Setup.exe");
-        WindowsTestHelper.RunNoCoverage(
-            setupPath1,
-            ["--silent", "--installto", installDir],
-            Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-            logger);
-
-        // check app installed correctly
-        Assert.True(File.Exists(appPath));
-        if (variant == "csharp") {
-            var argsPath = Path.Combine(installDir, "args.txt");
-            Assert.True(File.Exists(argsPath));
-            var argsContent = TestHelper.ReadAllTextShared(argsPath).Trim();
-            Assert.Equal("OnAfterInstallFastCallback: --veloapp-install 1.0.0", argsContent);
-        }
-
-        logger.Info($"TEST ({variant}): v1 installed");
-
-        // check app output
-        var chk1test = run(["test"]);
-        Assert.EndsWith(Environment.NewLine + "version 1 test", chk1test);
-        var chk1version = run(["version"]);
-        Assert.EndsWith(Environment.NewLine + "1.0.0", chk1version);
-        var chk1check = run(["check", releaseDir]);
-        Assert.EndsWith(Environment.NewLine + "no updates", chk1check);
-        logger.Info($"TEST ({variant}): v1 output verified");
-
-        // pack v2
-        await WindowsPackTests.PackTestAppVariant(variant, id, "2.0.0", "version 2 test", releaseDir, logger);
-
-        // check can find v2 update
-        var chk2check = run(["check", releaseDir]);
-        Assert.EndsWith(Environment.NewLine + "update: 2.0.0", chk2check);
-        logger.Info($"TEST ({variant}): found v2 update");
-
-        // pack v3
-        await WindowsPackTests.PackTestAppVariant(variant, id, "3.0.0", "version 3 test", releaseDir, logger);
-
-        // corrupt the v2/v3 full packages, so the update can only succeed via the
-        // v2/v3 delta packages - a fallback to a full update will fail its checksum
-        TestHelper.CorruptFullPackagesToForceDelta(releaseDir, id, ["2.0.0", "3.0.0"]);
-
-        // perform delta update, check that we get v3
-        // apply should fail if there's not an update downloaded
-        run(["apply", releaseDir], exitCode: -1);
-        run(["download", releaseDir]);
-        run(["apply", releaseDir], exitCode: null);
-        logger.Info($"TEST ({variant}): v3 applied");
-
-        // update.exe swaps the app in a separate process; poll until the new version is live
-        TestHelper.WaitUntil(() => {
-            var chk3version = run(["version"]);
-            Assert.EndsWith(Environment.NewLine + "3.0.0", chk3version);
-        }, pollDelayMs: 1000);
-        var chk3test = run(["test"]);
-        Assert.EndsWith(Environment.NewLine + "version 3 test", chk3test);
-        var ch3check2 = run(["check", releaseDir]);
-        Assert.EndsWith(Environment.NewLine + "no updates", ch3check2);
-        logger.Info($"TEST ({variant}): v3 output verified");
-
-        // print log output
-        var logPath = WindowsTestHelper.GetLogFilePath(id);
-        logger.Info($"TEST ({variant}): log output - " + Environment.NewLine + WindowsTestHelper.ReadFileWithRetry(logPath, logger));
-
-        // check new obsoleted/updated hooks have run
-        if (variant == "csharp") {
-            var argsContentv3 = TestHelper.ReadAllTextShared(Path.Combine(installDir, "args.txt")).Trim();
-            Assert.Contains("--veloapp-install 1.0.0", argsContentv3);
-            Assert.Contains("--veloapp-obsolete 1.0.0", argsContentv3);
-            Assert.Contains("--veloapp-updated 3.0.0", argsContentv3);
-            logger.Info($"TEST ({variant}): hooks verified");
-        }
-
-        // uninstall
-        var updatePath = Path.Combine(installDir, "Update.exe");
-        WindowsTestHelper.RunNoCoverage(updatePath, ["--silent", "--uninstall"], Environment.CurrentDirectory, logger);
-        logger.Info($"TEST ({variant}): uninstalled / complete");
     }
 }
 
@@ -481,7 +318,7 @@ public class WindowsLegacyMigrationTests
         currentDir = Path.Combine(rootDir, "current");
         appExe = Path.Combine(currentDir, "LegacyTestApp.exe");
 
-        string logContents = WindowsTestHelper.ReadFileWithRetry(WindowsTestHelper.GetLogFilePath("LegacyTestApp"), logger);
+        string logContents = WindowsTestHelper.ReadFileWithRetry(TestHelper.GetUpdaterLogPath("LegacyTestApp"), logger);
         logger.Info("Velopack.log:" + Environment.NewLine + logContents);
 
         var chk3version = WindowsTestHelper.RunNoCoverage(appExe, ["version"], currentDir, logger);
@@ -494,7 +331,7 @@ public class WindowsLegacyMigrationTests
     [InlineData("LegacyTestApp-SquirrelWinV2-Setup.exe", "app-1.0.0", "LegacyTestApp.exe")]
     [InlineData("LegacyTestApp-Velopack0084-Setup.exe", "current", "LegacyTestApp.exe")]
     [InlineData("LegacyTestApp-Velopack1298-Setup.exe", "current", "TestApp.exe")]
-    public async Task LegacyAppCanMigrate(string fixture, string origDirName, string initialExeName)
+    public void LegacyAppCanMigrate(string fixture, string origDirName, string initialExeName)
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
         using var logger = _output.BuildLoggerFor<WindowsPackTests>();
@@ -526,18 +363,19 @@ public class WindowsLegacyMigrationTests
             retries: 10,
             retryDelay: 1000);
 
-        using var _1 = TempUtil.GetTempDirectory(out var releaseDir);
-        await WindowsPackTests.PackTestApp("LegacyTestApp", "2.0.0", "hello!", releaseDir, logger);
+        // Setup has started the app. The one with 0.0.84 applies a package by itself when it finds one at its start, with
+        // the updater that is there at that moment, so it has to end before the download begins.
+        TestHelper.WaitUntil(() => File.Open(appExe, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose());
 
-        WindowsTestHelper.RunNoCoverage(appExe, ["download", releaseDir], currentDir, logger, exitCode: 0);
-        WindowsTestHelper.RunNoCoverage(appExe, ["apply", releaseDir], currentDir, logger, exitCode: null);
-
-        logger.Info("TEST: " + DateTime.Now.ToLongTimeString());
+        using var app = new InstalledTestApp("LegacyTestApp", InstalledTestApp.CSharp, ["2.0.0", "3.0.0"], logger, installDir: rootDir);
+        app.Publish(["2.0.0"], realChecksums: true);
+        WindowsTestHelper.RunNoCoverage(appExe, ["download", app.FeedDir], currentDir, logger, exitCode: 0);
+        WindowsTestHelper.RunNoCoverage(appExe, ["apply", app.FeedDir], currentDir, logger, exitCode: null);
 
         // update.exe performs the migration in a separate process; the "restarted" file (written by
         // the app when it detects the squirrel restart) is the last observable step, so poll for
         // the full end state instead of sleeping a fixed amount
-        TestHelper.WaitUntil(
+        app.WithUpdaterLog(() => TestHelper.WaitUntil(
             () => {
                 if (origDirName != "current") {
                     Assert.False(Directory.Exists(Path.Combine(rootDir, origDirName)));
@@ -549,16 +387,92 @@ public class WindowsLegacyMigrationTests
                 Assert.False(Directory.Exists(Path.Combine(rootDir, "staging")));
                 Assert.True(File.Exists(Path.Combine(rootDir, "restarted")));
             },
-            timeoutMs: 60_000);
-        currentDir = Path.Combine(rootDir, "current");
-        appExe = Path.Combine(currentDir, "TestApp.exe");
+            timeoutMs: 60_000));
 
-        var logPath = WindowsTestHelper.GetLogFilePath("LegacyTestApp");
+        var logPath = TestHelper.GetUpdaterLogPath("LegacyTestApp");
         string logContents = WindowsTestHelper.ReadFileWithRetry(logPath, logger);
         logger.Info("Velopack.log:" + Environment.NewLine + logContents);
-        logger.Info("TEST: " + DateTime.Now.ToLongTimeString());
+        app.AssertUpdatedTo("2.0.0");
+        app.AssertNothingLeft();
 
-        var chk3version = WindowsTestHelper.RunNoCoverage(appExe, ["version"], currentDir, logger);
-        Assert.EndsWith(Environment.NewLine + "2.0.0", chk3version);
+        // the next update is made by the new library, from ranges
+        app.Publish(["3.0.0"]);
+        app.Update("3.0.0");
+        app.AssertNothingLeft();
+    }
+
+    /// <summary>
+    /// An app that was built with the 0.0.1298 library, but packed by this vpk and installed by this Setup: no package
+    /// is kept beside it, and its library downloads whole packages and has them applied by the apply command.
+    /// </summary>
+    [Fact]
+    public void AppBuiltWithOldLibraryUpdatesTwiceAfterInstallByNewSetup()
+    {
+        Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
+        using var logger = _output.BuildLoggerFor<WindowsPackTests>();
+
+        // the files of such an app come out of the install that its own Setup makes
+        var legacyRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LegacyTestApp");
+        if (Directory.Exists(legacyRoot)) {
+            IoUtil.Retry(() => IoUtil.DeleteFileOrDirectoryHard(legacyRoot), 10, 1000);
+        }
+
+        var setupPsi = new ProcessStartInfo(PathHelper.GetFixture("LegacyTestApp-Velopack1298-Setup.exe")) { UseShellExecute = false };
+        setupPsi.ArgumentList.Add("--silent");
+        setupPsi.Environment["__COMPAT_LAYER"] = "RunAsInvoker";
+        Process.Start(setupPsi)!.WaitForExit();
+        var legacyCurrent = Path.Combine(legacyRoot, "current");
+        IoUtil.Retry(() => Assert.True(File.Exists(Path.Combine(legacyCurrent, "TestApp.exe"))), retries: 10, retryDelay: 1000);
+
+        using var _1 = TempUtil.GetTempDirectory(out var packDir);
+        using var _2 = TempUtil.GetTempDirectory(out var releaseDir);
+        using var _3 = TempUtil.GetTempDirectory(out var installDir);
+        Velopack.Packaging.FileUtil.CopyDirectoryContents(legacyCurrent, packDir);
+        File.Delete(Path.Combine(packDir, "sq.version"));
+
+        const string id = "OldLibraryNewSetup";
+        void Pack(string version)
+        {
+            var options = new WindowsPackOptions {
+                EntryExecutableName = "TestApp.exe",
+                ReleaseDir = new DirectoryInfo(releaseDir),
+                PackId = id,
+                PackVersion = version,
+                TargetRuntime = RID.Parse("win-x64"),
+                PackDirectory = packDir,
+                NoPortable = true,
+            };
+            WindowsTestHelper.GetPackRunner(logger).Run(options).GetAwaiterResult();
+        }
+
+        Pack("1.0.0");
+        WindowsTestHelper.RunNoCoverage(
+            Path.Combine(releaseDir, $"{id}-win-Setup.exe"),
+            ["--silent", "--installto", installDir],
+            Environment.CurrentDirectory,
+            logger);
+        var appExe = Path.Combine(installDir, "current", "TestApp.exe");
+        var updateExe = Path.Combine(installDir, "Update.exe");
+        Assert.True(File.Exists(appExe));
+        Assert.Empty(Directory.GetFiles(installDir, "*.nupkg", SearchOption.AllDirectories));
+
+        foreach (var version in new[] { "2.0.0", "3.0.0" }) {
+            Pack(version);
+            WindowsTestHelper.RunNoCoverage(appExe, ["download", releaseDir], installDir, logger, exitCode: 0);
+            WindowsTestHelper.RunNoCoverage(appExe, ["apply", releaseDir], installDir, logger, exitCode: null);
+
+            // update.exe swaps the app in a separate process; poll until the new version is live
+            var manifest = Path.Combine(installDir, "current", "sq.version");
+            TestHelper.WaitUntil(
+                () => Assert.Contains($"<version>{version}</version>", TestHelper.ReadAllTextShared(manifest)),
+                timeoutMs: 60_000,
+                pollDelayMs: 1000);
+            // it cleans up after it has started the app again, and the next download replaces it: wait until it has ended
+            TestHelper.WaitUntil(() => File.Open(updateExe, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose());
+            Assert.Empty(Directory.GetDirectories(installDir, ".velopack-*"));
+            logger.Info($"TEST: updated to {version}");
+        }
+
+        WindowsTestHelper.RunNoCoverage(updateExe, ["--silent", "--uninstall"], Environment.CurrentDirectory, logger);
     }
 }

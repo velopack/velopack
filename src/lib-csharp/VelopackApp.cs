@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Velopack.Locators;
 using Velopack.Logging;
+using Velopack.Staging;
 using Velopack.Util;
 
 namespace Velopack
@@ -231,41 +232,33 @@ namespace Velopack
 
             var firstrun = !String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOPACK_FIRSTRUN"));
             var restarted = !String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOPACK_RESTART"));
-            var localPackages = locator.GetLocalPackages();
-            var latestLocal = locator.GetLatestLocalFullPackage();
 
             Environment.SetEnvironmentVariable("VELOPACK_FIRSTRUN", null);
             Environment.SetEnvironmentVariable("VELOPACK_RESTART", null);
 
             // if we've not just been restarted via Velopack apply, and there is a local update available,
             // we should install it first.
-            if (latestLocal != null && latestLocal.Version > myVersion) {
-                log.Info($"Launching app is out-dated. Current: {myVersion}, Newest Local Available: {latestLocal.Version}");
-                if (!restarted && _autoApply) {
-                    log.Info("Auto apply is true, so restarting to apply update...");
-                    UpdateExe.Apply(locator, latestLocal, false, locator.Process.GetCurrentProcessId(), true, args);
-                    locator.Process.Exit(0);
-                } else {
+            try {
+                UpdateExe.EnsureExecutable(locator);
+                var legacy = new LegacyUpdater(locator);
+                var pending = PendingUpdate.Find(locator)?.Asset ?? legacy.FindPending();
+                if (pending != null && pending.Version > myVersion) {
+                    log.Info($"Launching app is out-dated. Current: {myVersion}, Newest Local Available: {pending.Version}");
+                    if (!restarted && _autoApply) {
+                        log.Info("Auto apply is true, so restarting to apply update...");
+                        UpdateExe.Apply(locator, pending, false, locator.Process.GetCurrentProcessId(), true, args);
+                        locator.Process.Exit(0);
+                        return;
+                    }
+
                     log.Info("Pre-condition failed, we will not restart to apply updates. (restarted: " + restarted + ", autoApply: " + _autoApply + ")");
                 }
-            }
 
-            // clean up old versions of the app
-            var pkgPath = locator.PackagesDir;
-            if (pkgPath != null) {
-                foreach (var package in localPackages) {
-                    if (package.Type == VelopackAssetType.Full && (package.Version == latestLocal?.Version || package.Version == myVersion)) {
-                        continue;
-                    }
-
-                    try {
-                        log.Info("Removing old package: " + package.FileName);
-                        var p = Path.Combine(pkgPath, package.FileName);
-                        File.Delete(p);
-                    } catch (Exception ex) {
-                        log.Error(ex, $"Failed to remove old package '{package.FileName}'");
-                    }
-                }
+                legacy.CleanUp();
+                UpdateExe.SweepIfDue(locator, firstrun);
+            } catch (Exception ex) {
+                // the app starts whatever is wrong with its updates
+                log.Error(ex, "Failed to apply or clean up the updates of this app.");
             }
 
             // run non-exiting user hooks

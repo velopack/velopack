@@ -11,6 +11,21 @@
 #include <stdlib.h>
 
 /**
+ * Result of `vpkc_download_range_delegate_t`: the buffer holds the range.
+ */
+#define VPKC_RANGE_OK 0
+
+/**
+ * Result of `vpkc_download_range_delegate_t`: the download failed, and Velopack tries again.
+ */
+#define VPKC_RANGE_FAILED 1
+
+/**
+ * Result of `vpkc_download_range_delegate_t`: the source cannot download ranges, so the whole package is downloaded.
+ */
+#define VPKC_RANGE_NOT_SUPPORTED 2
+
+/**
  * The result of a call to check for updates. This can indicate that an update is available, or that an error occurred.
  */
 enum vpkc_update_check_t
@@ -64,7 +79,7 @@ typedef struct vpkc_http_options_t {
   size_t HeadersCount;
   /**
    * Timeout applied to the entire request (connection + transfer), in milliseconds.
-   * The default of 0 means requests never time out.
+   * The default of 0 means a request may take any time as long as it keeps receiving data.
    */
   uint64_t TimeoutMilliseconds;
 } vpkc_http_options_t;
@@ -92,7 +107,7 @@ typedef struct vpkc_asset_t {
    */
   char *Version;
   /**
-   * The type of asset (eg. "Full" or "Delta").
+   * The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2.
    */
   char *Type;
   /**
@@ -119,6 +134,18 @@ typedef struct vpkc_asset_t {
    * The release notes in HTML format, transformed from Markdown when packaging the release. This may be an empty string.
    */
   char *NotesHtml;
+  /**
+   * The byte offset of the chunk index trailer inside the package, or 0 if the package has no chunk index.
+   */
+  uint64_t ChunkIndexOffset;
+  /**
+   * The byte length of the chunk index trailer inside the package, or 0 if the package has no chunk index.
+   */
+  uint64_t ChunkIndexLength;
+  /**
+   * The SHA256 checksum (uppercase hex) of the chunk index trailer, or an empty string if the package has no chunk index.
+   */
+  char *ChunkIndexSHA256;
 } vpkc_asset_t;
 
 /**
@@ -131,6 +158,24 @@ typedef bool (*vpkc_download_asset_delegate_t)(void *p_user_data,
                                                const struct vpkc_asset_t *p_asset,
                                                const char *psz_local_path,
                                                size_t progress_callback_id);
+
+/**
+ * User delegate for downloading a part of an asset file. It fills `p_buffer` with `cb_buffer` bytes of the asset,
+ * starting at `offset`, and returns `VPKC_RANGE_OK`. An update downloads only the parts of a package that the
+ * installed version does not have, if the source can do this.
+ * - This is one plain request for exactly these bytes, without retry, resume or checksum: Velopack tries again,
+ *   and every byte is verified before it is used.
+ * - It is called from up to 4 threads at once.
+ * - A call asks for at most 1 MiB, or for one part of the package that is larger (at most 64 MiB).
+ * - `VPKC_RANGE_NOT_SUPPORTED` means that this source cannot download ranges: the whole package is then downloaded
+ *   with `vpkc_download_asset_delegate_t`. `VPKC_RANGE_FAILED` is a failure, after which the call is made again.
+ * - A request that the server lets hang must fail by itself: no timeout is set around this delegate.
+ */
+typedef int32_t (*vpkc_download_range_delegate_t)(void *p_user_data,
+                                                  const struct vpkc_asset_t *p_asset,
+                                                  uint64_t offset,
+                                                  uint8_t *p_buffer,
+                                                  size_t cb_buffer);
 
 /**
  * Options to customise the behaviour of UpdateManager.
@@ -153,11 +198,6 @@ typedef struct vpkc_update_options_t {
    * without having to reinstall the application.
    */
   char *ExplicitChannel;
-  /**
-   * Sets the maximum number of deltas to consider before falling back to a full update.
-   * The default is 10. Set to a negative number (eg. -1) to disable deltas.
-   */
-  int32_t MaximumDeltasBeforeFallback;
 } vpkc_update_options_t;
 
 /**
@@ -173,7 +213,7 @@ typedef struct vpkc_locator_config_t {
    */
   char *UpdateExePath;
   /**
-   * The path to the packages' directory.
+   * The directory where Velopack keeps the state of the updates of this user. Empty means the default one.
    */
   char *PackagesDir;
   /**
@@ -204,21 +244,7 @@ typedef struct vpkc_update_info_t {
    */
   struct vpkc_asset_t *TargetFullRelease;
   /**
-   * The base release that this update is based on. This is only available if the update is a delta update.
-   */
-  struct vpkc_asset_t *BaseRelease;
-  /**
-   * The list of delta updates that can be applied to the base version to get to the target version.
-   */
-  struct vpkc_asset_t **DeltasToTarget;
-  /**
-   * The number of elements in the DeltasToTarget array.
-   */
-  size_t DeltasToTargetCount;
-  /**
    * True if the update is a version downgrade or lateral move (such as when switching channels to the same version number).
-   * In this case, only full updates are allowed, and any local packages on disk newer than the downloaded version will be
-   * deleted.
    */
   bool IsDowngrade;
 } vpkc_update_info_t;
@@ -313,6 +339,7 @@ vpkc_update_source_t *vpkc_new_source_velopack_flow(const char *psz_base_uri);
  * for the lifetime of any UpdateManager's that use this source. You should call `vpkc_free_source` to free the source,
  * but note that if the source is still in use by an UpdateManager, it will not be freed until the UpdateManager is freed.
  * Therefore to avoid possible issues, it is recommended to create this type of source once for the lifetime of your application.
+ * A source created with this function always downloads whole packages; see `vpkc_new_source_custom_callback_with_range`.
  * @param cb_release_feed A callback to fetch the release feed.
  * @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
  * @param cb_download_entry A callback to download an asset.
@@ -323,6 +350,22 @@ vpkc_update_source_t *vpkc_new_source_custom_callback(vpkc_release_feed_delegate
                                                       vpkc_free_release_feed_t cb_free_release_feed,
                                                       vpkc_download_asset_delegate_t cb_download_entry,
                                                       void *p_user_data);
+
+/**
+ * Create a new _CUSTOM_ update source like `vpkc_new_source_custom_callback`, with one more callback that downloads
+ * a part of an asset. With it, an update downloads only the parts of a package that the installed version does not have.
+ * @param cb_release_feed A callback to fetch the release feed.
+ * @param cb_free_release_feed A callback to free the memory allocated by `cb_release_feed`.
+ * @param cb_download_entry A callback to download an asset.
+ * @param cb_download_range A callback to download a part of an asset, or null if the source always downloads whole packages.
+ * @param p_user_data Optional user data to be passed to the callbacks.
+ * @returns A new vpkc_update_source_t instance, or null on error. If null, the error will be available via `vpkc_get_last_error`.
+ */
+vpkc_update_source_t *vpkc_new_source_custom_callback_with_range(vpkc_release_feed_delegate_t cb_release_feed,
+                                                                 vpkc_free_release_feed_t cb_free_release_feed,
+                                                                 vpkc_download_asset_delegate_t cb_download_entry,
+                                                                 vpkc_download_range_delegate_t cb_download_range,
+                                                                 void *p_user_data);
 
 /**
  * Sends a progress update to the callback with the specified ID. This is used by custom
@@ -441,7 +484,7 @@ bool vpkc_update_pending_restart(vpkc_update_manager_t *p_manager, struct vpkc_a
 
 /**
  * Checks for updates. If there are updates available, this method will return an
- * UpdateInfo object containing the latest available release, and any delta updates that can be applied if they are available.
+ * UpdateInfo object containing the latest available release.
  * @param p_manager The update manager instance.
  * @param p_update A pointer to where the new vpkc_update_info_t* instance will be stored if an update is available.
  * @returns A `vpkc_update_check_t` value indicating the result of the check. If an update is available, the value will be `HasUpdate` and `p_update` will be populated.
@@ -450,12 +493,9 @@ vpkc_update_check_t vpkc_check_for_updates(vpkc_update_manager_t *p_manager,
                                            struct vpkc_update_info_t **p_update);
 
 /**
- * Downloads the specified updates to the local app packages directory. Progress is reported back to the caller via an optional callback.
+ * Downloads the specified update and prepares it, so that applying it only has to swap the app. Progress is reported back to the
+ * caller via an optional callback.
  * This function will acquire a global update lock so may fail if there is already another update operation in progress.
- * - If the update contains delta packages and the delta feature is enabled
- *   this method will attempt to unpack and prepare them.
- * - If there is no delta update available, or there is an error preparing delta
- *   packages, this method will fall back to downloading the full version of the update.
  * @param p_manager The update manager instance.
  * @param p_update The update info object from `vpkc_check_for_updates`.
  * @param cb_progress An optional callback to report download progress (0-100).

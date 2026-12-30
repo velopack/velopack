@@ -23,6 +23,7 @@ name = "velopack"
 path = "src/lib.rs"
 
 [dev-dependencies]
+flate2.workspace = true
 tempfile.workspace = true
 
 [dependencies]
@@ -39,9 +40,6 @@ serde.workspace = true
 serde_json.workspace = true
 zip.workspace = true
 thiserror.workspace = true
-lazy_static.workspace = true
-regex.workspace = true
-normpath.workspace = true
 bitflags.workspace = true
 rand.workspace = true
 sha1.workspace = true

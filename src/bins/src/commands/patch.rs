@@ -51,6 +51,8 @@ fn fio_highbit64(v: u64) -> u32 {
     count
 }
 
+/// The `patch` command, for apps with a library before v2: these rebuild a full package from the one they have and the
+/// `-delta.nupkg` files that an older vpk made.
 pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
     old_file: P1,
     delta_files: Vec<&PathBuf>,
@@ -104,7 +106,6 @@ pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
                 // copied into the output package as if it were a new file.
                 if file_name_str.ends_with(".zsdiff") || file_name_str.ends_with(".diff") || file_name_str.ends_with(".bsdiff") {
                     let file_without_extension = relative_path.with_extension("");
-                    // let shasum_path = delta_dir.join(relative_path).with_extension("shasum");
                     let old_file_path = work_dir.join(&file_without_extension);
                     let patch_file_path = delta_dir.join(relative_path);
                     let output_file_path = delta_dir.join(&file_without_extension);
@@ -156,7 +157,7 @@ pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
         }
     }
 
-    info!("All delta patches applied. Asembling output package at: {:?}", output_file);
+    info!("All delta patches applied. Assembling output package at: {:?}", output_file);
 
     fastzip::compress_directory(&work_dir, &output_file)?;
 
@@ -167,26 +168,3 @@ pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
     );
     Ok(())
 }
-
-// NOTE: this is some code to do checksum verification, but it is not being used
-// by the current implementation because zstd patching already has checksum verification
-//
-// let actual_checksum = get_sha1(&output_file_path);
-// let expected_checksum = load_release_entry_shasum(&shasum_path)?;
-//
-// if !actual_checksum.eq_ignore_ascii_case(&expected_checksum) {
-//     bail!("Checksum mismatch for: {:?}. Expected: {}, Actual: {}", relative_path, expected_checksum, actual_checksum);
-// }
-// fn load_release_entry_shasum(file: &PathBuf) -> Result<String> {
-//     let raw_text = fs::read_to_string(file)?.trim().to_string();
-//     let first_word = raw_text.splitn(2, ' ').next().unwrap();
-//     let cleaned = first_word.trim().trim_matches(|c: char| !c.is_ascii_hexdigit());
-//     Ok(cleaned.to_string())
-// }
-//
-// fn get_sha1(file: &PathBuf) -> String {
-//     let file_bytes = fs::read(file).unwrap();
-//     let mut sha1 = sha1_smol::Sha1::new();
-//     sha1.update(&file_bytes);
-//     sha1.digest().to_string()
-// }

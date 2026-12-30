@@ -42,6 +42,8 @@ public class UtilityTests
     [InlineData("C:\\AnAppTwo", "C:\\AnApp\\sub\\dir\\file.exe", false)]
     [InlineData("C:\\AnAppTwo\\", "C:\\AnApp\\sub\\dir\\file.exe", false)]
     [InlineData("AnAppThree", "AnAppThree\\file.exe", true)]
+    [InlineData("\\\\wsl$\\Ubuntu\\app", "\\\\wsl$\\Ubuntu\\app\\file.exe", true)]
+    [InlineData("\\\\?\\C:\\AnApp", "\\\\?\\C:\\AnApp\\file.exe", true)]
     public void FileIsInDirectory(string directory, string file, bool isIn)
     {
         Assert.SkipUnless(VelopackRuntimeInfo.IsWindows, "Windows only");
@@ -55,6 +57,10 @@ public class UtilityTests
     [InlineData("https://cdn.example.com/releases/App-1.20.0-full.nupkg", "App-1.20.0-full.nupkg")]
     [InlineData("../../App-1.20.0-full.nupkg", "App-1.20.0-full.nupkg")]
     [InlineData("/etc/App-1.20.0-full.nupkg", "App-1.20.0-full.nupkg")]
+    [InlineData("", "_")]
+    [InlineData(".", "_")]
+    [InlineData("a/..", "_")]
+    [InlineData("releases/", "_")]
     public void SafeFilenameKeepsOnlyTheLastSegment(string input, string expected)
     {
         // the rust library's misc::get_safe_filename must agree with this, both store assets by this name

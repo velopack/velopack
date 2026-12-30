@@ -42,5 +42,33 @@ namespace Velopack.Sources
         /// <param name="logger">The logger to use for any diagnostic messages.</param>
         /// <param name="cancelToken">A token to use to cancel the request.</param>
         Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default);
+
+        /// <summary>
+        /// Download a part of the specified <see cref="VelopackAsset"/>: exactly <paramref name="length"/> bytes, starting at
+        /// <paramref name="offset"/>. With this method an update downloads only what differs from the installed app; without it,
+        /// the whole package is downloaded with
+        /// <see cref="DownloadReleaseEntry(IVelopackLogger, VelopackAsset, string, Action{int}, CancellationToken)"/>.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>Make one plain request, without retries, resuming or checksums: the caller tries a failed call again, and every
+        /// byte is verified later.</item>
+        /// <item>The method is called from up to 4 threads at once.</item>
+        /// <item>A call asks for at most 1 MiB, except for a part that cannot be split (at most 64 MiB).</item>
+        /// <item>Throw <see cref="NotSupportedException"/> or <see cref="NotImplementedException"/> when the source has no ranges.
+        /// Another number of bytes than <paramref name="length"/> means the same (for example a server that sent the whole file).
+        /// Any other exception is a failure, and the call is tried again.</item>
+        /// <item>An <see cref="OperationCanceledException"/> cancels the update only if <paramref name="cancelToken"/> was
+        /// cancelled, otherwise it is a failure.</item>
+        /// <item>A request that the server leaves hanging must fail by itself: the caller sets no time limit.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="logger">The logger to use for any diagnostic messages.</param>
+        /// <param name="releaseEntry">The release to download from.</param>
+        /// <param name="offset">The position of the first byte in the package.</param>
+        /// <param name="length">The number of bytes.</param>
+        /// <param name="cancelToken">A token to use to cancel the request.</param>
+        Task<byte[]> DownloadReleaseEntryRange(IVelopackLogger logger, VelopackAsset releaseEntry, long offset, int length,
+            CancellationToken cancelToken = default);
     }
 }

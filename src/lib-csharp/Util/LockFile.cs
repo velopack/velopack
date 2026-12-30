@@ -2,150 +2,93 @@
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
-using System.Threading;
 using System.Threading.Tasks;
 using Velopack.Exceptions;
 
 namespace Velopack.Util
 {
-    internal class LockFile : IDisposable
+    /// <summary>
+    /// An exclusive lock on a file, which keeps other processes and other holders in this process out.
+    /// Disposing releases the lock, it does not delete the file.
+    /// </summary>
+    internal sealed class LockFile : IDisposable
     {
-        public bool IsLocked { get; private set; }
+        public bool IsLocked => _fileStream != null;
 
-        private readonly SemaphoreSlim _semaphore = new(1, 1);
         private readonly string _filePath;
         private FileStream? _fileStream;
-        private int _fileDescriptor = -1;
 
         public LockFile(string path)
         {
             _filePath = path;
         }
 
+        /// <summary>
+        /// Acquires the lock, retrying for about a second while it is held.
+        /// </summary>
         public async Task LockAsync()
+        {
+            try {
+                await IoUtil.RetryAsync(
+                    () => {
+                        Lock();
+                        return Task.CompletedTask;
+                    }).ConfigureAwait(false);
+            } catch (Exception ex) {
+                throw new AcquireLockFailedException(ex);
+            }
+        }
+
+        /// <summary>
+        /// Tries to acquire the lock once, without retrying. Returns false when it is held.
+        /// </summary>
+        public bool TryLock()
+        {
+            try {
+                Lock();
+                return true;
+            } catch (Exception) {
+                return false;
+            }
+        }
+
+        private void Lock()
         {
             if (IsLocked) {
                 return;
             }
 
+            var stream = new FileStream(_filePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 1);
             try {
-                await _semaphore.WaitAsync().ConfigureAwait(false);
-                await IoUtil.RetryAsync(
-                    async () => {
-                        await Task.Delay(1).ConfigureAwait(false);
-                        if (VelopackRuntimeInfo.IsWindows) {
-                            WindowsExclusiveLock();
-                        } else if (VelopackRuntimeInfo.IsLinux || VelopackRuntimeInfo.IsOSX) {
-                            UnixExclusiveLock();
-                        }
-                    }).ConfigureAwait(false);
-
-                IsLocked = true;
-            } catch (Exception ex) {
-                DisposeInternal();
-                throw new AcquireLockFailedException(ex);
-            } finally {
-                _semaphore.Release();
-            }
-        }
-
-        [SupportedOSPlatform("linux")]
-        [SupportedOSPlatform("macos")]
-        [DllImport("libc", SetLastError = true)]
-        private static extern int open(string pathname, int flags);
-
-        [SupportedOSPlatform("linux")]
-        [SupportedOSPlatform("macos")]
-        [DllImport("libc", SetLastError = true)]
-        private static extern int creat(string pathname, uint mode);
-
-        [SupportedOSPlatform("linux")]
-        [SupportedOSPlatform("macos")]
-        [DllImport("libc", SetLastError = true)]
-        private static extern int lockf(int fd, int cmd, long len);
-
-        [SupportedOSPlatform("linux")]
-        [SupportedOSPlatform("macos")]
-        [DllImport("libc", SetLastError = true)]
-        private static extern int close(int fd);
-
-        [SupportedOSPlatform("linux")]
-        [SupportedOSPlatform("macos")]
-        private void UnixExclusiveLock()
-        {
-            if (_fileDescriptor > 0) {
-                close(_fileDescriptor);
-            }
-
-            const int O_RDWR = 0x2;
-            const int EINTR = 4;
-            int O_CLOEXEC = VelopackRuntimeInfo.IsOSX ? 0x01000000 : 0x00080000;
-
-            var filePermissionOctal = Convert.ToUInt16("666", 8);
-
-            int fd;
-            do { fd = open(_filePath, O_RDWR | O_CLOEXEC); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
-
-            // if we cant open the file, try to create it...
-            if (fd == -1) {
-                do { fd = creat(_filePath, filePermissionOctal); } while (fd == -1 && Marshal.GetLastWin32Error() == EINTR);
-            }
-
-            if (fd == -1) {
-                int errno = Marshal.GetLastWin32Error();
-                close(fd);
-                throw new IOException($"creat failed, errno: {errno}", new Win32Exception(errno));
-            }
-
-            int ret;
-            do { ret = lockf(fd, 2 /* F_TLOCK */, 0); } while (ret == -1 && Marshal.GetLastWin32Error() == EINTR);
-
-            if (ret != 0) {
-                int errno = Marshal.GetLastWin32Error();
-                close(fd);
-                throw new IOException($"lockf failed, errno: {errno}", new Win32Exception(errno));
-            }
-
-            _fileDescriptor = fd;
-        }
-
-        [SupportedOSPlatform("windows")]
-        private void WindowsExclusiveLock()
-        {
-            _fileStream?.Dispose();
-            _fileStream = new FileStream(
-                _filePath,
-                FileMode.OpenOrCreate,
-                FileAccess.ReadWrite,
-                FileShare.None,
-                bufferSize: 1,
-                FileOptions.None);
-            _fileStream.Lock(0, 0);
-        }
-
-        private void DisposeInternal()
-        {
-            Interlocked.Exchange(ref this._fileStream, null)?.Dispose();
-
-            if (VelopackRuntimeInfo.IsLinux || VelopackRuntimeInfo.IsOSX) {
-                if (_fileDescriptor > 0) {
-                    close(_fileDescriptor);
+                if (!VelopackRuntimeInfo.IsWindows) {
+                    UnixExclusiveLock(stream);
                 }
+            } catch {
+                stream.Dispose();
+                throw;
             }
 
-            IsLocked = false;
-            _fileDescriptor = -1;
+            _fileStream = stream;
         }
+
+        // .NET takes this lock for FileShare.None too, but it ignores some failures, and other runtimes may not take it
+        private static void UnixExclusiveLock(FileStream stream)
+        {
+            const int LOCK_EX = 2;
+            const int LOCK_NB = 4;
+            if (flock(stream.SafeFileHandle, LOCK_EX | LOCK_NB) != 0) {
+                int errno = Marshal.GetLastWin32Error();
+                throw new IOException($"flock failed, errno: {errno}", new Win32Exception(errno));
+            }
+        }
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int flock(SafeHandle fd, int operation);
 
         public void Dispose()
         {
-            try {
-                _semaphore.Wait();
-                DisposeInternal();
-            } finally {
-                _semaphore.Release();
-            }
+            _fileStream?.Dispose();
+            _fileStream = null;
         }
     }
 }
