@@ -34,8 +34,8 @@ public static class ChunkDeflate
             result = ms.ToArray(); // before Dispose, whose final block is discarded
         }
 
-        if (!EndsWithSyncFlushMarker(result)) {
-            // a runtime whose Flush() does not sync-flush (eg. .NET Framework) cannot produce self-contained chunks
+        if (!result.AsSpan().EndsWith(SyncFlushMarker)) {
+            // without a sync flush the chunks are not self-contained and do not join into a valid entry
             throw new InvalidOperationException(
                 "DeflateStream.Flush() did not emit a sync flush; chunk-aligned packaging is not supported on this runtime.");
         }
@@ -52,15 +52,5 @@ public static class ChunkDeflate
         }
 
         return ms.ToArray();
-    }
-
-    private static bool EndsWithSyncFlushMarker(byte[] data)
-    {
-        if (data.Length < SyncFlushMarker.Length) return false;
-        for (int i = 0; i < SyncFlushMarker.Length; i++) {
-            if (data[data.Length - SyncFlushMarker.Length + i] != SyncFlushMarker[i]) return false;
-        }
-
-        return true;
     }
 }
