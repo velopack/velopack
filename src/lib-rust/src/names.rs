@@ -30,9 +30,10 @@ const RESERVED_NAMES: [&str; 24] = [
 ];
 
 /// Whether `name` is the name of one file or directory, so that what it is joined to contains the result. Both
-/// separators count on every OS. This is the rule for the id of an app, which directories are named after.
+/// separators count on every OS, and only dots and spaces are no name. This is the rule for the id of an app, which
+/// directories are named after.
 pub fn is_plain_name(name: &str) -> bool {
-    !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', ':'])
+    !name.trim_matches(['.', ' ']).is_empty() && !name.contains(['/', '\\', ':'])
 }
 
 /// Fails unless `path` (with `/` separators) is, joined to a directory, a file below it that gets exactly the names
@@ -158,10 +159,10 @@ mod tests {
 
     #[test]
     fn the_id_of_an_app_is_one_plain_name() {
-        for name in ["App", "My.App-1", "com.example.app", "...", "Ünï_cødé"] {
+        for name in ["App", "My.App-1", "com.example.app", "Ünï_cødé"] {
             assert!(is_plain_name(name), "{name}");
         }
-        for name in ["", ".", "..", "a/b", "/a", "../a", "a\\b", "..\\a", "C:a", "C:\\a", "a:b"] {
+        for name in ["", ".", "..", "...", ".. ", "a/b", "/a", "../a", "a\\b", "..\\a", "C:a", "C:\\a", "a:b"] {
             assert!(!is_plain_name(name), "{name}");
         }
     }
