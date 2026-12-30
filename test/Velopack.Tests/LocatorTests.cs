@@ -132,6 +132,7 @@ public class LocatorTests
     [InlineData("", false)]
     [InlineData(".", false)]
     [InlineData("..", false)]
+    [InlineData("...", false)]
     [InlineData("a/b", false)]
     [InlineData("/a", false)]
     [InlineData("a\\b", false)]

@@ -146,6 +146,7 @@ public class PackWindowsCommandTests : ReleaseCommandTests<WindowsPackCommand>
     [InlineData("$42@")]
     [InlineData(".")]
     [InlineData("..")]
+    [InlineData("...")]
     public void PackId_WithInvalidNuGetId_FailsValidation(string packId)
     {
         DirectoryInfo packDir = CreateTempDirectory();

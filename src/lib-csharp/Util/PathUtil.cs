@@ -63,7 +63,7 @@ namespace Velopack.Util
         /// </summary>
         public static bool IsPlainName(string name)
         {
-            return name is not ("" or "." or "..") && name.IndexOfAny(new[] { '/', '\\', ':' }) == -1;
+            return name.Trim('.', ' ').Length != 0 && name.IndexOfAny(new[] { '/', '\\', ':' }) == -1;
         }
 
         /// <summary>
