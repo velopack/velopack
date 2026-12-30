@@ -268,6 +268,19 @@ impl BundleZip<'_> {
         Ok(())
     }
 
+    /// Extracts a stub next to `dest_path` and moves it into place once it is complete, so that a failed
+    /// extraction leaves an existing launcher as it was instead of truncating it.
+    fn extract_stub(&self, index: usize, dest_path: &Path) -> Result<(), Error> {
+        let temp_path = dest_path.with_extension("exe.tmp");
+        let result = self
+            .extract_zip_idx_to_path(index, &temp_path)
+            .and_then(|_| Ok(misc::retry_io(|| fs::rename(&temp_path, dest_path))?));
+        if result.is_err() {
+            let _ = fs::remove_file(&temp_path);
+        }
+        result
+    }
+
     /// Extracts all `_ExecutionStub.exe` files from the archive to the given directory,
     /// renaming them by stripping the `_ExecutionStub` suffix (e.g. `Blah_ExecutionStub.exe` -> `Blah.exe`).
     pub fn extract_stubs_to_dir<P: AsRef<Path>>(&self, dir: P) -> Result<(), Error> {
@@ -287,7 +300,7 @@ impl BundleZip<'_> {
             let dest_path = dir.join(&dest_name);
             drop(archive);
             info!("Extracting stub '{}' to '{:?}'", file_name, dest_path);
-            match self.extract_zip_idx_to_path(i, &dest_path) {
+            match self.extract_stub(i, &dest_path) {
                 Ok(_) => info!("Successfully extracted stub executable: {:?}", dest_path),
                 Err(e) => warn!("Failed to extract stub executable {:?}: {} (non-fatal)", dest_path, e),
             }
@@ -689,4 +702,44 @@ Notes with special chars: & < > " '
     assert_eq!(manifest.machine_architecture, "x64");
     assert_eq!(manifest.channel, "stable");
     assert!(manifest.release_notes.contains("& < > \" '"));
+}
+
+#[cfg(test)]
+fn stub_package(corrupt: bool) -> Vec<u8> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let deflate = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file("lib/app/MyApp_ExecutionStub.exe", deflate).unwrap();
+    zip.write_all(&b"new launcher".repeat(1000)).unwrap();
+    let mut bytes = zip.finish().unwrap().into_inner();
+    if corrupt {
+        let data_start = ZipArchive::new(Cursor::new(&bytes)).unwrap().by_index(0).unwrap().data_start().unwrap() as usize;
+        bytes[data_start] = 0xFF; // not a valid deflate block, so reading fails before the first byte is written
+    }
+    bytes
+}
+
+#[test]
+fn test_extract_stubs_replaces_existing_launcher() {
+    let dir = tempfile::tempdir().unwrap();
+    let launcher = dir.path().join("MyApp.exe");
+    fs::write(&launcher, "old launcher").unwrap();
+
+    let package = stub_package(false);
+    load_bundle_from_memory(&package).unwrap().extract_stubs_to_dir(dir.path()).unwrap();
+
+    assert_eq!(fs::read(&launcher).unwrap(), b"new launcher".repeat(1000));
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn test_extract_stubs_keeps_existing_launcher_on_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let launcher = dir.path().join("MyApp.exe");
+    fs::write(&launcher, "old launcher").unwrap();
+
+    let package = stub_package(true);
+    load_bundle_from_memory(&package).unwrap().extract_stubs_to_dir(dir.path()).unwrap();
+
+    assert_eq!(fs::read_to_string(&launcher).unwrap(), "old launcher");
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
