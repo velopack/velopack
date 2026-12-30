@@ -411,10 +411,9 @@ public class ChunkedZipWriterTests
     }
 
     [Fact]
-    public void StreamingAndBatchedEntriesAgree()
+    public void LargeFilesAreWrittenInBatches()
     {
-        // a file with more chunks than one batch takes the write-then-patch path; both an incompressible one (stored after
-        // seek-back) and a compressible one (header patched) must produce the same bytes as a single-batch entry would
+        // both have more chunks than are compressed at once; the one that deflate does not make smaller is stored instead
         using var _1 = TempUtil.GetTempDirectory(out var workDir);
         var packDir = Path.Combine(workDir, "pack");
         var nuspec = ChunkTestTree.CreateDefaultPackDir(packDir);

@@ -257,7 +257,6 @@ internal sealed class ZipHeaderInfo
     public long DataOffset; // local only
     public bool HasZip64Extra;
     public int ExtraLength;
-    public bool RawSizesAreSentinels;
 
     public static List<ZipHeaderInfo> ReadCentralDirectory(byte[] zip)
     {
@@ -304,7 +303,6 @@ internal sealed class ZipHeaderInfo
             Assert.Equal(0, commentLen);
             h.Name = Encoding.UTF8.GetString(zip, pos + 46, nameLen);
             h.ExtraLength = extraLen;
-            h.RawSizesAreSentinels = h.CompressedSize == 0xFFFFFFFF || h.UncompressedSize == 0xFFFFFFFF || h.LocalHeaderOffset == 0xFFFFFFFF;
             ParseExtra(zip, pos + 46 + nameLen, extraLen, h, true);
             result.Add(h);
             pos += 46 + nameLen + extraLen + commentLen;
@@ -332,7 +330,6 @@ internal sealed class ZipHeaderInfo
         int extraLen = LittleEndian.ReadUInt16(zip, pos + 28);
         h.Name = Encoding.UTF8.GetString(zip, pos + 30, nameLen);
         h.ExtraLength = extraLen;
-        h.RawSizesAreSentinels = h.CompressedSize == 0xFFFFFFFF || h.UncompressedSize == 0xFFFFFFFF;
         ParseExtra(zip, pos + 30 + nameLen, extraLen, h, false);
         h.DataOffset = offset + 30 + nameLen + extraLen;
         return h;

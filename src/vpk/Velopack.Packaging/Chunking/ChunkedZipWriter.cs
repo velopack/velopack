@@ -37,7 +37,7 @@ public sealed class ChunkIndexPointer
 /// </summary>
 public static class ChunkedZipWriter
 {
-    public const string DefaultAppDirPrefix = "lib/app/";
+    private const string AppDirPrefix = "lib/app/";
 
     private const int MaxChunksInFlight = 32;
     private const ushort VersionDefault = 20;
@@ -82,14 +82,14 @@ public static class ChunkedZipWriter
 
     /// <summary>
     /// Writes <paramref name="outputPath"/> from <paramref name="stagingDir"/>. Every file under
-    /// <paramref name="appDirPrefix"/> must have a record in <paramref name="index"/>, and every record must have its file.
+    /// <c>lib/app/</c> must have a record in <paramref name="index"/>, and every record must have its file.
     /// The trailer bytes are also written to <paramref name="trailerOutputPath"/> when given.
     /// </summary>
     public static ChunkIndexPointer Write(string stagingDir, PackContentIndex index, string outputPath, string? trailerOutputPath = null,
-        Action<int>? progress = null, string appDirPrefix = DefaultAppDirPrefix)
+        Action<int>? progress = null)
     {
         progress ??= _ => { };
-        var entries = CollectEntries(stagingDir, index, appDirPrefix);
+        var entries = CollectEntries(stagingDir, index);
         long totalBytes = entries.Sum(e => e.Record?.Length ?? 0);
         long processedBytes = 0;
 
@@ -150,18 +150,18 @@ public static class ChunkedZipWriter
     // entry collection and ordering
     // ---------------------------------------------------------------------------------------------------------------
 
-    private static List<Entry> CollectEntries(string stagingDir, PackContentIndex index, string appDirPrefix)
+    private static List<Entry> CollectEntries(string stagingDir, PackContentIndex index)
     {
         var root = new DirectoryInfo(stagingDir);
         if (!root.Exists) throw new ArgumentException($"Staging directory does not exist: {stagingDir}", nameof(stagingDir));
 
         var all = new List<Entry>();
-        Collect(root, root.FullName, index, appDirPrefix, all);
+        Collect(root, root.FullName, index, all);
 
         var rootEntries = new List<Entry>();
         var libEntries = new List<Entry>();
         Entry? updater = null;
-        string updaterName = appDirPrefix + ChunkIndexBuilder.UpdaterFileName;
+        string updaterName = AppDirPrefix + ChunkIndex.UpdaterPath;
         foreach (var e in all) {
             if (e.Name == ZipCentralDirectory.ChunkIndexEntryName) {
                 throw new InvalidOperationException($"The staging directory already contains '{e.Name}'.");
@@ -183,7 +183,7 @@ public static class ChunkedZipWriter
         return ordered;
     }
 
-    private static void Collect(DirectoryInfo dir, string rootPath, PackContentIndex index, string appDirPrefix, List<Entry> entries)
+    private static void Collect(DirectoryInfo dir, string rootPath, PackContentIndex index, List<Entry> entries)
     {
         foreach (var subDir in dir.EnumerateDirectories("*", SearchOption.TopDirectoryOnly)) {
             if (subDir.LinkTarget != null) {
@@ -192,7 +192,7 @@ public static class ChunkedZipWriter
                 // parity with EasyZip: an empty directory (no files at any depth) gets one "name/" entry
                 entries.Add(new Entry(ChunkIndexBuilder.RelativePath(subDir, rootPath) + "/", null, null));
             } else {
-                Collect(subDir, rootPath, index, appDirPrefix, entries);
+                Collect(subDir, rootPath, index, entries);
             }
         }
 
@@ -204,14 +204,14 @@ public static class ChunkedZipWriter
 
             string name = ChunkIndexBuilder.RelativePath(file, rootPath);
             PackFileEntry? record = null;
-            if (name.StartsWith(appDirPrefix, StringComparison.Ordinal)) {
-                string appPath = name.Substring(appDirPrefix.Length);
+            if (name.StartsWith(AppDirPrefix, StringComparison.Ordinal)) {
+                string appPath = name.Substring(AppDirPrefix.Length);
                 record = index.FindFile(appPath);
                 if (record == null) {
                     throw new InvalidOperationException($"'{name}' is not described by the content index.");
                 }
 
-                if (record != null && (record.SymlinkTarget != null || record.Length != file.Length)) {
+                if (record.SymlinkTarget != null || record.Length != file.Length) {
                     throw new InvalidOperationException($"'{name}' changed since it was indexed ({file.Length} bytes vs {record.Length}).");
                 }
             }
@@ -223,7 +223,7 @@ public static class ChunkedZipWriter
         void AddSymlink(FileSystemInfo link)
         {
             string name = ChunkIndexBuilder.RelativePath(link, rootPath);
-            var record = name.StartsWith(appDirPrefix, StringComparison.Ordinal) ? index.FindFile(name.Substring(appDirPrefix.Length)) : null;
+            var record = name.StartsWith(AppDirPrefix, StringComparison.Ordinal) ? index.FindFile(name.Substring(AppDirPrefix.Length)) : null;
             if (record?.SymlinkTarget == null) throw new InvalidOperationException($"'{name}' is not described by the content index.");
             entries.Add(new Entry(name + EasyZip.SYMLINK_EXT, null, record));
         }
@@ -257,40 +257,9 @@ public static class ChunkedZipWriter
 
         using var input = new FileStream(entry.FullPath!, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
         int end = record.FirstChunk + record.ChunkCount;
-        var buffers = new byte[MaxChunksInFlight][];
         var compressed = new byte[MaxChunksInFlight][];
 
-        if (record.ChunkCount <= MaxChunksInFlight) {
-            // the whole file fits in one batch: compress it first, so the method and sizes are final before the header
-            // is written and no seek-back is needed (the common case; identical output to the streaming path below)
-            CompressBatch(input, index, record.FirstChunk, record.ChunkCount, buffers, compressed);
-            long deflatedSize = ChunkDeflate.FinalBlock.Length;
-            for (int i = 0; i < record.ChunkCount; i++) deflatedSize += compressed[i].Length;
-
-            if (deflatedSize < record.Length) {
-                entry.Method = MethodDeflate;
-                entry.CompressedSize = deflatedSize;
-                WriteLocalHeader(output, entry);
-                entry.DataOffset = output.Position;
-                WriteBatch(output, record.FirstChunk, record.ChunkCount, compressed, chunkRanges);
-                output.Write(ChunkDeflate.FinalBlock, 0, ChunkDeflate.FinalBlock.Length);
-            } else {
-                entry.Method = MethodStored;
-                entry.CompressedSize = record.Length;
-                WriteLocalHeader(output, entry);
-                entry.DataOffset = output.Position;
-                long plainOffset = 0;
-                for (int i = 0; i < record.ChunkCount; i++) {
-                    chunkRanges[record.FirstChunk + i] = new ChunkRange(entry.DataOffset + plainOffset, buffers[i].Length);
-                    output.Write(buffers[i], 0, buffers[i].Length);
-                    plainOffset += buffers[i].Length;
-                }
-            }
-
-            return;
-        }
-
-        // streaming path: write the header with a placeholder compressed size, compress chunk batches as they are read,
+        // write the header with a placeholder compressed size, compress the chunks in batches as they are read,
         // then patch the header (or fall back to a stored entry) once the real size is known
         entry.Method = MethodDeflate;
         entry.CompressedSize = 0;
@@ -300,7 +269,7 @@ public static class ChunkedZipWriter
         int chunk = record.FirstChunk;
         while (chunk < end) {
             int batch = Math.Min(MaxChunksInFlight, end - chunk);
-            CompressBatch(input, index, chunk, batch, buffers, compressed);
+            CompressBatch(input, index, chunk, batch, compressed);
             WriteBatch(output, chunk, batch, compressed, chunkRanges);
             chunk += batch;
         }
@@ -336,12 +305,13 @@ public static class ChunkedZipWriter
     }
 
     /// <summary>Reads <paramref name="count"/> chunks starting at chunk <paramref name="first"/> and compresses them in parallel.</summary>
-    private static void CompressBatch(Stream input, PackContentIndex index, int first, int count, byte[][] buffers, byte[][] compressed)
+    private static void CompressBatch(Stream input, PackContentIndex index, int first, int count, byte[][] compressed)
     {
+        var buffers = new byte[count][];
         for (int i = 0; i < count; i++) {
             int length = index.Chunks[first + i].Length;
             var buffer = new byte[length];
-            ReadExactly(input, buffer, length);
+            input.ReadExactly(buffer);
             buffers[i] = buffer;
         }
 
@@ -505,16 +475,6 @@ public static class ChunkedZipWriter
     // ---------------------------------------------------------------------------------------------------------------
     // helpers
     // ---------------------------------------------------------------------------------------------------------------
-
-    private static void ReadExactly(Stream stream, byte[] buffer, int count)
-    {
-        int read = 0;
-        while (read < count) {
-            int n = stream.Read(buffer, read, count - read);
-            if (n <= 0) throw new EndOfStreamException("File is shorter than its index record.");
-            read += n;
-        }
-    }
 
     private static void CopyExactly(Stream input, Stream output, long count)
     {

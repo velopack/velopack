@@ -14,9 +14,6 @@ namespace Velopack.Packaging.Chunking;
 /// </summary>
 public static class ChunkIndexBuilder
 {
-    public const string UpdaterFileName = ChunkIndex.UpdaterPath;
-    public const string StubSuffix = ChunkIndex.StubSuffix;
-
     /// <summary>
     /// Builds the content index of <paramref name="packDir"/> for a package that targets <paramref name="os"/>.
     /// Violations are reported as <see cref="UserInfoException"/>.
@@ -93,18 +90,18 @@ public static class ChunkIndexBuilder
             }
 
             bool topLevel = path.IndexOf('/') < 0;
-            if (path.EndsWith(UpdaterFileName, StringComparison.Ordinal)) {
-                if (path != UpdaterFileName) {
+            if (path.EndsWith(ChunkIndex.UpdaterPath, StringComparison.Ordinal)) {
+                if (path != ChunkIndex.UpdaterPath) {
                     throw new UserInfoException(
-                        $"The file '{path}' cannot be packaged: only the top-level '{UpdaterFileName}' may end with '{UpdaterFileName}', " +
-                        $"because the update binary resolves the updater by that suffix.");
+                        $"The file '{path}' cannot be packaged: only the top-level '{ChunkIndex.UpdaterPath}' may end with " +
+                        $"'{ChunkIndex.UpdaterPath}', because the update binary resolves the updater by that suffix.");
                 }
 
                 result[i] = PackFileDisposition.Updater;
-            } else if (path.EndsWith(StubSuffix, StringComparison.Ordinal)) {
+            } else if (path.EndsWith(ChunkIndex.StubSuffix, StringComparison.Ordinal)) {
                 if (!topLevel) {
                     throw new UserInfoException(
-                        $"The file '{path}' cannot be packaged: '*{StubSuffix}' files must be at the top level of the pack directory, " +
+                        $"The file '{path}' cannot be packaged: '*{ChunkIndex.StubSuffix}' files must be at the top level of the pack directory, " +
                         $"because the update binary installs them as root launchers.");
                 }
 
