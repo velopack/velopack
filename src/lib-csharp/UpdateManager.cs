@@ -220,7 +220,7 @@ namespace Velopack
             using var _mut = await AcquireUpdateLock().ConfigureAwait(false);
 
             // a check that the app adds would not see an update that is made from parts of the package
-            Func<VelopackAsset, string?, Task> verify = VerifyPackageChecksumAsync;
+            Func<VelopackAsset, string, Task> verify = VerifyPackageChecksumAsync;
             bool ranged = verify.Method.DeclaringType == typeof(UpdateManager);
             var downloader = new UpdateDownloader(Locator, Source) {
                 VerifyPackage = path => VerifyPackageChecksumAsync(targetRelease, path),
@@ -275,12 +275,8 @@ namespace Velopack
         /// Check a package checksum against the one in the release entry, and throws if the checksum does not match.
         /// </summary>
         /// <param name="release">The entry to check</param>
-        /// <param name="filePathOverride">The path of the package, if it is not the one that was downloaded for an updater which is too old
-        /// to prepare an update.</param>
-        protected internal virtual Task VerifyPackageChecksumAsync(VelopackAsset release, string? filePathOverride = null)
-        {
-            return VerifyChecksumAsync(release, filePathOverride ?? new LegacyUpdater(Locator).FindPackage(release) ?? release.FileName);
-        }
+        /// <param name="filePath">The path of the package.</param>
+        protected internal virtual Task VerifyPackageChecksumAsync(VelopackAsset release, string filePath) => VerifyChecksumAsync(release, filePath);
 
         internal static async Task VerifyChecksumAsync(VelopackAsset release, string path)
         {

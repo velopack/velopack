@@ -543,6 +543,6 @@ public partial class UpdateManagerTests
 
         var target = Path.Combine(packagesDir, "apps", id, "legacy", $"{id}-{version}-full.nupkg");
         Assert.True(File.Exists(target));
-        await um.VerifyPackageChecksumAsync(info.TargetFullRelease);
+        await um.VerifyPackageChecksumAsync(info.TargetFullRelease, target);
     }
 }

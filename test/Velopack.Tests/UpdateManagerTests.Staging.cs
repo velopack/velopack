@@ -208,10 +208,10 @@ public partial class UpdateManagerTests
     {
         public int Checks { get; private set; }
 
-        protected internal override Task VerifyPackageChecksumAsync(VelopackAsset release, string? filePathOverride = null)
+        protected internal override Task VerifyPackageChecksumAsync(VelopackAsset release, string filePath)
         {
             Checks++;
-            return base.VerifyPackageChecksumAsync(release, filePathOverride);
+            return base.VerifyPackageChecksumAsync(release, filePath);
         }
     }
 
