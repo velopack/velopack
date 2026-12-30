@@ -28,6 +28,10 @@ public class UpdateE2ETests(ITestOutputHelper output)
         app.Publish(["1.0.0", "2.0.0", "3.0.0"]);
         app.Update("3.0.0");
         AssertHooksRan(app, variant);
+        if (OperatingSystem.IsLinux() && variant == InstalledTestApp.CSharp) {
+            // the library and the updater have one log
+            Assert.Contains("[lib-csharp:", TestHelper.ReadAllTextShared(TestHelper.GetUpdaterLogPath(app.Id)));
+        }
 
         // the last release was taken back
         app.Publish(["1.0.0", "2.0.0"]);
