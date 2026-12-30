@@ -48,6 +48,16 @@ impl LockFile {
     }
 }
 
+#[cfg(unix)]
+impl Drop for LockFile {
+    fn drop(&mut self) {
+        use std::os::fd::AsRawFd;
+
+        // closing is not enough: a process that another thread is just starting has a copy of the file until its exec
+        unsafe { libc::flock(self._file.as_raw_fd(), libc::LOCK_UN) };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,6 +76,17 @@ mod tests {
         }
         drop(held);
         assert!(path.exists(), "the lock file is not deleted");
+        assert!(LockFile::try_acquire_lock_once(&path).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dropped_lock_is_free_while_a_copy_of_its_file_is_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(".velopack_lock");
+        let held = LockFile::try_acquire_lock_once(&path).unwrap();
+        let _copy = held._file.try_clone().unwrap();
+        drop(held);
         assert!(LockFile::try_acquire_lock_once(&path).is_ok());
     }
 }
