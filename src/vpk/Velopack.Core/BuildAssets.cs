@@ -18,7 +18,7 @@ public class BuildAssets(string outputDir, string channel)
     public async Task<List<VelopackAsset>> GetReleaseEntriesAsync()
     {
         var entries = new List<VelopackAsset>();
-        foreach (var x in GetAssets().Where(x => x.Type is VelopackAssetType.Full)) {
+        foreach (var x in GetAssets().Where(x => x.Type is VelopackAssetType.Delta or VelopackAssetType.Full)) {
             entries.Add(await VelopackAsset.FromNupkgGenerateChecksumAsync(x.Path).ConfigureAwait(false));
         }
         return entries;

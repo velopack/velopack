@@ -139,6 +139,7 @@ public class VelopackFlowServiceClient(
         var version = fullAsset.Version;
 
         var filesToUpload = assets.GetAssets()
+            .Where(p => p.Type is not Velopack.VelopackAssetType.Delta) // of a release that vpk 1.x packed
             .Select(p => (p.Path, p.Type.ToFileType()))
             .ToArray();
 
