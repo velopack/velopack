@@ -235,9 +235,7 @@ impl Run<'_> {
         }
         // and it is found by what its manifest says, which on Linux is inside the AppImage
         #[cfg(not(target_os = "linux"))]
-        if let Err(e) = read_manifest(&manifest) {
-            return Err(Invalid(format!("The manifest of the package cannot be used: {e}")).into());
-        }
+        read_manifest(&manifest).map_err(crate::delta::stage::package_error)?;
         record.FilesSHA256 = files::write(dir, entries)?;
         record.BaseStamp = store::base_stamp(&self.root);
         Ok(record)
@@ -280,6 +278,36 @@ mod tests {
         for json in ["{\"FileName\":\"a.nupkg\"}", "\u{feff}{\"FileName\":\"a.nupkg\"}"] {
             assert_eq!(read_asset(json.as_bytes()).unwrap().FileName, "a.nupkg");
         }
+    }
+
+    /// A manifest that the system does not let the run read says nothing about the package.
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn a_manifest_that_cannot_be_read_is_a_failure_of_the_disk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let run = Run {
+            store: tmp.path(),
+            root: tmp.path().join("root"),
+            elevated: false,
+        };
+        let record = Record {
+            Format: store::RECORD_FORMAT,
+            AppId: "App".to_owned(),
+            Root: String::new(),
+            State: RecordState::Downloading,
+            BaseStamp: String::new(),
+            FilesSHA256: String::new(),
+            Asset: VelopackAsset::default(),
+        };
+        let manifest = store::manifest_path(&tmp.path().join("current"));
+
+        // a folder cannot be read as a file
+        std::fs::create_dir_all(&manifest).unwrap();
+        assert_eq!(stage_failed(&run.list(tmp.path(), record.clone(), &[]).unwrap_err()), 4);
+
+        std::fs::remove_dir(&manifest).unwrap();
+        std::fs::write(&manifest, "not a manifest").unwrap();
+        assert_eq!(stage_failed(&run.list(tmp.path(), record, &[]).unwrap_err()), 2);
     }
 
     #[cfg(windows)]
