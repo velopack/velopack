@@ -106,7 +106,6 @@ pub fn delta<P1: AsRef<Path>, P2: AsRef<Path>, P3: AsRef<Path>>(
                 // copied into the output package as if it were a new file.
                 if file_name_str.ends_with(".zsdiff") || file_name_str.ends_with(".diff") || file_name_str.ends_with(".bsdiff") {
                     let file_without_extension = relative_path.with_extension("");
-                    // let shasum_path = delta_dir.join(relative_path).with_extension("shasum");
                     let old_file_path = work_dir.join(&file_without_extension);
                     let patch_file_path = delta_dir.join(relative_path);
                     let output_file_path = delta_dir.join(&file_without_extension);

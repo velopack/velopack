@@ -91,6 +91,7 @@ fn root_command() -> Command {
         .long_flag_alias("uninstall")
     );
 
+    // Squirrel and Clowd apps run this after an update, to put the new updater in place
     #[cfg(target_os = "windows")]
     let cmd = cmd.subcommand(Command::new("update-self")
         .about("Copy the currently executing Update.exe into the default location.")
