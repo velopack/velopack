@@ -55,7 +55,9 @@ namespace Velopack
         /// <summary> The version of this release. </summary>
         public SemanticVersion Version { get; set; }
 
-        /// <summary> The type of asset (eg. full or delta). </summary>
+        /// <summary>
+        /// The type of asset. Only "Full" ones are used; a feed can also have "Delta" ones, for apps with a library before v2.
+        /// </summary>
         public VelopackAssetType Type { get; set; }
 
         /// <summary> The filename of the update package containing this release. </summary>

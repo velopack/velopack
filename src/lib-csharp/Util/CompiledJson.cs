@@ -66,11 +66,6 @@ namespace Velopack.Util
             return JsonSerializer.Deserialize(json, Context.VelopackAssetFeed);
         }
 
-        public static VelopackAsset? DeserializeVelopackAsset(string json)
-        {
-            return JsonSerializer.Deserialize(json, Context.VelopackAsset);
-        }
-
         public static string SerializeVelopackAsset(VelopackAsset asset)
         {
             return JsonSerializer.Serialize(asset, Context.VelopackAsset);
@@ -127,11 +122,6 @@ namespace Velopack.Util
         public static VelopackAssetFeed? DeserializeVelopackAssetFeed(string json)
         {
             return JsonConvert.DeserializeObject<VelopackAssetFeed>(json, Options);
-        }
-
-        public static VelopackAsset? DeserializeVelopackAsset(string json)
-        {
-            return JsonConvert.DeserializeObject<VelopackAsset>(json, Options);
         }
 
         public static string SerializeVelopackAsset(VelopackAsset asset)
