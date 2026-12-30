@@ -19,14 +19,10 @@ pub struct MockRoute {
 /// One scripted misbehaviour, applied to the next ranged file request that pops it.
 #[derive(Clone, Debug)]
 pub enum Fault {
-    /// Serve the request normally.
-    None,
     /// Close the connection after writing `n` body bytes (0 = right after the headers).
     ResetAfter(usize),
     /// Respond with this status and an empty body.
     Status(u16),
-    /// Respond with this status and a `Retry-After: secs` header.
-    StatusRetryAfter(u16, u64),
     /// Ignore the Range header: 200 with a very large body (the client must not read it).
     IgnoreRange,
     /// 206 whose Content-Range does not match the request.
@@ -39,20 +35,15 @@ pub enum Fault {
     Range416,
     /// 206 with `Content-Encoding: gzip` and a gzip body.
     Gzip,
-    /// 206 with one body byte flipped.
-    CorruptByte(usize),
 }
 
 /// A logged request.
 #[derive(Clone, Debug)]
 pub struct LoggedRequest {
-    pub method: String,
     /// Path including the query string.
     pub path: String,
     pub range: Option<(u64, u64)>,
     pub headers: Vec<(String, String)>,
-    /// The fault that was applied, if any.
-    pub fault: Option<String>,
 }
 
 #[derive(Clone)]
@@ -88,13 +79,9 @@ struct State {
     redirects: Vec<Redirect>,
     signed: Option<SignedRedirect>,
     faults: VecDeque<Fault>,
-    always_ignore_range: bool,
     /// A file request without this header gets 401.
     required_header: Option<(String, String)>,
     log: Vec<LoggedRequest>,
-    /// Body bytes actually written for IgnoreRange responses before the client went away.
-    ignore_range_bytes_sent: u64,
-    expirations: u64,
     resolves: u64,
 }
 
@@ -168,11 +155,6 @@ impl MockHttpServer {
         self.state.lock().unwrap().faults.extend(faults);
     }
 
-    /// Makes the server ignore Range headers on every file request (200 with the whole file).
-    pub fn set_always_ignore_range(&self, ignore: bool) {
-        self.state.lock().unwrap().always_ignore_range = ignore;
-    }
-
     /// Answers every file request that does not carry this header with 401.
     pub fn require_header(&self, name: &str, value: &str) {
         self.state.lock().unwrap().required_header = Some((name.to_string(), value.to_string()));
@@ -180,15 +162,6 @@ impl MockHttpServer {
 
     pub fn requests(&self) -> Vec<LoggedRequest> {
         self.state.lock().unwrap().log.clone()
-    }
-
-    pub fn ignore_range_bytes_sent(&self) -> u64 {
-        self.state.lock().unwrap().ignore_range_bytes_sent
-    }
-
-    /// How many times a signed generation expired.
-    pub fn expirations(&self) -> u64 {
-        self.state.lock().unwrap().expirations
     }
 
     /// How many times the signed redirect was resolved.
@@ -243,16 +216,15 @@ fn parse_range(value: &str) -> Option<(u64, u64)> {
     Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
 }
 
-/// `(method, path, headers)` of a parsed request.
-type ParsedRequest = (String, String, Vec<(String, String)>);
+/// `(path, headers)` of a parsed request.
+type ParsedRequest = (String, Vec<(String, String)>);
 
 fn parse_request(buf: &[u8]) -> Option<ParsedRequest> {
     let text = String::from_utf8_lossy(buf);
     let mut lines = text.split("\r\n");
     let request_line = lines.next()?;
     let mut parts = request_line.split_whitespace();
-    let method = parts.next()?.to_string();
-    let path = parts.next()?.to_string();
+    let path = parts.nth(1)?.to_string();
     let mut headers = Vec::new();
     for line in lines {
         if line.is_empty() {
@@ -262,7 +234,7 @@ fn parse_request(buf: &[u8]) -> Option<ParsedRequest> {
             headers.push((k.trim().to_string(), v.trim().to_string()));
         }
     }
-    Some((method, path, headers))
+    Some((path, headers))
 }
 
 fn gzip(data: &[u8]) -> Vec<u8> {
@@ -278,7 +250,7 @@ fn handle_connection(mut stream: TcpStream, state: &Arc<Mutex<State>>) {
         Ok(n) => n,
         Err(_) => return,
     };
-    let (method, path, headers) = match parse_request(&buf[..n]) {
+    let (path, headers) = match parse_request(&buf[..n]) {
         Some(r) => r,
         None => return,
     };
@@ -291,12 +263,10 @@ fn handle_connection(mut stream: TcpStream, state: &Arc<Mutex<State>>) {
     let path_only = path.split('?').next().unwrap_or("").to_string();
     let query = path.split_once('?').map(|(_, q)| q.to_string());
 
-    let mut log = LoggedRequest {
-        method,
+    let log = LoggedRequest {
         path: path.clone(),
         range,
         headers: headers.clone(),
-        fault: None,
     };
 
     // Decide what to do under the lock, then release it before writing (stalls and large bodies must not
@@ -305,7 +275,7 @@ fn handle_connection(mut stream: TcpStream, state: &Arc<Mutex<State>>) {
         Legacy(MockRoute),
         Redirect(String),
         Status(u16, Vec<(String, String)>),
-        File(Arc<Vec<u8>>, Option<Fault>, bool),
+        File(Arc<Vec<u8>>, Option<Fault>),
         NotFound,
     }
     let action = {
@@ -348,23 +318,16 @@ fn handle_connection(mut stream: TcpStream, state: &Arc<Mutex<State>>) {
                 action = Action::Status(401, Vec::new());
             } else {
                 let fault = st.faults.pop_front();
-                let ignore = st.always_ignore_range;
-                if signed_hit && !matches!(fault, Some(Fault::Status(_)) | Some(Fault::StatusRetryAfter(_, _))) {
+                if signed_hit && !matches!(fault, Some(Fault::Status(_))) {
                     let signed = st.signed.as_mut().unwrap();
                     signed.successes += 1;
                     if signed.expire_after > 0 && signed.successes >= signed.expire_after {
                         let gen = signed.generation;
                         signed.expired.push(gen);
-                        st.expirations += 1;
                     }
                 }
-                action = Action::File(file.bytes, fault, ignore);
+                action = Action::File(file.bytes, fault);
             }
-        }
-        match &action {
-            Action::File(_, Some(f), _) if !matches!(f, Fault::None) => log.fault = Some(format!("{:?}", f)),
-            Action::Status(code, _) => log.fault = Some(format!("status {}", code)),
-            _ => {}
         }
         st.log.push(log);
         action
@@ -394,18 +357,12 @@ fn handle_connection(mut stream: TcpStream, state: &Arc<Mutex<State>>) {
         Action::NotFound => {
             let _ = write_response(&mut stream, 404, &[], b"");
         }
-        Action::File(bytes, fault, ignore) => serve_file(&mut stream, &bytes, range, fault, ignore, state),
+        Action::File(bytes, fault) => serve_file(&mut stream, &bytes, range, fault),
     }
 }
 
-fn serve_file(stream: &mut TcpStream, bytes: &[u8], range: Option<(u64, u64)>, fault: Option<Fault>, ignore: bool, state: &Arc<Mutex<State>>) {
+fn serve_file(stream: &mut TcpStream, bytes: &[u8], range: Option<(u64, u64)>, fault: Option<Fault>) {
     let total = bytes.len() as u64;
-    // A plain (unranged) GET is always served as a normal 200: that is the classic full download.
-    let fault = if ignore && range.is_some() {
-        Some(Fault::IgnoreRange)
-    } else {
-        fault
-    };
     let (start, end) = match range {
         Some((s, e)) if s <= e && e < total => (s, e),
         Some(_) => {
@@ -417,7 +374,7 @@ fn serve_file(stream: &mut TcpStream, bytes: &[u8], range: Option<(u64, u64)>, f
     let slice = &bytes[start as usize..=end as usize];
     let content_range = |s: u64, e: u64| ("Content-Range".to_string(), format!("bytes {}-{}/{}", s, e, total));
     match fault {
-        None | Some(Fault::None) => {
+        None => {
             if range.is_some() {
                 let _ = write_response(stream, 206, &[content_range(start, end)], slice);
             } else {
@@ -427,20 +384,11 @@ fn serve_file(stream: &mut TcpStream, bytes: &[u8], range: Option<(u64, u64)>, f
         Some(Fault::Status(code)) => {
             let _ = write_response(stream, code, &[], b"");
         }
-        Some(Fault::StatusRetryAfter(code, secs)) => {
-            let _ = write_response(stream, code, &[("Retry-After".to_string(), secs.to_string())], b"");
-        }
         Some(Fault::Range416) => {
             let _ = write_response(stream, 416, &[("Content-Range".to_string(), format!("bytes */{}", total))], b"");
         }
         Some(Fault::WrongContentRange) => {
             let _ = write_response(stream, 206, &[content_range(start + 1, end + 1)], slice);
-        }
-        Some(Fault::CorruptByte(i)) => {
-            let mut body = slice.to_vec();
-            let i = i.min(body.len().saturating_sub(1));
-            body[i] ^= 0xFF;
-            let _ = write_response(stream, 206, &[content_range(start, end)], &body);
         }
         Some(Fault::Gzip) => {
             let body = gzip(slice);
@@ -498,7 +446,6 @@ fn serve_file(stream: &mut TcpStream, bytes: &[u8], range: Option<(u64, u64)>, f
                 }
             }
             let _ = stream.flush();
-            state.lock().unwrap().ignore_range_bytes_sent += sent;
         }
     }
 }
