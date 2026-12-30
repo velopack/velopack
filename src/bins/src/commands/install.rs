@@ -105,7 +105,7 @@ pub fn install(pkg: &mut BundleZip, install_to: Option<&PathBuf>, start_args: Op
     // does the target directory exist and have files? (eg. already installed)
     if !shared::is_dir_empty(&root_path) {
         // the target directory is not empty, and not dead
-        let installed = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root_path.clone(), None)).ok();
+        let installed = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root_path.clone())).ok();
         let installed_version = installed.as_ref().map(|loc| loc.get_manifest_version());
         if !dialogs::show_overwrite_repair_dialog(&app.title, &app.version, &root_path, installed_version.as_ref()) {
             // user cancelled overwrite prompt

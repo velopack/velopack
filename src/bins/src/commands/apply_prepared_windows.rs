@@ -118,7 +118,7 @@ pub fn apply_elevated_child(update: &Prepared, parent_pid: u32) -> Result<()> {
     let root = update.root;
     shared::keep_running(parent_pid);
     recover::recover(None, root, recover::SWAP_LOCK_WAIT)?;
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf(), None))?;
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf()))?;
     let lock = lock_swap(root, true)?;
     replace_or_elevate(&locator, update, lock, HookRunMode::All, true)?;
     // Nobody but an elevated process can delete the directory, which holds the previous version now, and what earlier

@@ -204,7 +204,7 @@ fn main_inner() -> Result<()> {
 
     let root_dir = matches.get_one::<PathBuf>("rootDir");
     let location_context = if let Some(root) = root_dir {
-        LocationContext::FromSpecifiedRootDir(root.clone(), None)
+        LocationContext::FromSpecifiedRootDir(root.clone())
     } else {
         LocationContext::IAmUpdateExe
     };
@@ -323,7 +323,7 @@ fn apply(context: LocationContext, matches: &ArgMatches, sub_matches: &ArgMatche
 /// such a swap leaves none.
 fn recover_before(context: &LocationContext) {
     let root = match context {
-        LocationContext::FromSpecifiedRootDir(root, _) => Some(root.clone()),
+        LocationContext::FromSpecifiedRootDir(root) => Some(root.clone()),
         // on Windows the updater is in the root, elsewhere it is a part of the app itself
         _ if cfg!(windows) => env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from)),
         _ => None,
@@ -411,7 +411,7 @@ fn apply_prepared(matches: &ArgMatches, sub_matches: &ArgMatches) -> Result<()> 
     }
     // before the app is located: an interrupted swap leaves none
     recover(Some(&store), &root)?;
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root, None))?;
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root))?;
     commands::apply_prepared(&store, &locator, id, shared::is_elevated(), wait, restart, exe_args)
 }
 

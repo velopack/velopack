@@ -88,7 +88,7 @@ impl Update {
         #[cfg(not(target_os = "linux"))]
         {
             use velopack::locator::{auto_locate_app_manifest, LocationContext};
-            auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(self.root.clone(), None)).unwrap()
+            auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(self.root.clone())).unwrap()
         }
     }
 

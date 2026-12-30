@@ -103,7 +103,7 @@ fn icacls(path: &Path, args: &[&str]) {
 }
 
 fn installed_version(update: &Update) -> String {
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(update.root.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(update.root.clone())).unwrap();
     locator.get_manifest_version_full_string()
 }
 

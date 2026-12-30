@@ -348,9 +348,8 @@ pub enum LocationContext {
     IAmUpdateExe,
     /// Locates the app manifest by assuming the current process is inside the application current/binary directory.
     FromCurrentExe,
-    /// Locates the app manifest by assuming the app is installed in the specified root directory,
-    /// with an optional override of the directory where Velopack keeps the state of the updates.
-    FromSpecifiedRootDir(PathBuf, Option<PathBuf>),
+    /// Locates the app manifest by assuming the app is installed in the specified root directory.
+    FromSpecifiedRootDir(PathBuf),
     /// Locates the app manifest by assuming the specified path is inside the application current/binary directory.
     FromSpecifiedAppExecutable(PathBuf),
 }
@@ -373,11 +372,8 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
             let current_exe = std::env::current_exe()?;
             return auto_locate_app_manifest(LocationContext::FromSpecifiedAppExecutable(current_exe));
         }
-        LocationContext::FromSpecifiedRootDir(root_dir, package_dir) => {
-            let mut config = create_config_from_root_dir(&root_dir);
-            if let Some(pkg_dir) = package_dir {
-                config.PackagesDir = pkg_dir;
-            }
+        LocationContext::FromSpecifiedRootDir(root_dir) => {
+            let config = create_config_from_root_dir(&root_dir);
             let locator = VelopackLocator::new(&config)?;
             return Ok(locator);
         }
@@ -422,17 +418,15 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
 /// Automatically locates the current app's important paths. If the app is not installed, it will return an error.
 pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLocator, Error> {
     let mut search_path = std::env::current_exe()?;
-    let mut package_dir_override: Option<PathBuf> = None;
     let mut appimage_path_override: Option<PathBuf> = None;
     match context {
-        LocationContext::FromSpecifiedRootDir(dir, pkg_dir) => {
+        LocationContext::FromSpecifiedRootDir(dir) => {
             if dir.is_file() {
                 // Newer libraries pass the AppImage file path directly.
                 appimage_path_override = Some(dir);
             }
             // If dir is a directory (older libraries pass the mounted root),
             // ignore it — we derive paths from current_exe() and $APPIMAGE instead.
-            package_dir_override = pkg_dir;
         }
         LocationContext::FromSpecifiedAppExecutable(exe) => search_path = exe,
         _ => {}
@@ -496,7 +490,7 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
     let config = VelopackLocatorConfig {
         RootAppDir: appimage_path,
         UpdateExePath: update_exe_path,
-        PackagesDir: package_dir_override.unwrap_or_default(),
+        PackagesDir: PathBuf::new(),
         ManifestPath: metadata_path,
         CurrentBinaryDir: contents_dir,
         IsPortable: true,
@@ -509,12 +503,8 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
 /// Automatically locates the current app's important paths. If the app is not installed, it will return an error.
 pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLocator, Error> {
     let mut search_path = std::env::current_exe()?;
-    let mut package_dir_override: Option<PathBuf> = None;
     match context {
-        LocationContext::FromSpecifiedRootDir(dir, pkg_dir) => {
-            search_path = dir.join("dummy");
-            package_dir_override = pkg_dir;
-        }
+        LocationContext::FromSpecifiedRootDir(dir) => search_path = dir.join("dummy"),
         LocationContext::FromSpecifiedAppExecutable(exe) => search_path = exe,
         _ => {}
     }
@@ -547,7 +537,7 @@ pub fn auto_locate_app_manifest(context: LocationContext) -> Result<VelopackLoca
     let config = VelopackLocatorConfig {
         RootAppDir: root_app_dir,
         UpdateExePath: update_exe_path,
-        PackagesDir: package_dir_override.unwrap_or_default(),
+        PackagesDir: PathBuf::new(),
         ManifestPath: resolved_metadata_path,
         CurrentBinaryDir: contents_dir,
         IsPortable: true,

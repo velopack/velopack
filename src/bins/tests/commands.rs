@@ -86,7 +86,7 @@ pub fn test_install_apply_uninstall() {
     assert!(prepared_dirs(&tmp_buf).is_empty());
     assert!(velopack::store::read_records(store.path()).is_empty());
 
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
     assert_eq!(app_id, locator.get_manifest_id());
     assert_eq!(semver::Version::parse("1.0.11").unwrap(), locator.get_manifest_version());
 
@@ -108,7 +108,7 @@ pub fn test_install_apply_uninstall() {
     assert!(lnk_desktop_2.exists());
     assert!(lnk_start_2.exists());
 
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
     assert_eq!(semver::Version::parse("1.0.15").unwrap(), locator.get_manifest_version());
     assert!(prepared_dirs(&tmp_buf).is_empty());
     assert!(velopack::store::read_records(store.path()).is_empty());
@@ -168,7 +168,7 @@ pub fn test_install_over_an_existing_install() {
     let install = |version: &str| {
         let package = fixtures.join(format!("AvaloniaCrossPlat-{version}-win-full.nupkg"));
         commands::install(&mut load_bundle_from_file(package).unwrap(), Some(&root), None, None).unwrap();
-        auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap()
+        auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone())).unwrap()
     };
     install("1.0.11");
     for marker in [".msi-installed", ".portable"] {
@@ -220,7 +220,7 @@ pub fn test_setup_that_was_killed() {
     let tmp_dir = tempdir().unwrap();
     let root = tmp_dir.path().join("app");
     let installed_version = || {
-        let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap();
+        let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone())).unwrap();
         locator.get_manifest_version_full_string()
     };
     let assert_nothing_left = || {
@@ -262,7 +262,7 @@ pub fn test_setup_that_was_killed() {
     assert!(run_setup("1.0.15", &root, "").status.success());
     assert_eq!(installed_version(), "1.0.15");
     assert_nothing_left();
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone())).unwrap();
     commands::uninstall(&locator, false).unwrap();
 }
 
@@ -319,7 +319,7 @@ pub fn test_install_channel_override_patches_manifest() {
     assert!(manifest.contains("<channel>beta</channel>"));
     assert!(!manifest.contains("win-stable"));
 
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
     assert_eq!("beta", locator.get_manifest_channel());
 }
 
@@ -420,7 +420,7 @@ pub fn test_apply_corrupt_package_is_deleted() {
     let mut tmp_zip = load_bundle_from_file(nupkg).unwrap();
     commands::install(&mut tmp_zip, Some(&tmp_buf), None, None).unwrap();
 
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
 
     // 2. Create a corrupt package file (not a valid zip)
     let corrupt_pkg = tmp_buf.join("packages").join("corrupt-1.0.0-full.nupkg");
@@ -458,7 +458,7 @@ pub fn test_apply_locked_dir_does_not_delete_package() {
     let mut tmp_zip = load_bundle_from_file(nupkg).unwrap();
     commands::install(&mut tmp_zip, Some(&tmp_buf), None, None).unwrap();
 
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
 
     // 2. Copy the update package to a temp location (don't use the fixture directly)
     let update_pkg = tmp_buf.join("packages").join("AvaloniaCrossPlat-1.0.15-win-full.nupkg");
@@ -501,7 +501,7 @@ pub fn test_apply_holds_the_swap_lock() {
     let tmp_buf = tmp_dir.path().to_path_buf();
     let mut tmp_zip = load_bundle_from_file(fixtures.join("AvaloniaCrossPlat-1.0.11-win-full.nupkg")).unwrap();
     commands::install(&mut tmp_zip, Some(&tmp_buf), None, None).unwrap();
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
     let update_pkg = fixtures.join("AvaloniaCrossPlat-1.0.15-win-full.nupkg");
     let apply = |locator: &velopack::locator::VelopackLocator| {
         commands::apply(
@@ -517,12 +517,12 @@ pub fn test_apply_holds_the_swap_lock() {
     // another process is swapping (or recovering) the application directory
     let lock = velopack::lockfile::LockFile::try_acquire_lock(tmp_buf.join(prepared::recover::SWAP_LOCK_NAME)).unwrap();
     assert!(apply(&locator).is_err(), "apply must not swap while the swap lock is held");
-    let still = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let still = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
     assert_eq!(semver::Version::parse("1.0.11").unwrap(), still.get_manifest_version());
     drop(lock);
 
     apply(&locator).unwrap();
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(tmp_buf.clone())).unwrap();
     assert_eq!(semver::Version::parse("1.0.15").unwrap(), locator.get_manifest_version());
     // the lock is released once the swap is done
     drop(velopack::lockfile::LockFile::try_acquire_lock_once(tmp_buf.join(prepared::recover::SWAP_LOCK_NAME)).unwrap());
@@ -544,7 +544,7 @@ pub fn test_install_and_apply_packages_with_a_chunk_index() {
     let root = tmp_dir.path().join("app");
     let mut v1_zip = load_bundle_from_file(&v1).unwrap();
     commands::install(&mut v1_zip, Some(&root), None, None).unwrap();
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone())).unwrap();
     assert_eq!(locator.get_manifest_version(), semver::Version::parse("1.0.0").unwrap());
 
     commands::apply(
@@ -556,7 +556,7 @@ pub fn test_install_and_apply_packages_with_a_chunk_index() {
         commands::HookRunMode::None,
     )
     .unwrap();
-    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone(), None)).unwrap();
+    let locator = auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.clone())).unwrap();
     assert_eq!(locator.get_manifest_version(), semver::Version::parse("1.1.0").unwrap());
 
     // the installed tree equals the package's lib/app contents, byte for byte

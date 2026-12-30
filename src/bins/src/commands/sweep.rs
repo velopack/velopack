@@ -72,7 +72,7 @@ fn old_state(store: &Path, root: &Path) -> Vec<PathBuf> {
     if cfg!(windows) {
         paths.extend([root.join("packages"), root.join(".velopack-legacy")]);
     }
-    match auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf(), None)) {
+    match auto_locate_app_manifest(LocationContext::FromSpecifiedRootDir(root.to_path_buf())) {
         Ok(locator) => {
             let app_id = locator.get_manifest_id();
             paths.push(store.join("apps").join(&app_id).join("legacy"));
