@@ -13,7 +13,7 @@ use velopack_bins::delta::inflate::decode_chunk;
 use PathRules::{Unix, Windows};
 
 fn fixtures() -> PathBuf {
-    common::find_fixtures().join("delta-v2")
+    common::find_fixtures().join("chunk-index")
 }
 
 fn chunk_lengths(data: impl Read, params: &CdcParams) -> Vec<usize> {

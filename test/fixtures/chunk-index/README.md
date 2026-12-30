@@ -26,7 +26,7 @@ inserted at `insert_offset`. The frozen values were verified against a reference
 `ChunkTestApp-1.0.0-win-full.nupkg`, `ChunkTestApp-1.1.0-win-full.nupkg`, `releases.win.json`,
 `ChunkTestApp-1.0.0-osx-full.nupkg` and `ChunkTestApp-1.0.0-linux-full.nupkg` are produced by the vpk chunk-aligned
 writer (`ChunkIndexBuilder` + `ChunkedZipWriter`). Their generator is
-`test/Velopack.Packaging.Tests/Chunking/DeltaV2PackageFixtures.cs`:
+`test/Velopack.Packaging.Tests/Chunking/ChunkIndexFixtures.cs`:
 
 - Windows: a synthetic tree whose 1.1.0 has a modified large file (1 KiB inserted), a renamed file, a deleted file and an
   added file, plus a stub and a `Squirrel.exe` placeholder (no empty directories, no symlinks);

@@ -234,7 +234,7 @@ public class ChunkIndexWriterTests
         Assert.SkipWhen(VelopackRuntimeInfo.IsWindows, "Symlinks are only packed on macOS and Linux");
         using var _1 = TempUtil.GetTempDirectory(out var workDir);
         var stagingDir = Path.Combine(workDir, "staging");
-        var nuspec = DeltaV2PackageFixtures.CreateOsxBundle(Path.Combine(stagingDir, "lib", "app"));
+        var nuspec = ChunkIndexFixtures.CreateOsxBundle(Path.Combine(stagingDir, "lib", "app"));
         File.WriteAllText(Path.Combine(stagingDir, "lib", "app", "back\\slash"), "x");
         var packed = ChunkTestTree.PackInPlace(workDir, stagingDir, nuspec, "MyApp", RuntimeOs.OSX);
 

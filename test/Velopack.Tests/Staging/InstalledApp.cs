@@ -58,7 +58,7 @@ internal sealed class InstalledApp : IDisposable
             RuntimeOs.OSX => ("osx", "Contents/MacOS/ChunkTestApp", AppId + ".app"),
             _ => ("linux", "ChunkTestApp.AppImage", AppId + ".AppImage"),
         };
-        var nupkg = PathHelper.GetFixture("delta-v2", $"{AppId}-1.0.0-{os}-full.nupkg");
+        var nupkg = PathHelper.GetFixture("chunk-index", $"{AppId}-1.0.0-{os}-full.nupkg");
         Asset = VelopackAsset.FromNupkgGenerateChecksumAsync(nupkg).GetAwaiterResult();
         Package = File.ReadAllBytes(nupkg);
         Root = Path.Combine(dir, rootName);

@@ -6,7 +6,7 @@ using Velopack.Util;
 namespace Velopack.Packaging.Tests.Chunking;
 
 /// <summary>
-/// Produces the packed golden fixtures in <c>test/fixtures/delta-v2</c> with the chunk-aligned writer. Windows: two versions
+/// Produces the packed golden fixtures in <c>test/fixtures/chunk-index</c> with the chunk-aligned writer. Windows: two versions
 /// and <c>releases.win.json</c>, from a synthetic tree (a modified large file, a renamed file, a deleted file, an added file,
 /// a stub, a Squirrel.exe placeholder; no empty directories, no symlinks). macOS: a bundle with symlinks. Linux: one file.
 /// Compressed
@@ -14,12 +14,12 @@ namespace Velopack.Packaging.Tests.Chunking;
 /// parts (Section A, the file contents, the feed pointers) and <see cref="RegenerateChunkTestAppFixtures"/> (explicit)
 /// rewrites the files.
 /// </summary>
-public class DeltaV2PackageFixtures
+public class ChunkIndexFixtures
 {
     public const string Id = "ChunkTestApp";
     public static readonly string[] Versions = { "1.0.0", "1.1.0" };
 
-    public static string FixtureDir => PathHelper.GetFixture("delta-v2");
+    public static string FixtureDir => PathHelper.GetFixture("chunk-index");
 
     public static string NupkgName(string version, string os = "win") => $"{Id}-{version}-{os}-full.nupkg";
 

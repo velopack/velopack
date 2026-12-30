@@ -230,7 +230,7 @@ Both libraries do the same with the same numbers; change them together. Only the
 The last, stored entry of a package, `package/velopack/chunks.idx`: every file with its chunks and hashes, and where each chunk is in the
 package. `ChunkIndexOffset`, `ChunkIndexLength` and `ChunkIndexSHA256` of the feed asset point at it. vpk writes it
 (`Velopack.Packaging/Chunking/ChunkIndex.cs`), and the update binary is its one reader (`bins/src/delta/index.rs`, which takes the path rules of
-the OS). An index that cannot be used never blocks an update. The fixtures are described in `test/fixtures/delta-v2/README.md`.
+the OS). An index that cannot be used never blocks an update. The fixtures are described in `test/fixtures/chunk-index/README.md`.
 
 The rules for names and link targets are in `lib-rust/src/names.rs`, for the index, a whole package and `files.txt` alike;
 `names::create_link` is the one place that makes a link of a package.
@@ -294,7 +294,7 @@ The `vpk pack` command (`PackageBuilder<T>` in `Velopack.Packaging`) runs platfo
 5. **Post-processing**: Writes `releases.<channel>.json` (asset feed for update clients) and legacy `RELEASES` file.
 
 vpk only ships on net10.0+, so the chunk writer always runs on zlib-ng and no test asserts byte-identical repacks. The packed golden fixtures
-`test/fixtures/delta-v2/ChunkTestApp-*.nupkg` + `releases.win.json` are produced by
+`test/fixtures/chunk-index/ChunkTestApp-*.nupkg` + `releases.win.json` are produced by
 `dotnet test --project test/Velopack.Packaging.Tests -- --filter-method "*RegenerateChunkTestAppFixtures*" -explicit only`
 (xunit v3 skips `Explicit` tests without `-explicit on|only`) and pinned (Section A, contents, feed pointers) by
 `ChunkTestAppFixturesMatchGenerator` and `UnixFixturesMatchGenerator`. `*.nupkg` is git-ignored: add new ones with `git add -f`.

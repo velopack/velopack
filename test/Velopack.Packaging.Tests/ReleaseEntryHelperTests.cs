@@ -61,7 +61,7 @@ public class ReleaseEntryHelperTests
     {
         // a release directory can still hold the delta packages of vpk 1.x, which apps with Velopack 1.x download
         using var _ = TempUtil.GetTempDirectory(out var dir);
-        var package = PathHelper.GetFixture("delta-v2", "ChunkTestApp-1.0.0-win-full.nupkg");
+        var package = PathHelper.GetFixture("chunk-index", "ChunkTestApp-1.0.0-win-full.nupkg");
         File.Copy(package, Path.Combine(dir, "ChunkTestApp-1.0.0-full.nupkg"));
         File.Copy(package, Path.Combine(dir, "ChunkTestApp-1.0.0-delta.nupkg"));
 

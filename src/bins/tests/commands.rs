@@ -536,7 +536,7 @@ pub fn test_apply_holds_the_swap_lock() {
 pub fn test_install_and_apply_packages_with_a_chunk_index() {
     dialogs::set_silent(true);
     let _store = test_store();
-    let fixtures = find_fixtures().join("delta-v2");
+    let fixtures = find_fixtures().join("chunk-index");
     let v1 = fixtures.join("ChunkTestApp-1.0.0-win-full.nupkg");
     let v2 = fixtures.join("ChunkTestApp-1.1.0-win-full.nupkg");
 

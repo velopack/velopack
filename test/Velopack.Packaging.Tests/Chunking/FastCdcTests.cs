@@ -153,8 +153,8 @@ public class FastCdcTests
     [Fact]
     public void CdcVectorsFixtureMatches()
     {
-        // test/fixtures/delta-v2/cdc_vectors.json is shared with the other languages; the pack-time chunker must agree with it
-        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(PathHelper.GetFixture("delta-v2"), "cdc_vectors.json")))!;
+        // test/fixtures/chunk-index/cdc_vectors.json is shared with the other languages; the pack-time chunker must agree with it
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(PathHelper.GetFixture("chunk-index"), "cdc_vectors.json")))!;
         Assert.Equal(GearTable.Seed.ToString("X16"), (string) json["gear"]!["splitmix64_seed"]);
         Assert.Equal(FastCdc.MinSize, (int) json["params"]!["min"]);
         Assert.Equal(FastCdc.AvgSize, (int) json["params"]!["avg"]);

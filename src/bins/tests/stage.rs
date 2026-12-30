@@ -426,7 +426,7 @@ fn the_package_of_vpk_for_this_os_is_built() {
     } else {
         "linux"
     };
-    let bytes = fs::read(find_fixtures().join("delta-v2").join(format!("{ID}-1.0.0-{os}-full.nupkg"))).unwrap();
+    let bytes = fs::read(find_fixtures().join("chunk-index").join(format!("{ID}-1.0.0-{os}-full.nupkg"))).unwrap();
     let pointer = {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
         let index = zip.by_name("package/velopack/chunks.idx").unwrap();
