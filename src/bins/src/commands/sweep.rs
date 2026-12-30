@@ -91,10 +91,11 @@ fn old_packages_places(app_id: &str) -> Vec<PathBuf> {
 }
 
 /// What an app whose root could not hold its packages kept in the folder with its name in the local app data. The same
-/// folder is the default root of an install for this user, which is left alone.
+/// folder is the default root of an install for this user, which is left alone, and a usual folder for the data of an
+/// app, so it counts only with the copy of the updater that such an app made there.
 #[cfg(windows)]
 fn fallback_places(fallback: &Path) -> Vec<PathBuf> {
-    if fallback.join("current").exists() {
+    if fallback.join("current").exists() || !fallback.join("Update.exe").exists() {
         return Vec::new();
     }
     vec![fallback.join("packages"), fallback.join("Update.exe")]
@@ -148,11 +149,14 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn the_fallback_folder_is_left_alone_when_it_is_an_install() {
+    fn the_fallback_folder_is_left_alone_when_it_is_an_install_or_has_no_updater() {
         let tmp = tempfile::tempdir().unwrap();
         let fallback = tmp.path().join("App");
+        fs::create_dir_all(fallback.join("packages")).unwrap();
+        assert!(fallback_places(&fallback).is_empty(), "the folder of the app itself");
+        fs::write(fallback.join("Update.exe"), "").unwrap();
         assert_eq!(fallback_places(&fallback), [fallback.join("packages"), fallback.join("Update.exe")]);
         fs::create_dir_all(fallback.join("current")).unwrap();
-        assert!(fallback_places(&fallback).is_empty());
+        assert!(fallback_places(&fallback).is_empty(), "an install");
     }
 }
