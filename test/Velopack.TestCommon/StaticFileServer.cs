@@ -32,7 +32,6 @@ public sealed class StaticFileServer : IDisposable
     private readonly ConcurrentQueue<RecordedRequest> _requests = new();
     private readonly ConcurrentDictionary<string, Func<int, string>> _redirects = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, int> _redirectHits = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, string> _aliases = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _cts = new();
     private readonly ILogger _log;
     private long _bodyBytesSent;
@@ -94,12 +93,6 @@ public sealed class StaticFileServer : IDisposable
     /// <summary> Number of redirects served for <paramref name="requestPath"/>. </summary>
     public int RedirectHits(string requestPath) => _redirectHits.TryGetValue(requestPath, out var n) ? n : 0;
 
-    /// <summary> Serves <paramref name="requestPath"/> (query ignored) from <paramref name="relativeFile"/> under the root. </summary>
-    public void Alias(string requestPath, string relativeFile)
-    {
-        _aliases[requestPath] = relativeFile;
-    }
-
     private async Task AcceptLoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested) {
@@ -150,7 +143,7 @@ public sealed class StaticFileServer : IDisposable
             return;
         }
 
-        var relative = _aliases.TryGetValue(absolutePath, out var alias) ? alias : Uri.UnescapeDataString(absolutePath.TrimStart('/'));
+        var relative = Uri.UnescapeDataString(absolutePath.TrimStart('/'));
         var fullPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(_rootFull, relative));
         var rootWithSep = _rootFull.EndsWith(System.IO.Path.DirectorySeparatorChar) ? _rootFull : _rootFull + System.IO.Path.DirectorySeparatorChar;
 
@@ -194,10 +187,6 @@ public sealed class StaticFileServer : IDisposable
 
         var body = new byte[end - start + 1];
         Buffer.BlockCopy(bytes, (int) start, body, 0, body.Length);
-
-        if (fault is Fault.CorruptBytesFault cf) {
-            for (int i = 0; i < Math.Min(cf.Count, body.Length); i++) body[i] ^= 0x5A;
-        }
 
         resp.StatusCode = ranged ? 206 : 200;
         if (ranged) {
@@ -291,14 +280,7 @@ public sealed class StaticFileServer : IDisposable
     }
 
     private static string GetContentType(string path)
-    {
-        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
-        return ext switch {
-            ".json" => "application/json",
-            ".nupkg" => "application/octet-stream",
-            _ => "application/octet-stream",
-        };
-    }
+        => path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? "application/json" : "application/octet-stream";
 
     /// <inheritdoc />
     public void Dispose()
@@ -342,9 +324,6 @@ public abstract class Fault
     /// <summary> Answer with a <c>Content-Encoding: gzip</c> header (body unchanged). </summary>
     public static Fault Gzip() => new GzipFault();
 
-    /// <summary> Answer with correct headers but the first <paramref name="count"/> body bytes corrupted. </summary>
-    public static Fault CorruptBytes(int count) => new CorruptBytesFault(count);
-
     /// <summary> Answer with a 302 to <paramref name="location"/>. </summary>
     public static Fault RedirectTo(string location) => new RedirectFault(location);
 
@@ -382,12 +361,6 @@ public abstract class Fault
 
     internal sealed class GzipFault : Fault { }
 
-    internal sealed class CorruptBytesFault : Fault
-    {
-        public int Count { get; }
-        public CorruptBytesFault(int count) { Count = count; }
-    }
-
     internal sealed class RedirectFault : Fault
     {
         public string Location { get; }
@@ -411,9 +384,6 @@ public sealed class FaultPlan
     /// <summary> Which requests take part in the fault script. Default: requests carrying a Range header. </summary>
     public Func<StaticFileServer.RecordedRequest, bool> Filter { get; set; } = r => r.IsRanged;
 
-    /// <summary> Number of matching requests seen so far. </summary>
-    public int Matched => Volatile.Read(ref _matched);
-
     /// <summary> Number of faults (other than <see cref="Fault.None"/>) applied so far. </summary>
     public int Applied => Volatile.Read(ref _applied);
 
@@ -421,12 +391,6 @@ public sealed class FaultPlan
     public void Enqueue(params Fault[] faults)
     {
         foreach (var f in faults) _queue.Enqueue(f);
-    }
-
-    /// <summary> Queues <paramref name="count"/> copies of <paramref name="fault"/>. </summary>
-    public void EnqueueRepeated(Fault fault, int count)
-    {
-        for (int i = 0; i < count; i++) _queue.Enqueue(fault);
     }
 
     /// <summary>
