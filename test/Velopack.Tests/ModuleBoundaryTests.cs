@@ -18,9 +18,9 @@ public class ModuleBoundaryTests
     [Fact]
     public void OnlyTheEntryPointsPrepareAndApplyUpdates()
     {
-        // CompiledJson has the serializer of the record
+        // CompiledJson has the serializer of the record, and TempUtil checks the owner of its folder like that of the store
         Assert.Equal(
-            ["Locators/VelopackLocator.cs", "UpdateExe.cs", "UpdateManager.cs", "Util/CompiledJson.cs", "VelopackApp.cs"],
+            ["Locators/VelopackLocator.cs", "UpdateExe.cs", "UpdateManager.cs", "Util/CompiledJson.cs", "Util/TempUtil.cs", "VelopackApp.cs"],
             FilesThatContain("using Velopack.Staging;"));
         foreach (var type in new[] { "UpdateDownloader", "StageRunner", "RangeFetcher", "LegacyUpdater", "PendingUpdate" }) {
             Assert.Empty(FilesThatContain(type, "Locators"));

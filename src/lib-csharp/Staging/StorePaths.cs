@@ -52,14 +52,13 @@ namespace Velopack.Staging
         public static string GetLockPath(string store, string appId) => Path.Combine(GetAppDir(store, appId), "lock");
 
         /// <summary>
-        /// Fails when the store belongs to another user, as under a <c>sudo</c> that keeps <c>$HOME</c>: what is written there
-        /// would lock that user out of their own updates.
+        /// Fails when a directory of Velopack belongs to another user. For the store that is so under a <c>sudo</c> that keeps
+        /// <c>$HOME</c>: what is written there would lock that user out of their own updates.
         /// </summary>
-        public static void CheckOwner(string store)
+        public static void CheckOwner(string dir)
         {
-            if (VelopackRuntimeInfo.IsWindows || !Directory.Exists(store) || IsOwnedByUser(store)) return;
-            throw new InvalidOperationException(
-                $"The Velopack directory '{store}' belongs to another user. Updates are not possible as this user.");
+            if (VelopackRuntimeInfo.IsWindows || !Directory.Exists(dir) || IsOwnedByUser(dir)) return;
+            throw new InvalidOperationException($"The Velopack directory '{dir}' belongs to another user and is not used.");
         }
 
         /// <summary> Whether <paramref name="dir"/> exists and belongs to this user. Linux and macOS only. </summary>

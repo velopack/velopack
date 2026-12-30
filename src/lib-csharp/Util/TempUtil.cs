@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Threading;
+using Velopack.Staging;
 
 namespace Velopack.Util
 {
@@ -37,8 +38,14 @@ namespace Velopack.Util
         public static IDisposable GetTempFileName(out string newTempFile)
         {
             var tempDir = GetDefaultTempBaseDirectory();
-            if (Interlocked.Exchange(ref _swept, 1) == 0) {
-                Sweep(tempDir);
+            if (_swept == 0) {
+                if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VELOPACK_TEMP"))) {
+                    StorePaths.CheckOwner(tempDir);
+                }
+
+                if (Interlocked.Exchange(ref _swept, 1) == 0) {
+                    Sweep(tempDir);
+                }
             }
 
             var path = Path.Combine(tempDir, Guid.NewGuid().ToString("N"));
